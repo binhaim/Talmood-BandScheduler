@@ -1358,7 +1358,7 @@ let state={ screen:'loading', pid:null, tab:'setup',
   aggDay:'',      // 일간 뷰 기준 날짜 (YYYY-MM-DD)
   aggMember:'',   // 메인 멤버 필터 (정규화된 이름)
   aggProject:'',   // 메인 프로젝트 필터 (내부 ID)
-  whiteboard:{data:{},loading:true,error:'',composer:null,filter:'all',expanded:false,limit:24,hasMore:false,deleting:null,photo:null,imageCache:{},pending:{}}
+  whiteboard:{data:{},loading:true,error:'',composer:null,filter:'all',expanded:false,limit:24,hasMore:false,deleting:null,photo:null,imageCache:{},pending:{},thread:null,commentThreads:{}}
 };
 
 /* ---------------- 유틸 ---------------- */
@@ -3263,7 +3263,7 @@ function restoreFocus(saved){
   return null;
 }
 let renderedModalToken=null,modalOpener=null,forceModalRefresh=false;
-let renderedWhiteboardComposer=null,forceWhiteboardRefresh=false;
+let renderedWhiteboardComposer=null,renderedCommentDraft=null,forceWhiteboardRefresh=false;
 function enhanceInteractions(){
   const app=$('app');
   app.querySelectorAll('.page-intro').forEach(box=>{
@@ -3321,7 +3321,7 @@ function render(options={}){
   if(options?.refreshWhiteboard)forceWhiteboardRefresh=true;
   const a=document.activeElement;
   if(painting||gPainting){deferRender=true;return;}
-  if(!forceModalRefresh&&!state.aggEdit&&a&&a.tagName==='INPUT'&&a.type==='text'&&!a.closest('#wb-composer')&&$('app').contains(a)){
+  if(!forceModalRefresh&&!state.aggEdit&&a&&a.tagName==='INPUT'&&a.type==='text'&&!a.closest('#wb-composer,#wb-comment-form')&&$('app').contains(a)){
     deferRender=true;return;}
   doRender();
 }
@@ -3363,7 +3363,7 @@ function doRender(){
 let _lockY=0;
 function syncScrollLock(){
   document.body.classList.toggle('bd-erasing',!!(state.dayBoard&&state.bdErase));
-  const need=!!(state.dayBoard||state.showHelp||state.sheetExport||state.aggEdit||state.aggSubscribe||state.whiteboard.photo);
+  const need=!!(state.dayBoard||state.showHelp||state.sheetExport||state.aggEdit||state.aggSubscribe||state.whiteboard.photo||state.whiteboard.thread);
   const has=document.body.classList.contains('no-scroll');
   if(need&&!has){
     _lockY=window.scrollY||0;
@@ -3410,7 +3410,7 @@ function renderBody(){
   $('screen-content').innerHTML=html;
   if(composer&&state.whiteboard.composer===renderedWhiteboardComposer&&!forceWhiteboardRefresh)$('wb-composer')?.replaceWith(composer);
   renderedWhiteboardComposer=state.whiteboard.composer;
-  const token=state.dayBoard||state.aggEdit||state.aggSubscribe||state.sheetExport||state.showHelp||state.whiteboard.photo||null;
+  const token=state.dayBoard||state.aggEdit||state.aggSubscribe||state.sheetExport||state.showHelp||state.whiteboard.photo||state.whiteboard.thread||null;
   // 실시간 갱신은 배경만 갱신한다. 작성 중인 폼과 커서는 그대로 유지한다.
   if(token&&token===renderedModalToken&&state.aggEdit&&!state.dayBoard&&!forceModalRefresh)return;
   let modal='';
@@ -3420,7 +3420,14 @@ function renderBody(){
   if(state.aggSubscribe)modal+=viewAggregateSubscribe();
   if(state.dayBoard)modal+=viewDayBoard();
   if(state.whiteboard.photo&&WhiteboardUI)modal+=WhiteboardUI.renderWhiteboardPhoto(state.whiteboard.photo,state.whiteboard.imageCache[state.whiteboard.photo.id]);
+  const thread=state.whiteboard.thread,commentForm=$('wb-comment-form');
+  const commentScroll=$('modal-host').querySelector('.wb-thread-scroll')?.scrollTop;
+  if(thread&&WhiteboardUI)modal+=WhiteboardUI.renderWhiteboardComments(thread,whiteboardComments(thread),state.whiteboard.imageCache[thread.id]);
+  const sameThread=thread&&token===renderedModalToken;
   $('modal-host').innerHTML=modal;renderedModalToken=token;
+  if(sameThread&&commentForm&&thread.draft===renderedCommentDraft&&!forceWhiteboardRefresh)$('wb-comment-form')?.replaceWith(commentForm);
+  renderedCommentDraft=thread?.draft||null;
+  if(sameThread&&commentScroll!=null){const sc=$('modal-host').querySelector('.wb-thread-scroll');if(sc)sc.scrollTop=commentScroll;}
 }
 
 function viewHelp(){
@@ -4100,6 +4107,7 @@ function viewAggSchedule(){
 /* ---------------- 함께 쓰는 화이트보드 ---------------- */
 let whiteboardUnsubscribe=null,whiteboardObserver=null,whiteboardDraft=null;
 const whiteboardImageLoads=new Map();
+let whiteboardCommentsUnsubscribe=null,whiteboardCommentPostUnsubscribe=null,whiteboardCommentSubscription=0;
 async function initWhiteboard(){
   try{
     [WhiteboardCore,WhiteboardUI]=await Promise.all([import('./whiteboard-core.js'),import('./whiteboard-ui.js')]);
@@ -4171,11 +4179,13 @@ async function saveWhiteboardPost(){
 async function deleteWhiteboardPost(id){
   const board=state.whiteboard,post=whiteboardPosts().find(p=>p.id===id);
   if(!post||board.deleting)return;
-  if(!confirm(`${post.name}님의 게시물을 삭제할까요?`))return;
+  if(!confirm(`${post.name}님의 게시물과 댓글을 삭제할까요?`))return;
   const original=board.data[id];board.deleting=id;render();
   try{
-    await FB.update(R('whiteboard'),{['posts/'+id]:null,['images/'+id]:null});
+    await FB.update(R('whiteboard'),{['posts/'+id]:null,['images/'+id]:null,['comments/'+id]:null});
     delete board.data[id];delete board.imageCache[id];if(board.photo?.id===id)board.photo=null;
+    if(board.thread?.id===id)closeWhiteboardComments();
+    delete board.commentThreads[id];
     toast('삭제 완료');
   }catch(e){console.error('whiteboard delete failed',e);board.data[id]=original;toast('삭제 실패. 다시 시도해 주세요.');}
   finally{board.deleting=null;render();}
@@ -4208,11 +4218,126 @@ function hydrateWhiteboardImages(){
   },{rootMargin:'200px'});
   nodes.forEach(node=>whiteboardObserver.observe(node));
 }
+function whiteboardComments(thread){
+  if(!thread||!WhiteboardCore)return [];
+  return Object.entries(thread.data).filter(([id])=>!thread.pending[id])
+    .map(([id,raw])=>WhiteboardCore.safeStoredWhiteboardComment(id,raw)).filter(Boolean)
+    .sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));
+}
+function stopWhiteboardComments(){
+  whiteboardCommentSubscription++;
+  whiteboardCommentsUnsubscribe?.();whiteboardCommentsUnsubscribe=null;
+  whiteboardCommentPostUnsubscribe?.();whiteboardCommentPostUnsubscribe=null;
+}
+function subscribeWhiteboardComments(thread){
+  stopWhiteboardComments();
+  if(!thread||state.whiteboard.thread!==thread)return;
+  const token=whiteboardCommentSubscription;
+  const active=()=>token===whiteboardCommentSubscription&&state.whiteboard.thread===thread;
+  thread.loading=true;thread.error='';
+  const query=FB.query(R('whiteboard/comments/'+thread.id),FB.limitToLast(thread.limit));
+  whiteboardCommentsUnsubscribe=FB.onValue(query,s=>{
+    if(!active())return;
+    const incoming=s.val()||{};
+    if(thread.deleting&&thread.data[thread.deleting])incoming[thread.deleting]=thread.data[thread.deleting];
+    thread.data=incoming;thread.hasMore=Object.keys(incoming).length>=thread.limit;
+    thread.loading=false;thread.error='';render();
+  },e=>{
+    if(!active())return;
+    thread.loading=false;thread.error=whiteboardReadErrorMessage(e).replace('화이트보드','댓글').replace('보드를','댓글을');render();
+  });
+  // A separate parent listener distinguishes deletion from a post falling outside the home list's limit.
+  whiteboardCommentPostUnsubscribe=FB.onValue(R('whiteboard/posts/'+thread.id),s=>{
+    if(!active()||state.whiteboard.deleting===thread.id)return;
+    const post=WhiteboardCore.safeStoredWhiteboardPost(thread.id,s.val());
+    const changed=thread.missing!==!post;
+    thread.missing=!post;if(post)thread.post=post;
+    render({refreshWhiteboard:changed});
+  },e=>{if(active()){thread.error=whiteboardReadErrorMessage(e);render();}});
+}
+function openWhiteboardComments(id){
+  const board=state.whiteboard,post=whiteboardPosts().find(p=>p.id===id);
+  if(!post||board.deleting===id)return;
+  syncWhiteboardCommentDraft();
+  const thread=board.commentThreads[id]||{
+    id,post,data:{},draft:{name:lsGet('whiteboardName')||lsGet('boardName')||'',text:''},
+    loading:true,error:'',saving:false,deleting:null,pending:{},limit:30,hasMore:false,missing:false
+  };
+  board.commentThreads[id]=thread;thread.post=post;thread.missing=false;
+  board.photo=null;board.thread=thread;subscribeWhiteboardComments(thread);render({refreshWhiteboard:true});
+  if(post.hasImage)loadWhiteboardImage(id,true);
+}
+function closeWhiteboardComments(){
+  syncWhiteboardCommentDraft();stopWhiteboardComments();state.whiteboard.thread=null;render();
+}
+function syncWhiteboardCommentDraft(){
+  const thread=state.whiteboard.thread;if(!thread||thread.saving)return;
+  if($('wbCommentName'))thread.draft.name=$('wbCommentName').value;
+  if($('wbCommentText'))thread.draft.text=$('wbCommentText').value;
+  if($('wbCommentCount'))$('wbCommentCount').textContent=`${thread.draft.text.length} / ${WhiteboardCore.WHITEBOARD_LIMITS.comment}`;
+  const button=$('wb-comment-form')?.querySelector('[data-act="wbcommentsave"]');
+  if(button)button.disabled=thread.missing||!thread.draft.text.trim();
+}
+async function saveWhiteboardComment(){
+  const thread=state.whiteboard.thread;
+  if(!thread||thread.saving||thread.missing||state.whiteboard.deleting===thread.id)return;
+  syncWhiteboardCommentDraft();const draft=thread.draft;let value;
+  try{value=WhiteboardCore.normalizeCommentDraft(draft);}
+  catch(e){draft.error=e.message;render({refreshWhiteboard:true});return;}
+  draft.id=draft.id||FB.push(R('whiteboard/comments/'+thread.id)).key;
+  draft.createdAt=draft.createdAt||Date.now();
+  const id=draft.id,comment={...value,createdAt:draft.createdAt};
+  thread.saving=true;draft.error='';thread.pending[id]=true;render({refreshWhiteboard:true});
+  try{
+    const post=(await FB.get(R('whiteboard/posts/'+thread.id))).val();
+    if(!WhiteboardCore.safeStoredWhiteboardPost(thread.id,post)){
+      thread.missing=true;throw new Error('게시물이 삭제되었습니다.');
+    }
+    await FB.update(R('whiteboard/comments/'+thread.id),{[id]:comment});
+    thread.data[id]=comment;lsSet('whiteboardName',value.name);
+    thread.draft={name:draft.name,text:''};toast('댓글 등록 완료');
+  }catch(e){
+    console.error('whiteboard comment save failed',e);delete thread.data[id];
+    draft.error=thread.missing?'게시물이 삭제되었습니다.':'저장 실패. 작성 내용은 유지됩니다.';
+  }finally{
+    delete thread.pending[id];thread.saving=false;render({refreshWhiteboard:true});
+    if(state.whiteboard.thread===thread&&!draft.error){
+      const sc=$('modal-host')?.querySelector('.wb-thread-scroll');if(sc)sc.scrollTop=sc.scrollHeight;
+      $('wbCommentText')?.focus({preventScroll:true});
+    }
+  }
+}
+async function deleteWhiteboardComment(id){
+  const thread=state.whiteboard.thread,comment=whiteboardComments(thread).find(c=>c.id===id);
+  if(!comment||thread.deleting||thread.missing)return;
+  if(!confirm('댓글을 삭제할까요?'))return;
+  const original=thread.data[id];thread.deleting=id;render();
+  try{
+    await FB.update(R('whiteboard/comments/'+thread.id),{[id]:null});
+    delete thread.data[id];toast('댓글 삭제 완료');
+  }catch(e){
+    console.error('whiteboard comment delete failed',e);thread.data[id]=original;
+    try{
+      const current=(await FB.get(R('whiteboard/comments/'+thread.id+'/'+id))).val();
+      if(WhiteboardCore.safeStoredWhiteboardComment(id,current))thread.data[id]=current;else delete thread.data[id];
+    }catch(_){} // Keep the cached comment if the connection cannot confirm its current state.
+    toast('삭제 실패. 다시 시도해 주세요.');
+  }
+  finally{thread.deleting=null;render();}
+}
 function handleWhiteboardAction(act,t){
   if(!act.startsWith('wb'))return false;
   const board=state.whiteboard,draft=board.composer;
   if(act==='wbretry'){initWhiteboard().then(ok=>{if(ok)subscribeWhiteboard();render();});return true;}
   if(!WhiteboardCore||!WhiteboardUI)return true;
+  if(act==='wbcomments'){openWhiteboardComments(t.dataset.id);return true;}
+  if(act==='wbcommentsclose'){closeWhiteboardComments();return true;}
+  if(act==='wbcommentsave'){saveWhiteboardComment();return true;}
+  if(act==='wbcommentdelete'){deleteWhiteboardComment(t.dataset.id);return true;}
+  if(act==='wbcommentsretry'||act==='wbcommentsmore'){
+    if(board.thread){if(act==='wbcommentsmore')board.thread.limit+=30;subscribeWhiteboardComments(board.thread);render();}
+    return true;
+  }
   if(act==='wbopen'){
     board.composer=draft||whiteboardDraft||{name:lsGet('whiteboardName')||lsGet('boardName')||'',text:'',color:'butter',image:null};
     whiteboardDraft=board.composer;render({refreshWhiteboard:true});$('wbText')?.focus({preventScroll:true});$('wb-composer')?.scrollIntoView({block:'nearest',behavior:'smooth'});
@@ -5108,6 +5233,7 @@ function bindEvents(){
   /* Escape로 열린 모달 닫기 */
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||state.aggEdit?.saving||state.bdBusy)return;
+    if(state.whiteboard.thread){closeWhiteboardComments();return;}
     if(state.whiteboard.photo){state.whiteboard.photo=null;render();return;}
     if(state.dayBoard){state.dayBoard=null;state.bdErase=false;render();return;}
     if(state.aggEdit){state.aggEdit=null;render();return;}
@@ -5304,6 +5430,7 @@ function bindEvents(){
 
   app.addEventListener('input',e=>{
     if(e.target.closest('#wb-composer'))syncWhiteboardDraft();
+    if(e.target.closest('#wb-comment-form'))syncWhiteboardCommentDraft();
     if(state.aggEdit&&e.target.closest('.aggregate-edit-modal'))syncAggregateEditDraft();
     const t=e.target.closest('[data-act="aggeditfield"]');
     if(t&&state.aggEdit) state.aggEdit[t.dataset.field]=t.value;

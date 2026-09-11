@@ -170,8 +170,8 @@ test('delete failure retains the card and photo; successful retry removes both d
   assert.match(app.calls.messages.at(-1), /삭제 실패/);
   app.options.writeError = false;
   await app.deleteWhiteboardPost('photo');
-  assert.deepEqual(app.calls.updates[1], { path: 'whiteboard', values: { 'posts/photo': null, 'images/photo': null } });
-  assert.deepEqual(app.server(), { posts: {}, images: {} });
+  assert.deepEqual(app.calls.updates[1], { path: 'whiteboard', values: { 'posts/photo': null, 'images/photo': null, 'comments/photo': null } });
+  assert.deepEqual(app.server(), { posts: {}, images: {}, comments: {} });
   assert.equal(app.whiteboardPosts().length, 0);
   assert.equal(app.state.whiteboard.imageCache.photo, undefined);
   assert.equal(app.state.whiteboard.photo, null);

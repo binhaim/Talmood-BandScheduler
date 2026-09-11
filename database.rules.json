@@ -22,6 +22,27 @@
           ".read": true,
           ".write": true
         }
+      },
+      "comments": {
+        "$postId": {
+          ".read": true,
+          ".write": "!newData.exists() || root.child('whiteboard/posts').child($postId).exists()",
+          "$commentId": {
+            ".validate": "newData.hasChildren(['name', 'text', 'createdAt'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
       }
     }
   }

@@ -35,6 +35,8 @@ npm run generate:feeds -- --output _site/calendars
 - 사진은 JPG·PNG·WebP·GIF, 원본 10MB까지 받습니다. 기기에서 최대 1440px·250KB JPEG로 줄이고 메타데이터를 제거한 후 저장합니다. GIF는 첫 장면만 저장됩니다.
 - 글과 사진은 `whiteboard/posts/{id}`, `whiteboard/images/{id}`에 한 번의 Realtime Database 쓰기로 저장·삭제합니다. 목록은 최근 24개의 메타데이터부터 읽고, 사진은 화면에 가까워질 때만 가져옵니다. 처음에는 카드 6장을 보여주고 더 보기로 펼칩니다.
 - 로그인 없는 공동 게시판입니다. 누구나 게시물을 삭제할 수 있으며 삭제 전에 확인합니다. 실시간 갱신과 저장 실패에도 작성 중인 글·사진을 유지하고, 같은 글의 중복 저장을 방지합니다.
+- 글 카드와 사진 확대창의 `댓글`에서 댓글을 읽고 작성할 수 있습니다. 댓글은 500자, 이름은 선택이며 비워 두면 익명입니다. 날짜는 `2026.09.11` 형식입니다. 최근 30개부터 불러오고 `이전 댓글`로 더 볼 수 있습니다.
+- 댓글은 `whiteboard/comments/{postId}/{commentId}`에 저장합니다. 닫았다 다시 열거나 실시간 갱신·저장 실패가 있어도 현재 페이지에서 초안을 유지합니다. 누구나 댓글을 삭제할 수 있고, 원글 삭제 시 사진·댓글도 함께 삭제됩니다. 댓글 규칙은 원글이 없는 상태에서 등록하는 것을 차단합니다.
 - 배포에는 `index.html`과 `whiteboard-core.js`, `whiteboard-ui.js`, `whiteboard.css`가 필요합니다. Pages 워크플로에서 함께 복사합니다. 데이터베이스 규칙은 별도 배포 대상입니다. `database.rules.json`은 기존 일정 규칙을 유지하고 화이트보드 글과 개별 사진의 읽기·쓰기를 추가합니다. 서버 적용 시 `firebase deploy --only database --project talmood-timetable`을 사용합니다.
 
 ## 로컬 검증
@@ -47,6 +49,6 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-브라우저 검증은 320px·390px 모바일과 1440px PC에서 주요 화면, 입력·저장 실패·재시도·수정·되돌리기·키보드 조작·PNG 생성, 화이트보드 글·사진 첨부·필터·확대·삭제를 확인합니다. 가상 데이터와 Firebase 대역을 사용하고 모든 네트워크 요청을 가로채므로 운영 일정에는 접근하지 않습니다. 캡처와 결과는 `test-results/browser/`에 생성됩니다.
+브라우저 검증은 320px·390px 모바일과 1440px PC에서 주요 화면, 입력·저장 실패·재시도·수정·되돌리기·키보드 조작·PNG 생성, 화이트보드 글·사진·댓글 작성·필터·확대·삭제를 확인합니다. 가상 데이터와 Firebase 대역을 사용하고 모든 네트워크 요청을 가로채므로 운영 일정에는 접근하지 않습니다. 캡처와 결과는 `test-results/browser/`에 생성됩니다.
 
 macOS에 Google Chrome이 있으면 해당 브라우저를 사용합니다. 다른 실행 파일을 지정하려면 `BROWSER_EXECUTABLE_PATH` 환경변수를 설정하세요. Playwright와 로컬 html2canvas 패키지는 검증용 개발 의존성입니다. 서비스 페이지는 기존과 같이 html2canvas를 내보내기 시점에만 불러옵니다.

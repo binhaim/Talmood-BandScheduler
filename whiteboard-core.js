@@ -2,6 +2,7 @@
 // the compressed raster returned by prepareWhiteboardImage.
 export const WHITEBOARD_LIMITS = Object.freeze({
   text: 500,
+  comment: 500,
   name: 24,
   inputBytes: 10 * 1024 * 1024,
   imageBytes: 250 * 1024,
@@ -64,6 +65,15 @@ export function normalizePostDraft(draft) {
   return { name, text, color, image };
 }
 
+/** Comments contain plain text only; the view must escape it when rendering. */
+export function normalizeCommentDraft(draft) {
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) throw new Error('댓글을 입력해 주세요.');
+  const name = plainText(draft.name, WHITEBOARD_LIMITS.name, '이름', { name: true }) || '익명';
+  const text = plainText(draft.text, WHITEBOARD_LIMITS.comment, '댓글');
+  if (!text) throw new Error('댓글을 입력해 주세요.');
+  return { name, text };
+}
+
 /** Whitelist list metadata from the shared database; never return HTML or image URLs. */
 export function safeStoredWhiteboardPost(id, raw) {
   if (typeof id !== 'string' || !OBJECT_KEY.test(id) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -84,6 +94,20 @@ export function safeStoredWhiteboardPost(id, raw) {
     const createdAt = raw.createdAt ?? 0;
     if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt < 0) return null;
     return { id, name, text, color, createdAt, hasImage };
+  } catch { return null; }
+}
+
+/** Return only bounded comment fields from the shared database. */
+export function safeStoredWhiteboardComment(id, raw) {
+  if (typeof id !== 'string' || !OBJECT_KEY.test(id) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  try {
+    for (const [key, limit] of [['name', WHITEBOARD_LIMITS.name], ['text', WHITEBOARD_LIMITS.comment]]) {
+      if (raw[key] != null && (typeof raw[key] !== 'string' || raw[key].length > limit)) return null;
+    }
+    const { name, text } = normalizeCommentDraft(raw);
+    const createdAt = raw.createdAt ?? 0;
+    if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt < 0) return null;
+    return { id, name, text, createdAt };
   } catch { return null; }
 }
 
