@@ -14,7 +14,8 @@ function postDate(createdAt) {
   if (!Number.isFinite(createdAt) || createdAt <= 0) return '';
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) return '';
-  return `<time datetime="${date.toISOString()}" title="${escape(date.toLocaleString('ko-KR'))}">${date.toLocaleDateString('ko-KR', {month:'long', day:'numeric'})}</time>`;
+  const label = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('.');
+  return `<time datetime="${date.toISOString()}" title="${escape(date.toLocaleString('ko-KR'))}">${label}</time>`;
 }
 
 function renderComposer(composer) {
