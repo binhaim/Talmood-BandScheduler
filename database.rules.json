@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "projectIndex": {
+      ".read": true,
+      ".write": true
+    },
+    "projects": {
+      ".read": true,
+      ".write": true
+    },
+    "roomBoard": {
+      ".read": true,
+      ".write": true
+    },
+    "whiteboard": {
+      "posts": {
+        ".read": true,
+        ".write": true
+      },
+      "images": {
+        "$postId": {
+          ".read": true,
+          ".write": true
+        }
+      }
+    }
+  }
+}
