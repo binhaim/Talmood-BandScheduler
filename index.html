@@ -1864,12 +1864,13 @@ async function changeSlotMinutes(newMinutes){
     if(!confirm(preview)) return false;
     const fingerprint=slotChangeFingerprint(project);
     const result=await FB.runTransaction(R('projects/'+pid),current=>{
+      if(current===null)return null;
       if(!current?.config||current.config.locked||slotChangeFingerprint(current)!==fingerprint) return;
       return {...current,config:{...current.config,slotMinutes:plan.newMinutes},schedule:plan.schedule,avail:plan.avail};
     },{applyLocally:false});
-    if(!result.committed){toast('다른 사람이 입력을 바꿨습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.');return false;}
+    const saved=result.snapshot.val();
+    if(!result.committed||!saved?.config){toast('프로젝트 또는 입력이 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.');return false;}
     if(state.pid===pid){
-      const saved=result.snapshot.val();
       state.config=saved.config; state.schedule=normalizeSchedule(saved.schedule); state.avail=saved.avail||{};
       referenceInvalidate();
     }
@@ -2930,15 +2931,17 @@ async function addExistingMemberToGroup(gid,uid){
   if(cfgLocked()||!uid) return false;
   const pid=state.pid;
   try{
-    // get은 트랜잭션이 이 프로젝트의 최신 캐시에서 시작하도록 한다.
+    // get() checks access, but only an active whole-project listener retains its complete cache.
     await FB.get(R('projects/'+pid));
     const result=await FB.runTransaction(R('projects/'+pid),project=>{
+      if(project===null)return null;
       if(!project?.config||project.config.locked||!project.config.people?.[uid]||!project.config.groups?.[gid]) return;
       const cfg=project.config, group=cfg.groups[gid];
       return {...project,config:{...cfg,groups:{...cfg.groups,[gid]:{...group,members:{...group.members,[uid]:true}}}}};
     },{applyLocally:false});
-    if(!result.committed){toast('참여자 또는 그룹이 바뀌었습니다. 새로고침 후 다시 선택해 주세요.');return false;}
-    if(state.pid===pid) state.config=result.snapshot.val().config;
+    const saved=result.snapshot.val();
+    if(!result.committed||!saved?.config){toast('프로젝트, 참여자 또는 그룹이 바뀌었습니다. 새로고침 후 다시 선택해 주세요.');return false;}
+    if(state.pid===pid) state.config=saved.config;
     toast('기존 참여자를 이 그룹에도 추가했습니다'); render(); return true;
   }catch(e){wErr(e);return false;}
 }
@@ -2982,12 +2985,13 @@ async function mergePerson(fromUid,toUid){
       `그룹과 활동 참여를 모두 모으고, 양쪽 불가능 시간 ${count}칸을 모두 보존합니다.\n동명이인이면 취소하세요. 병합 후에는 두 사람으로 되돌릴 수 없습니다.`)) return false;
     const fingerprint=stableData(project);
     const result=await FB.runTransaction(R('projects/'+pid),current=>{
+      if(current===null)return null;
       if(stableData(current)!==fingerprint) return;
       return merged;
     },{applyLocally:false});
-    if(!result.committed){toast('다른 사람이 입력을 바꿨습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.');return false;}
+    const saved=result.snapshot.val();
+    if(!result.committed||!saved?.config){toast('프로젝트 또는 입력이 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.');return false;}
     if(state.pid===pid){
-      const saved=result.snapshot.val();
       state.config=saved.config; state.avail=saved.avail||{}; state.done=saved.done||{}; state.ignored=saved.ignored||{};
       if(state.me===fromUid){state.me=toUid;lsSet('me_'+pid,toUid);}
       if(state.finalFilter===fromUid) state.finalFilter=toUid;
@@ -3125,6 +3129,7 @@ async function saveProjectCells(kind,id,updates){
   try{
     await FB.get(R('projects/'+pid));
     const result=await FB.runTransaction(R('projects/'+pid),current=>{
+      if(current===null)return null;
       const cfg=current?.config;
       if(!cfg||!(kind==='avail'?cfg.people?.[id]:cfg.songs?.[id])){
         reason='참여자 또는 활동이 삭제되어 저장하지 않았습니다';return;
@@ -3151,9 +3156,9 @@ async function saveProjectCells(kind,id,updates){
       for(const k of keys){if(after[k]===null)delete next[k];else next[k]=after[k];}
       return {...current,[kind]:{...collection,[id]:next}};
     },{applyLocally:false});
-    if(!result.committed){toast(reason);return false;}
+    const saved=result.snapshot.val();
+    if(!result.committed||!saved?.config){toast(!saved?.config?'프로젝트가 삭제되어 저장하지 않았습니다':reason);return false;}
     if(state.pid===pid){
-      const saved=result.snapshot.val();
       (kind==='avail'?state.avail:state.schedule)[id]=saved?.[kind]?.[id]||{};
       projectUndo={pid,kind,id,before,after,slotMinutes,grid};
       referenceInvalidate();
@@ -3174,6 +3179,7 @@ async function undoProjectCells(){
   try{
     await FB.get(R('projects/'+op.pid));
     const result=await FB.runTransaction(R('projects/'+op.pid),current=>{
+      if(current===null)return null;
       const cfg=current?.config;
       if(!cfg||!(op.kind==='avail'?cfg.people?.[op.id]:cfg.songs?.[op.id])){
         reason='참여자 또는 활동이 삭제되어 되돌리지 않았습니다';return;
@@ -3197,7 +3203,8 @@ async function undoProjectCells(){
       for(const k in op.before){if(op.before[k]===null)delete next[k];else next[k]=op.before[k];}
       return {...current,[op.kind]:{...collection,[op.id]:next}};
     },{applyLocally:false});
-    if(!result.committed){toast(reason);return false;}
+    const saved=result.snapshot.val();
+    if(!result.committed||!saved?.config){toast(!saved?.config?'프로젝트가 삭제되어 되돌리지 않았습니다':reason);return false;}
     if(state.pid===op.pid){
       (op.kind==='avail'?state.avail:state.schedule)[op.id]=result.snapshot.val()?.[op.kind]?.[op.id]||{};
       if(projectUndo===op) projectUndo=null;

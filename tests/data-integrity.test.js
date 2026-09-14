@@ -24,7 +24,7 @@ function fixture(minutes = 60) {
 }
 function harness(project = fixture(), options = {}) {
   let server = clone(project);
-  const writes = [], reads = [], messages = [], alerts = [], confirmations = [], listeners = new Map(), storage = new Map();
+  const writes = [], reads = [], messages = [], alerts = [], confirmations = [], attempts = [], listeners = new Map(), storage = new Map();
   const setAt = (path, value) => {
     const segments = path.split('/').slice(2);
     let node = server;
@@ -37,8 +37,13 @@ function harness(project = fixture(), options = {}) {
     runTransaction: async (path, updater, opts) => {
       if (options.reject) throw new Error('network failure');
       if (options.beforeTransaction) options.beforeTransaction(server);
-      const result = updater(clone(server));
+      const current = options.coldCache ? null : clone(server);
+      let result = updater(current); attempts.push({current: clone(current), next: clone(result)});
       if (result === undefined) return { committed: false, snapshot: { val: () => clone(server) } };
+      if (current === null && result === null && server !== null) {
+        const retry = clone(server); result = updater(retry); attempts.push({current: clone(retry), next: clone(result)});
+        if (result === undefined) return { committed: false, snapshot: { val: () => clone(server) } };
+      }
       writes.push({ path, value: clone(result), transaction: true, options: opts });
       server = clone(result);
       return { committed: true, snapshot: { val: () => clone(server) } };
@@ -71,7 +76,7 @@ function harness(project = fixture(), options = {}) {
     pid: 'TEST', screen: 'project', config: clone(project.config), avail: clone(project.avail || {}),
     schedule: clone(project.schedule || {}), done: clone(project.done || {}), ignored: clone(project.ignored || {}),
   });
-  return { ...app, writes, reads, messages, alerts, confirmations, listeners, storage, server: () => clone(server) };
+  return { ...app, writes, reads, messages, alerts, confirmations, attempts, listeners, storage, options, server: () => clone(server), removeProject: () => { server = null; } };
 }
 function intervalMinutes(project, type, id) {
   const size = project.config.slotMinutes;
@@ -141,7 +146,7 @@ test('slot conversion reads server data, cancels cleanly, and aborts a concurren
   assert.equal(raced.server().config.slotMinutes, 60);
   assert.ok(raced.server().avail.b[key('14:00')]);
   assert.equal(raced.writes.length, 0);
-  assert.match(raced.messages.at(-1), /다른 사람이 입력/);
+  assert.match(raced.messages.at(-1), /입력.*(?:변경|바꿨)/);
 });
 
 test('slot conversion failure leaves local and server schedule semantics unchanged', async () => {
@@ -229,4 +234,46 @@ test('new member uses one atomic multi-path write and existing member reuse pres
   assert.deepEqual(app.server().avail, project.avail);
   assert.ok(app.server().config.groups.g1.members.b);
   assert.equal(Object.keys(app.server().config.people).length, 3);
+});
+
+test('slot conversion, member reuse, and explicit merge retry a cold-cache null against the existing project', async () => {
+  for (const operation of ['conversion', 'reuse', 'merge']) {
+    const before = fixture(), app = harness(before, { coldCache: true });
+    app.state.me = 'a';
+    const saved = operation === 'conversion' ? await app.changeSlotMinutes(30)
+      : operation === 'reuse' ? await app.addExistingMemberToGroup('g1', 'b') : await app.mergePerson('a', 'b');
+    assert.equal(saved, true);
+    assert.equal(app.attempts.length, 2);
+    assert.equal(app.attempts[0].current, null); assert.equal(app.attempts[0].next, null);
+    assert.equal(app.writes.length, 1);
+    assert.deepEqual(app.server().metadata, before.metadata);
+    if (operation === 'conversion') {
+      assert.equal(app.server().config.slotMinutes, 30);
+      assert.deepEqual(intervalMinutes(app.server(), 'schedule', 'song'), intervalMinutes(before, 'schedule', 'song'));
+      assert.deepEqual(intervalMinutes(app.server(), 'avail', 'a'), intervalMinutes(before, 'avail', 'a'));
+    } else if (operation === 'reuse') {
+      assert.ok(app.server().config.groups.g1.members.b);
+      assert.deepEqual(app.server().config.people, before.config.people);
+      assert.deepEqual(app.server().avail, before.avail);
+    } else {
+      assert.equal(app.server().config.people.a, undefined);
+      assert.deepEqual(app.server().avail.b, { [key('11:00')]: true, [key('12:00')]: true });
+      assert.equal(app.state.me, 'b');
+    }
+  }
+});
+
+test('conversion, member reuse, and merge leave a concurrently deleted project absent and preserve local state', async () => {
+  for (const operation of ['conversion', 'reuse', 'merge']) {
+    const before = fixture(), app = harness(before, { coldCache: true }); app.state.me = 'a';
+    app.options.beforeTransaction = () => app.removeProject();
+    const saved = operation === 'conversion' ? await app.changeSlotMinutes(30)
+      : operation === 'reuse' ? await app.addExistingMemberToGroup('g1', 'b') : await app.mergePerson('a', 'b');
+    assert.equal(saved, false);
+    assert.equal(app.server(), null);
+    for (const field of ['config', 'schedule', 'avail', 'done', 'ignored']) assert.deepEqual(clone(app.state[field]), before[field]);
+    assert.equal(app.state.me, 'a'); assert.equal(app.storage.get('me_TEST'), undefined);
+    assert.equal(app.attempts.length, 1); assert.equal(app.attempts[0].next, null);
+    assert.ok(app.messages.every(message => !/시간 단위를 변경했습니다|그룹에도 추가했습니다|보존하여 합쳤습니다/.test(message)));
+  }
 });

@@ -53,4 +53,4 @@ npm run test:browser
 
 macOS에 Google Chrome이 있으면 해당 브라우저를 사용합니다. 다른 실행 파일을 지정하려면 `BROWSER_EXECUTABLE_PATH` 환경변수를 설정하세요. Playwright와 로컬 html2canvas 패키지는 검증용 개발 의존성입니다. 서비스 페이지는 기존과 같이 html2canvas를 내보내기 시점에만 불러옵니다.
 
-Firebase CLI와 Java 21이 설치된 환경에서는 `npm run test:firebase`로 실제 Firebase SDK와 로컬 Realtime Database 에뮬레이터를 함께 검증합니다. 홈의 부분 구독 상태에서 기간을 연장한 뒤 합주를 저장하는 경우와, 저장 도중 프로젝트가 삭제되는 경우를 확인합니다. 테스트는 `demo-talmood-tests`와 로컬 에뮬레이터만 사용합니다.
+Firebase CLI와 Java 21이 설치된 환경에서는 `npm run test:firebase`로 실제 Firebase SDK와 로컬 Realtime Database 에뮬레이터를 함께 검증합니다. 기간 연장 후 합주 추가·수정·삭제, 시간 입력·배정·되돌리기, 참여자 재사용·병합, 시간 단위 변경을 확인합니다. 캐시가 비어 있는 첫 저장과 실제 프로젝트 삭제를 구분하며, 테스트는 `demo-talmood-tests`와 로컬 에뮬레이터만 사용합니다.

@@ -17,7 +17,7 @@ function project(){
 }
 function appFixture(initial=project()){
   let server=clone(initial);
-  const writes=[],reads=[],messages=[],options={};
+  const writes=[],reads=[],messages=[],attempts=[],options={};
   const firebase={
     ref:(_,path)=>path,
     get:async path=>{reads.push(path);if(options.getError)throw new Error('offline');return {val:()=>clone(server)};},
@@ -25,8 +25,13 @@ function appFixture(initial=project()){
       assert.equal(path,'projects/TEST');
       if(options.beforeTransaction)options.beforeTransaction(server);
       if(options.reject)throw new Error('write rejected');
-      const next=update(options.nullSnapshot?null:clone(server));
+      const current=options.coldCache?null:clone(server);
+      let next=update(current);attempts.push({current:clone(current),next:clone(next)});
       if(next===undefined)return {committed:false,snapshot:{val:()=>clone(server)}};
+      if(current===null&&next===null&&server!==null){
+        const retry=clone(server);next=update(retry);attempts.push({current:clone(retry),next:clone(next)});
+        if(next===undefined)return {committed:false,snapshot:{val:()=>clone(server)}};
+      }
       server=clone(next);writes.push({path,config});
       if(options.afterCommit)options.afterCommit();
       return {committed:true,snapshot:{val:()=>clone(server)}};
@@ -38,11 +43,11 @@ function appFixture(initial=project()){
     localStorage:{getItem:()=>null,setItem:()=>{}}
   });
   vm.runInContext(`${source}\nFB=mockFirebase;render=()=>{};toast=mockToast;
-    globalThis.app={state,saveProjectCells,undoProjectCells,changeSlotMinutes};`,context);
+    globalThis.app={state,saveProjectCells,undoProjectCells,changeSlotMinutes,getUndo:()=>projectUndo};`,context);
   const app=context.app;
   Object.assign(app.state,{pid:'TEST',screen:'project',config:clone(initial.config),avail:clone(initial.avail),
     schedule:clone(initial.schedule),done:clone(initial.done),ignored:clone(initial.ignored),me:'a'});
-  return {...app,writes,reads,messages,options,server:()=>clone(server),mutate:fn=>fn(server)};
+  return {...app,writes,reads,messages,attempts,options,server:()=>clone(server),mutate:fn=>fn(server),removeProject:()=>{server=null;}};
 }
 
 test('availability edits and undo are atomic and preserve concurrent untouched fields',async()=>{
@@ -108,16 +113,51 @@ test('undo does not restore deleted activity, overwrite changed values, or creat
   }
 });
 
-test('stale touched values, missing transaction snapshot, and network failure never overwrite data',async()=>{
+test('stale touched values and network failure never overwrite data',async()=>{
   const stale=appFixture();stale.mutate(p=>{p.avail.a={[key('11:00')]:true};});
   assert.equal(await stale.saveProjectCells('avail','a',{[key('11:00')]:true}),false);
   assert.equal(stale.writes.length,0);
-  for(const flag of ['nullSnapshot','reject','getError']){
+  for(const flag of ['reject','getError']){
     const app=appFixture();app.options[flag]=true;const before=app.server();
     assert.equal(await app.saveProjectCells('avail','a',{[key('11:00')]:true}),false);
     assert.deepEqual(app.server(),before);
     assert.deepEqual(clone(app.state.avail),{});
     assert.equal(app.state.projectWriting,false);
+  }
+});
+
+test('availability and schedule saves and undo retry cold-cache null without changing unrelated data',async()=>{
+  for(const [kind,id] of [['avail','a'],['schedule','s']]){
+    const app=appFixture();app.options.coldCache=true;
+    app.options.beforeTransaction=p=>{p.avail.b={[key('14:00')]:true};p.schedule.t={[key('20:00')]:'e'};p.note.remote=true;};
+    assert.equal(await app.saveProjectCells(kind,id,{[key('11:00')]:true}),true);
+    assert.equal(app.server()[kind][id][key('11:00')],true);
+    assert.equal(app.attempts.length,2);
+    assert.equal(app.attempts[0].current,null);assert.equal(app.attempts[0].next,null);
+    assert.equal(await app.undoProjectCells(),true);
+    assert.equal(app.server()[kind][id]?.[key('11:00')],undefined);
+    assert.equal(app.attempts.length,4);assert.equal(app.attempts[2].next,null);
+    assert.deepEqual(app.server().avail.b,{[key('14:00')]:true});
+    assert.deepEqual(app.server().schedule.t,{[key('20:00')]:'e'});
+    assert.deepEqual(app.server().note,{keep:true,remote:true});
+    assert.equal(app.getUndo(),null);
+  }
+});
+
+test('save and undo never recreate a project deleted after get or report its null commit as success',async()=>{
+  for(const [kind,id] of [['avail','a'],['schedule','s']])for(const undo of [false,true]){
+    const app=appFixture();
+    if(undo)assert.equal(await app.saveProjectCells(kind,id,{[key('11:00')]:true}),true);
+    const before={config:clone(app.state.config),avail:clone(app.state.avail),schedule:clone(app.state.schedule)},operation=app.getUndo();
+    app.messages.length=0;app.attempts.length=0;
+    app.options.coldCache=true;app.options.beforeTransaction=()=>app.removeProject();
+    assert.equal(undo?await app.undoProjectCells():await app.saveProjectCells(kind,id,{[key('11:00')]:true}),false);
+    assert.equal(app.server(),null);
+    assert.deepEqual({config:clone(app.state.config),avail:clone(app.state.avail),schedule:clone(app.state.schedule)},before);
+    assert.equal(app.getUndo(),operation);
+    assert.equal(app.state.projectWriting,false);
+    assert.equal(app.attempts.length,1);assert.equal(app.attempts[0].next,null);
+    assert.ok(app.messages.every(message=>!/칸을 저장했습니다|마지막 작업을 되돌렸습니다/.test(message)));
   }
 });
 
