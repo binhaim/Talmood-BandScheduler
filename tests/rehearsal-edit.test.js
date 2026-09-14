@@ -14,7 +14,7 @@ function fixture(minutes=30){return {
 };}
 function harness(initial=fixture()){
   let server=clone(initial);
-  const controls={},messages=[],confirmations=[],commits=[],reads=[];
+  const controls={},messages=[],confirmations=[],commits=[],reads=[],attempts=[];
   const context=vm.createContext({
     document:{getElementById:()=>null},console:{error(){}},setTimeout,clearTimeout,
     localStorage:{getItem:()=>null,setItem:()=>{}},mockToast:message=>messages.push(message),
@@ -26,8 +26,16 @@ function harness(initial=fixture()){
       runTransaction:async(path,update,options)=>{
         assert.equal(path,'projects/TEST');controls.beforeTransaction?.(server);
         if(controls.fail)throw new Error('save failed');
-        const next=update(controls.nullSnapshot?null:clone(server));
+        const current=controls.coldCache?null:clone(server);
+        let next=update(current);attempts.push({current:clone(current),next:clone(next)});
         if(next===undefined)return {committed:false,snapshot:{val:()=>clone(server)}};
+        // A cold Firebase cache can supply null even after get() returned a
+        // project. A null candidate retries against the existing server value;
+        // undefined aborts locally, while an actually deleted project stays null.
+        if(current===null&&next===null&&server!==null){
+          const retry=clone(server);next=update(retry);attempts.push({current:clone(retry),next:clone(next)});
+          if(next===undefined)return {committed:false,snapshot:{val:()=>clone(server)}};
+        }
         server=clone(next);commits.push({path,options});return {committed:true,snapshot:{val:()=>clone(server)}};
       }
     }
@@ -38,7 +46,7 @@ function harness(initial=fixture()){
   Object.assign(app.state,{screen:'landing',aggDay:'2026-09-11',aggView:'day',allSched:{TEST:clone(initial)},index:{TEST:{name:'TEST'}}});
   const fresh=()=>{app.openAggregateCreate({date:'2026-09-11',min:600,col:'reh'});app.state.aggEdit.end='2026-09-11T11:00';return app.state.aggEdit;};
   const edit=()=>{app.openAggregateEdit({dataset:{pid:'TEST',sid:'s',start:String(ms('10:00')),end:String(ms('11:00')),ext:'0'}});return app.state.aggEdit;};
-  return {...app,controls,messages,confirmations,commits,reads,fresh,edit,server:()=>clone(server),mutate:fn=>fn(server)};
+  return {...app,controls,messages,confirmations,commits,reads,attempts,fresh,edit,server:()=>clone(server),mutate:fn=>fn(server),removeProject:()=>{server=null;}};
 }
 
 test('a 60-minute modal save refuses a 30-minute grid changed during get or transaction',async()=>{
@@ -125,15 +133,96 @@ test('delete blocks a changed grid, retains its draft on failure, and removes on
   assert.equal(app.state.aggEdit,null);assert.deepEqual(app.server().schedule.s,{[key('15:00')]:'e'});assert.ok(app.server().note.remote);
 });
 
-test('missing project, activity, null transaction, and save failure never create partial records',async()=>{
+test('missing project, activity, and save failure never create partial records',async()=>{
   for(const mutate of [project=>{delete project.config;},project=>{delete project.config.songs.s;}]){
     const app=harness(),draft=app.fresh();app.controls.beforeTransaction=mutate;await app.saveAggregateEdit();
     assert.equal(app.state.aggEdit,draft);assert.equal(app.commits.length,0);assert.deepEqual(app.server().schedule,{});
   }
-  for(const flag of ['nullSnapshot','fail','failGet']){
+  for(const flag of ['fail','failGet']){
     const app=harness(),draft=app.fresh();app.controls[flag]=true;await app.saveAggregateEdit();
     assert.equal(app.state.aggEdit,draft);assert.equal(draft.saving,false);assert.ok(draft.error);
     assert.equal(app.commits.length,0);assert.deepEqual(app.server().schedule,{});
+  }
+});
+
+test('a date-extended project saves September 15 at 22–24 after an initial null transaction snapshot',async()=>{
+  const initial=fixture();Object.assign(initial.config,{startDate:'2026-08-14',endDate:'2026-09-01',startHour:0,endHour:24});
+  const app=harness(initial);
+  // The settings save extends the same project before opening the new rehearsal.
+  app.mutate(project=>{project.config.endDate='2026-09-30';});
+  app.state.allSched.TEST.config.endDate='2026-09-30';
+  app.openAggregateCreate({date:'2026-09-15',min:1320,col:'reh'});
+  const draft=app.state.aggEdit;Object.assign(draft,{start:'2026-09-15T22:00',end:'2026-09-16T00:00'});
+  app.controls.coldCache=true;
+  app.controls.beforeTransaction=project=>{project.note.concurrent='preserved';};
+  await app.saveAggregateEdit();
+  assert.equal(app.state.aggEdit,null);
+  assert.equal(draft.saving,false);
+  assert.equal(app.attempts.length,2);
+  assert.equal(app.attempts[0].current,null);
+  assert.equal(app.attempts[0].next,null);
+  assert.deepEqual(app.server().schedule.s,{
+    '2026-09-15|22:00':true,'2026-09-15|22:30':true,'2026-09-15|23:00':true,'2026-09-15|23:30':true
+  });
+  assert.equal(app.server().config.endDate,'2026-09-30');
+  assert.equal(app.server().note.concurrent,'preserved');
+  assert.equal(app.commits.length,1);
+});
+
+test('editing and deleting an existing rehearsal retry an initial null snapshot against current server data',async()=>{
+  for(const action of ['saveAggregateEdit','deleteAggregateEdit']){
+    const initial=fixture();initial.schedule={s:{[key('10:00')]:true,[key('10:30')]:true},t:{[key('21:00')]:'e'}};
+    const app=harness(initial),draft=app.edit();
+    Object.assign(draft,{start:'2026-09-11T12:00',end:'2026-09-11T13:00'});
+    app.controls.coldCache=true;
+    app.controls.beforeTransaction=project=>{project.note.concurrent=true;};
+    await app[action]();
+    assert.equal(app.state.aggEdit,null);
+    assert.equal(app.attempts.length,2);
+    assert.equal(app.attempts[0].next,null);
+    assert.equal(app.server().schedule.s?.[key('10:00')],undefined);
+    assert.equal(app.server().schedule.s?.[key('10:30')],undefined);
+    if(action==='saveAggregateEdit')assert.deepEqual(app.server().schedule.s,{[key('12:00')]:true,[key('12:30')]:true});
+    else assert.equal(Object.keys(app.server().schedule.s||{}).length,0);
+    assert.deepEqual(app.server().schedule.t,initial.schedule.t);
+    assert.equal(app.server().note.concurrent,true);
+  }
+});
+
+test('a project deleted between the fresh read and transaction is never recreated or reported as success',async()=>{
+  for(const action of ['saveAggregateEdit','deleteAggregateEdit']){
+    const initial=fixture();initial.schedule.s={[key('10:00')]:true,[key('10:30')]:true};
+    const app=harness(initial),draft=action==='saveAggregateEdit'?app.fresh():app.edit();
+    if(action==='saveAggregateEdit')Object.assign(draft,{start:'2026-09-11T12:00',end:'2026-09-11T13:00'});
+    app.controls.coldCache=true;app.controls.beforeTransaction=()=>app.removeProject();
+    await app[action]();
+    assert.equal(app.server(),null);
+    assert.equal(app.state.aggEdit,draft);
+    assert.equal(draft.saving,false);
+    assert.ok(draft.error);
+    assert.ok(app.messages.includes(draft.error));
+    assert.ok(app.messages.every(message=>!/일정을 (추가|수정|삭제)했습니다/.test(message)));
+    assert.equal(app.attempts.length,1);
+    assert.equal(app.attempts[0].next,null);
+  }
+});
+
+test('a cold-cache retry still rejects concurrent grid changes and room conflicts',async()=>{
+  for(const change of ['grid','conflict']){
+    const app=harness(),draft=app.fresh();app.controls.coldCache=true;
+    app.controls.beforeTransaction=project=>{
+      if(change==='grid')project.config.slotMinutes=60;
+      else project.schedule.t={[key('10:30')]:true};
+    };
+    await app.saveAggregateEdit();
+    assert.equal(app.state.aggEdit,draft);
+    assert.equal(draft.saving,false);
+    assert.match(draft.error,change==='grid'?/시간 단위나 범위/:/일정 충돌/);
+    assert.equal(app.attempts.length,2);
+    assert.equal(app.attempts[0].next,null);
+    assert.equal(app.attempts[1].next,undefined);
+    assert.equal(app.commits.length,0);
+    assert.equal(app.server().schedule.s,undefined);
   }
 });
 

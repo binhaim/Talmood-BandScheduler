@@ -2,5 +2,6 @@ node_modules/
 _site/
 .firebase/
 firebase-debug.log*
+database-debug.log*
 
 test-results/

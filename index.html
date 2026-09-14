@@ -2751,6 +2751,10 @@ async function saveAggregateEdit(){
     }
     let reason='일정이 변경되었습니다. 입력 내용은 유지되니 확인 후 다시 저장해 주세요';
     const result=await FB.runTransaction(R('projects/'+edit.pid),current=>{
+      // get() does not retain the full-project cache when home only listens to children.
+      // A null candidate lets Firebase compare with the server and retry with its current data.
+      // Never substitute the prefetched project: it may have been deleted in the meantime.
+      if(current===null)return null;
       const plan=prepare(current);
       if(plan.error){reason=plan.error;return;}
       if(stableData(current.config)!==configKey||availabilityKey(current)!==availKey){
@@ -2760,8 +2764,9 @@ async function saveAggregateEdit(){
       for(const k of newKeys)plan.schedule[edit.sid][k]=edit.ext?'e':true;
       return {...current,schedule:plan.schedule};
     },{applyLocally:false});
-    if(!result.committed){fail(reason);return;}
     const saved=result.snapshot.val();
+    if(!result.committed){fail(reason);return;}
+    if(!saved?.config){fail('프로젝트가 삭제되었습니다. 입력 내용은 유지됩니다.');return;}
     if(state.allSched?.[edit.pid])state.allSched[edit.pid]={...state.allSched[edit.pid],config:saved.config,schedule:normalizeSchedule(saved.schedule)};
     referenceInvalidate();
     if(state.aggEdit===edit)state.aggEdit=null;
@@ -2787,6 +2792,7 @@ async function deleteAggregateEdit(){
     await FB.get(R('projects/'+edit.pid));
     let reason='원본 일정이 변경되었습니다. 입력 내용은 유지되니 확인 후 다시 선택해 주세요';
     const result=await FB.runTransaction(R('projects/'+edit.pid),current=>{
+      if(current===null)return null;
       if(!current?.config?.songs?.[edit.originalSid])return;
       if(rehearsalGridKey(current.config)!==grid){reason='시간 단위나 범위가 바뀌었습니다. 새 시간표에서 삭제할 일정을 다시 선택해 주세요';return;}
       const source=normalizeSchedule(current.schedule);
@@ -2795,8 +2801,9 @@ async function deleteAggregateEdit(){
       for(const k of keys)delete schedule[edit.originalSid][k];
       return {...current,schedule};
     },{applyLocally:false});
-    if(!result.committed){fail(reason);return;}
     const saved=result.snapshot.val();
+    if(!result.committed){fail(reason);return;}
+    if(!saved?.config){fail('프로젝트가 삭제되었습니다. 입력 내용은 유지됩니다.');return;}
     if(state.allSched?.[edit.pid])state.allSched[edit.pid]={...state.allSched[edit.pid],config:saved.config,schedule:normalizeSchedule(saved.schedule)};
     referenceInvalidate();
     if(state.aggEdit===edit)state.aggEdit=null;toast('일정을 삭제했습니다');
