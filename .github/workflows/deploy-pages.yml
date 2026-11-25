@@ -1,28 +1,39 @@
 name: Deploy site and calendar feeds
 
+# 예약 실행(schedule)은 일부러 넣지 않는다.
+# GitHub는 60일간 커밋이 없는 공개 저장소의 "예약" 워크플로를 자동으로 꺼버리는데,
+# 이 워크플로에 schedule이 없으면 꺼지지 않아 외부 스케줄러의 workflow_dispatch 호출을 계속 받을 수 있다.
+# - 주 경로: 외부 스케줄러가 약 10분마다 workflow_dispatch 호출 (README "캘린더 피드 자동 갱신" 참고)
+# - 보조 경로: calendar-refresh.yml 이 예약 실행으로 이 워크플로를 호출 (지연이 크고 60일 뒤 꺼질 수 있음)
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: "3,13,23,33,43,53 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "피드가 바뀌지 않았어도 배포"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      force:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: calendar-build
+      cancel-in-progress: false
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -48,19 +59,47 @@ jobs:
 
       - name: Recover previous feed metadata
         continue-on-error: true
-        run: curl --fail --silent --show-error --location https://binhaim.github.io/Talmood-BandScheduler/calendars/manifest.json --output /tmp/calendar-manifest.json
+        run: curl --fail --silent --show-error --location "https://binhaim.github.io/Talmood-BandScheduler/calendars/manifest.json?run=${{ github.run_id }}" --output /tmp/calendar-manifest.json
 
       - name: Generate member calendar feeds
+        id: feeds
         run: npm run generate:feeds -- --output _site/calendars --previous /tmp/calendar-manifest.json
 
+      # 코드가 바뀐 push, 수동 강제 실행, 또는 실제로 달라진 피드가 있을 때만 배포한다.
+      # (10분마다 돌아도 바뀐 게 없으면 배포하지 않는다)
+      - name: Decide whether to deploy
+        id: decide
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ] || [ "${{ steps.feeds.outputs.changed }}" = "true" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "Deploying (event=${{ github.event_name }}, force=${{ inputs.force }}, changed=${{ steps.feeds.outputs.changed }})"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "No feed changes — skipping deploy"
+          fi
+
       - name: Configure GitHub Pages
+        if: steps.decide.outputs.deploy == 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: steps.decide.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

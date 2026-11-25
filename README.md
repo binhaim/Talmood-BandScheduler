@@ -8,7 +8,25 @@
 
 ## 멤버 캘린더 구독
 
-메인 화면에서 멤버를 선택하면 휴지통에 없는 모든 프로젝트의 해당 멤버 일정을 고정 `.ics` URL로 구독할 수 있습니다. [Pages 배포 워크플로](.github/workflows/deploy-pages.yml)가 약 10분마다 Firebase 데이터를 읽어 구독 파일을 다시 생성합니다. 캘린더 앱의 실제 반영 시점은 서비스별 구독 갱신 주기에 따릅니다.
+메인 화면에서 멤버를 선택하면 휴지통에 없는 모든 프로젝트의 해당 멤버 합주 일정을 고정 `.ics` URL로 구독할 수 있습니다(개인 연습은 포함하지 않음). [Pages 배포 워크플로](.github/workflows/deploy-pages.yml)가 Firebase 데이터를 읽어 구독 파일을 다시 만들고, **바뀐 피드가 있을 때만** 배포합니다. 캘린더 앱의 실제 반영 시점은 서비스별 구독 갱신 주기에 따릅니다. Google 캘린더는 몇 시간에서 하루가 걸리고, 이 주기는 조절할 수 없습니다.
+
+### 캘린더 피드 자동 갱신 (외부 스케줄러)
+
+GitHub의 예약 실행(`schedule`)은 몇 시간씩 밀리고, 60일간 커밋이 없으면 자동으로 꺼집니다. 그래서 갱신은 외부 스케줄러가 약 10분마다 `workflow_dispatch`를 호출하는 방식을 주 경로로 씁니다. `deploy-pages.yml`에는 `schedule`이 없어서 꺼지지 않습니다. [calendar-refresh.yml](.github/workflows/calendar-refresh.yml)은 외부 스케줄러가 멈췄을 때를 위한 보조 경로입니다.
+
+1. **토큰 만들기** — GitHub → Settings → Developer settings → Fine-grained tokens
+   - Repository access: 이 저장소만
+   - Permissions: **Actions: Read and write** (다른 권한은 필요 없음)
+   - 만료일을 정했다면 만료 전에 새 토큰으로 바꿔야 합니다.
+2. **스케줄러 등록** — 예: [cron-job.org](https://cron-job.org)에서 10분 간격 작업을 하나 만듭니다.
+   - URL: `https://api.github.com/repos/binhaim/Talmood-BandScheduler/actions/workflows/deploy-pages.yml/dispatches`
+   - Method: `POST`
+   - Headers: `Authorization: Bearer <토큰>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`
+   - Body: `{"ref":"main"}`
+   - 성공하면 `204` 응답을 받습니다.
+3. **확인** — Actions 탭에서 10분마다 `workflow_dispatch` 실행이 생기는지 봅니다. 바뀐 일정이 없으면 `deploy` 작업은 건너뜁니다.
+
+피드가 바뀌지 않았어도 강제로 배포하려면 Actions 탭에서 `force`를 켜고 수동 실행합니다.
 
 ```sh
 npm ci

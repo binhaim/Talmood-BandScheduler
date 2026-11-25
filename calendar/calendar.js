@@ -5,6 +5,10 @@ import ical, {
 } from "ical-generator";
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+/* 캘린더 앱이 "이 피드를 다시 읽을 주기"로 참고하는 값. Google은 무시하지만 Outlook 등은 따른다. */
+const FEED_TTL_SECONDS = 60 * 60;
+/* SEQUENCE 기준점 — 피드가 바뀔 때마다 증가하는 정수(분 단위)로 써서, 같은 UID의 시간·제목 변경을 캘린더가 덮어쓰게 한다 */
+const SEQUENCE_EPOCH_MS = Date.UTC(2024, 0, 1);
 const SLOT_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})\|(\d{1,2}):(\d{2})$/;
 
 export const SITE_URL = "https://binhaim.github.io/Talmood-BandScheduler/";
@@ -174,13 +178,14 @@ export function buildMemberCalendar({
 
   const calendarName = `${displayName} 전체 합주 시간표`;
   const generatedDate = new Date(generatedAt);
+  const sequence = Math.max(0, Math.floor((generatedAt - SEQUENCE_EPOCH_MS) / 60000));
   const calendar = ical({
     name: calendarName,
     description: `Talmood 전체 프로젝트 중 ${displayName} 참여 일정`,
     prodId: { company: "Talmood", product: "BandScheduler", language: "KO" },
     method: ICalCalendarMethod.PUBLISH,
     scale: "GREGORIAN",
-    ttl: 6 * 60 * 60,
+    ttl: FEED_TTL_SECONDS,
     source: feedUrl,
     url: feedUrl,
   });
@@ -193,6 +198,7 @@ export function buildMemberCalendar({
       end: new Date(interval.end),
       stamp: generatedDate,
       lastModified: generatedDate,
+      sequence,
       summary: `${interval.songName}${interval.ext ? " (외부)" : ""} · ${interval.projectName}`,
       description: `프로젝트: ${interval.projectName}\n구분: ${interval.ext ? "외부" : "동방"}\n일정 페이지: ${url}`,
       location: interval.ext ? "외부" : "동방",

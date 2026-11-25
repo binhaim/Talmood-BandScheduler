@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -78,6 +78,17 @@ function calendarMembers({ index, projects, previousManifest }) {
   return [...members.entries()].sort((a, b) => a[1].localeCompare(b[1], "ko") || a[0].localeCompare(b[0]));
 }
 
+/* 이전 배포본과 비교해 실제로 달라진 피드가 있는지. 이전 manifest를 못 읽었으면 바뀐 것으로 본다. */
+export function feedsChanged(previousManifest, manifest) {
+  const before = previousManifest?.feeds;
+  const after = manifest?.feeds || {};
+  if (!before || typeof before !== "object") return true;
+  const beforeKeys = Object.keys(before).sort();
+  const afterKeys = Object.keys(after).sort();
+  if (beforeKeys.join("\n") !== afterKeys.join("\n")) return true;
+  return afterKeys.some((key) => before[key]?.fingerprint !== after[key].fingerprint);
+}
+
 export async function generateCalendarFeeds({
   index,
   projects,
@@ -147,7 +158,13 @@ async function main() {
   const previousManifest = await readPreviousManifest(optionValue("--previous"));
   const data = await loadScheduleData({ databaseUrl: process.env.FIREBASE_DATABASE_URL });
   const manifest = await generateCalendarFeeds({ ...data, outputDir, previousManifest });
-  console.log(`Generated ${Object.keys(manifest.feeds).length} member calendar feeds.`);
+  const changed = feedsChanged(previousManifest, manifest);
+  console.log(
+    `Generated ${Object.keys(manifest.feeds).length} member calendar feeds (${changed ? "changed" : "no changes"}).`,
+  );
+  if (process.env.GITHUB_OUTPUT) {
+    await appendFile(process.env.GITHUB_OUTPUT, `changed=${changed}\n`, "utf8");
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

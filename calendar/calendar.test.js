@@ -11,7 +11,7 @@ import {
   memberFeedKey,
   normalizeMemberName,
 } from "./calendar.js";
-import { generateCalendarFeeds } from "./generate.js";
+import { feedsChanged, generateCalendarFeeds } from "./generate.js";
 
 const index = {
   ACTIVE1: { name: "첫 프로젝트", createdAt: 1 },
@@ -116,6 +116,34 @@ test("generates a parseable UTC subscription calendar", () => {
   assert.equal(events[0].endDate.toJSDate().toISOString(), "2026-08-13T06:00:00.000Z");
   assert.equal(events[1].location, "외부");
   assert.equal(events[2].startDate.toJSDate().toISOString(), "2026-08-13T16:00:00.000Z");
+  assert.match(result.body, /REFRESH-INTERVAL;VALUE=DURATION:PT1H/);
+  assert.match(result.body, /X-PUBLISHED-TTL:PT1H/);
+  const sequences = calendar.getAllSubcomponents("vevent").map((c) => c.getFirstPropertyValue("sequence"));
+  assert.ok(sequences.every((s) => Number.isInteger(s) && s > 0));
+});
+
+test("SEQUENCE grows when the feed content changes", () => {
+  const sequenceAt = (generatedAt) => {
+    const { body } = buildMemberCalendar({
+      index,
+      projects,
+      member: "김혜원",
+      feedUrl: "https://example.com/feed",
+      generatedAt,
+    });
+    return new ICAL.Component(ICAL.parse(body)).getFirstSubcomponent("vevent").getFirstPropertyValue("sequence");
+  };
+  assert.ok(sequenceAt(Date.UTC(2026, 7, 12, 1, 5)) > sequenceAt(Date.UTC(2026, 7, 12, 1, 4)));
+});
+
+test("detects whether any member feed actually changed", () => {
+  const base = { feeds: { a: { fingerprint: "1" }, b: { fingerprint: "2" } } };
+  assert.equal(feedsChanged(base, structuredClone(base)), false);
+  assert.equal(feedsChanged(base, { feeds: { a: { fingerprint: "1" }, b: { fingerprint: "3" } } }), true);
+  assert.equal(feedsChanged(base, { feeds: { a: { fingerprint: "1" } } }), true);
+  assert.equal(feedsChanged(base, { feeds: { ...base.feeds, c: { fingerprint: "4" } } }), true);
+  assert.equal(feedsChanged({}, base), true, "previous manifest unavailable → deploy");
+  assert.equal(feedsChanged(undefined, base), true);
 });
 
 test("returns an empty feed for a linked member with no assigned events", () => {

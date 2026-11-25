@@ -1,0 +1,17 @@
+name: Calendar feed refresh (fallback schedule)
+
+# 외부 스케줄러가 멈췄을 때를 위한 보조 경로.
+# GitHub 예약 실행은 몇 시간씩 밀리기도 하고, 60일간 커밋이 없으면 이 워크플로만 꺼진다.
+# 꺼져도 deploy-pages.yml 자체는 영향을 받지 않는다.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  refresh:
+    uses: ./.github/workflows/deploy-pages.yml
