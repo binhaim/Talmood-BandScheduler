@@ -354,7 +354,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
   .dt-songs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 12px!important}.dt-songs .tool-chip{flex:none}
   .fs-row{grid-template-columns:auto minmax(0,1fr) auto}.fs-list{grid-column:1/-1}
   .q-when{grid-template-columns:1fr 1fr}.q-when>div:first-child:not(:nth-last-child(2)){grid-column:1/-1}
-  .imp.one{display:flex;align-items:flex-start;gap:8px;margin:7px 0;padding:5px 5px 5px 12px;border-radius:11px;background:var(--fill);box-shadow:none}.imp.one details{flex:1;min-width:0}.imp.one summary{min-height:34px;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.imp.one .btn{flex:none;width:auto}.mine-h{display:block;margin:0 12px 8px}.mine-h .notice{padding:8px 12px;font-size:14px;line-height:1.5}.mine-h .range-input{margin-top:6px}.page-foot{padding:26px 12px 40px;text-align:center}
+  .imp.one{display:flex;align-items:flex-start;gap:8px;margin:7px 0;padding:5px 5px 5px 12px;border-radius:11px;background:var(--fill);box-shadow:none}.imp.one details{flex:1;min-width:0}.imp.one summary{min-height:34px;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.imp.one .btn{flex:none;width:auto}.mine-h{display:block;margin:0 12px 8px}.mine-h .notice{min-height:58px;padding:8px 12px;font-size:14px;line-height:1.5}.mine-h .range-input{margin-top:6px}.page-foot{padding:26px 12px 40px;text-align:center}
 }
 /* 눕힌 폰의 동방 사용표: 표만 따로 넘어가면 두 줄밖에 안 보인다. 창 전체를 넘기고 날짜와 자리 이름만 위에 남긴다 */
 @media(min-width:560px) and (max-width:999px) and (max-height:480px){.dayboard-modal{display:block;overflow:auto}.dayboard-modal .modal-head{position:sticky;top:0;z-index:5;padding-top:8px;background:#fff}.dayboard-body{display:block;padding-bottom:0}.dayboard-body .bd-scroll{overflow:visible}.dayboard-body .bd-table{min-width:0}.dayboard-body .bd-th{top:48px}}
@@ -701,13 +701,13 @@ function ensureAvail(pid,uids){
 const undoStack=[];
 function noteUndo(fn){undoStack.push({fn,at:Date.now()});if(undoStack.length>30)undoStack.shift();}
 /* 놓자마자 되돌리기를 누르면, 하던 저장이 끝나기를 기다렸다가 그 일을 되돌린다. 그보다 앞의 일을 되돌리지 않는다 */
-let _writes=0;
-const counted=fn=>async(...args)=>{_writes++;try{return await fn(...args);}finally{setTimeout(()=>{_writes--;},0);}};
+let _writes=0,_puts=0;                               // _puts: 읽기를 뺀, 아직 닿지 않은 저장. 이때 나가려 하면 한 번 묻는다
+const counted=(fn,put=0)=>async(...args)=>{_writes++;_puts+=put;try{return await fn(...args);}finally{setTimeout(()=>{_writes--;_puts-=put;},0);}};
 const writing=()=>_writes>0||unsent.length>0||state.projectWriting||state.bdBusy;
 /* 다른 화면으로는 저장이 끝난 뒤에 넘어간다. 느린 인터넷에서 방금 적은 것이 잘리지 않게 */
 async function leave(url){
   for(let i=0;writing()&&i<150;i++){if(i===8)toast('저장하고 넘어갑니다');await new Promise(r=>setTimeout(r,40));}
-  location.href=url;
+  leaving=true;clearTimeout(layerBack);setTimeout(()=>{leaving=false;},8000);location.href=url;
 }
 async function runUndo(){                          // 되돌릴 것이 없으면 null
   for(let i=0;writing()&&i<120;i++)await new Promise(r=>setTimeout(r,40));
@@ -839,7 +839,7 @@ async function initFirebase(){
     const d=await import(`https://www.gstatic.com/firebasejs/${FB_VERSION}/firebase-database.js`);
     const app=a.initializeApp(firebaseConfig);
     DB=d.getDatabase(app);
-    FB={ref:d.ref,onValue:d.onValue,set:counted(d.set),get:counted(d.get),update:counted(d.update),remove:counted(d.remove),runTransaction:counted(d.runTransaction),push:d.push,query:d.query,limitToLast:d.limitToLast};
+    FB={ref:d.ref,onValue:d.onValue,set:counted(d.set,1),get:counted(d.get),update:counted(d.update,1),remove:counted(d.remove,1),runTransaction:counted(d.runTransaction,1),push:d.push,query:d.query,limitToLast:d.limitToLast};
     fbReady=true; return 'ok';
   }catch(e){ console.error('Firebase load failed',e); return 'error'; }
 }
@@ -2051,8 +2051,10 @@ async function bdSavePatch(patch,sourceGuard=null){
   noteUndo(bdUndo);
   return patch.count;
 }
+/* 동방 사용표는 한 번에 하나씩 저장한다. 앞의 것이 끝나기를 기다렸다가 이어서 한다 */
+const bdWait=()=>new Promise(r=>setTimeout(r,40));
 async function bdCommitActions(ds,col,times,name,mode){
-  if(state.bdBusy) return 0;
+  while(state.bdBusy)await bdWait();
   if(mode!=='wipe'&&!bdValidName((name||'').trim())){toast('이름은 12자 이내로 적고 . # $ / [ ] 문자는 빼주세요');return 0;}
   const patch=bdBuildPatch([...new Set(times)].map(time=>({ds,col,time,name,mode})));
   if(!patch.count) return 0;
@@ -3275,12 +3277,13 @@ function homeHash(){
 }
 /* 보기를 바꾸거나 다른 날로 들어가면 방문 기록을 한 칸 쌓는다. 뒤로 가면 앱을 나가지 않고 보던 화면으로 돌아온다 */
 function pushHome(){if(typeof history!=='undefined'&&history.pushState)pushEntry(homeHash());}
+const jumpFrom=was=>{if(state.screen==='landing'&&homeHash()!==was)pushHome();};   // 그리기 전에 부른다. 그린 뒤에는 앞의 칸이 새 자리로 바뀌어 있다
 function syncHash(){
   if(typeof history==='undefined'||!history.replaceState)return;
   const h=state.screen==='landing'?homeHash():state.screen==='project'&&state.config&&state.tab?'#'+state.tab:'';if(h!==location.hash&&h.length>1&&!h.endsWith('/undefined')&&!h.endsWith('/'))history.replaceState(history.state,'',location.pathname+location.search+h);
 }
 /* 창이 열리면 방문 기록을 한 칸 쌓는다. 폰의 뒤로 가기가 앱을 나가지 않고 그 창부터 닫고, 창을 직접 닫으면 그 칸을 도로 걷는다 */
-let layered=false,layerBack=0,skipPop=false,autoBack=0,popWait=0,nextEntry='';
+let leaving=false,layered=false,layerBack=0,skipPop=false,autoBack=0,popWait=0,nextEntry='';
 /* 칸을 걷으라고 한 뒤 다 걷힐 때까지(skipPop)는 새 칸을 쌓지 않는다. 그 몇 밀리초 사이에 쌓으면 사파리는 미리 정해 둔 칸으로 가 버려,
    다음에 창을 닫을 때 앱을 아예 나가게 된다. 그동안 바뀐 것은 다 걷힌 뒤에 쌓는다 */
 function pushEntry(hash){const url=location.pathname+location.search+hash;if(skipPop)nextEntry=url;else history.pushState(null,'',url);}
@@ -3294,7 +3297,7 @@ const openMenu=()=>document.querySelector('details.menu[open]');
 const layerOpen=()=>!!(modalToken()||!wide()&&(state.pop||state.memberEdit||state.pick||state.genNew||openMenu()));
 function syncLayer(){
   if(typeof history==='undefined'||!history.pushState||!location.pathname)return;
-  clearTimeout(layerBack);if(skipPop)return;
+  clearTimeout(layerBack);if(skipPop||leaving)return;   // 다른 화면으로 넘어가는 중에 걷으면 넘어가던 것이 취소된다
   if(layerOpen()){if(!layered){layered=true;history.scrollRestoration='manual';history.pushState({layer:1},'');}return;}   // 닫을 때 그 사이 내려 본 화면이 옛 자리로 튀지 않게
   if(layered)layerBack=setTimeout(()=>{if(!layered||layerOpen())return;layered=false;walkBack();},60);   // 바로 다른 화면으로 옮겨 가는 중이면 걷지 않는다
 }
@@ -3303,7 +3306,7 @@ function onPopState(){
   if(skipPop||layered)autoBack=setTimeout(()=>{if(!layered)history.scrollRestoration='auto';},600);   // 창만 닫힌 것이면 보던 자리에 그대로 둔다. 사파리는 이 함수가 끝난 뒤에 옛 스크롤 자리를 되살린다
   else history.scrollRestoration='auto';
   if(skipPop){walked();return;}
-  if(layered){clearTimeout(layerBack);layered=false;if(layerOpen()){escape();syncLayer();return;}}
+  if(layered){clearTimeout(layerBack);layered=false;if(layerOpen()){for(let n=0;n<9&&layerOpen()&&escape();n++);syncLayer();return;}}   // 크롬은 누르지 않고 쌓은 칸을 건너뛴다. 하나씩 닫으면 다음 뒤로 가기에 앱을 나간다
   if(state.screen==='landing'){state.homeTab='cal';readHash();if(state.homeTab==='cal'&&AGG_VIEWS.includes(state.aggView))lsSet('aggView',state.aggView);}   // 다음에 열 때는 마지막에 보던 보기로
   else if(state.screen==='project')state.tab=hashTab()||firstTab();else return;
   state.pop=state.pick=state.memberEdit=null;doRender();
@@ -3321,12 +3324,12 @@ function goHomeTab(tab){
   pushHome();doRender();window.scrollTo(0,0);
 }
 /* 그 일정이 있는 곳으로 가서 잠깐 표시한다 */
-function gotoItem(o){
+function gotoItem(o,arriving){
   if(!o)return;
-  const id=itemId(o);
+  const id=itemId(o),was=homeHash();
   if(state.screen!=='landing'){try{sessionStorage.setItem('goto',JSON.stringify({id,s:o.s}));}catch(_){}leave(location.pathname);return;}
   state.homeTab='cal';state.pop=state.pick=null;if(state.aggMember&&!o.memberKeys.includes(state.aggMember))state.aggMember='';state.aggProject='';state.aggKind='all';
-  aggFocusDate(aggBoardAnchor(o.s).date);if(state.aggView==='month')state.aggView='week';doRender();flash(id);
+  aggFocusDate(aggBoardAnchor(o.s).date);if(state.aggView==='month')state.aggView='week';if(!arriving)jumpFrom(was);doRender();flash(id);
 }
 function flash(id){
   const el=[...document.querySelectorAll('[data-b]')].find(x=>x.dataset.b===id);if(!el)return;
@@ -3358,12 +3361,12 @@ function paintFind(){
   box.innerHTML=f.items.map((x,i)=>`<button type="button" class="pi${i===f.i?' on':''}" data-act="findpick" data-i="${i}" tabindex="-1">${x.hue!=null?`<i style="background:${toneDeep(x.hue)}"></i>`:''}<b>${esc(x.name)}</b><small>${esc(x.sub)}</small></button>`).join('')||(f.q.trim()?'<p class="empty" style="padding:22px">맞는 곡이나 이름이 없습니다.</p>':'');
 }
 function pickFind(i){
-  const x=state.find?.items?.[i];if(!x)return;state.find=null;
+  const x=state.find?.items?.[i],was=homeHash();if(!x)return;state.find=null;
   if(x.item){render({refreshModal:true});gotoItem(x.item);return;}
   if(x.open){rememberProject(x.open);leave(location.pathname+'?p='+x.open);return;}
   if(state.screen!=='landing'){try{sessionStorage.setItem('goto',JSON.stringify({person:x.person||'',s:Date.now()}));}catch(_){}leave(location.pathname);return;}
   if(x.go)x.go();if(x.person){state.homeTab='cal';state.aggMember=x.person;state.aggProject='';const n=busyAll().find(o=>o.e>Date.now()&&o.memberKeys.includes(x.person));if(n)aggFocusDate(aggBoardAnchor(n.s).date);}
-  render({refreshModal:true});
+  jumpFrom(was);render({refreshModal:true});
 }
 
 /* ================= 시간표 한 장: 홈, 배정, 내 시간, 가능 현황이 같이 쓴다 ================= */
@@ -3475,7 +3478,7 @@ async function putPick(k,start,force){
   return ok;
 }
 async function movePractice(k,start,message){
-  if(state.bdBusy)return false;
+  while(state.bdBusy)await bdWait();
   const to=aggBoardAnchor(start),ops=[];
   for(let m=k.src.from;m<k.src.to;m+=BOARD_SM)k.names.forEach(name=>ops.push({ds:k.src.date,col:k.col,time:bdTimeKey(m),name,mode:'remove'}));
   for(let m=to.min;m<to.min+k.dur;m+=BOARD_SM)k.names.forEach(name=>ops.push({ds:to.date,col:k.col,time:bdTimeKey(m),name,mode:'add'}));
@@ -3588,7 +3591,7 @@ function rosterScroll(d){
 function tlSpot(x,y,dy,dur,step){
   const tl=document.querySelector('.tl');if(!tl)return null;
   const from=Number(tl.dataset.from),to=Number(tl.dataset.to),ppm=Number(tl.dataset.ppm);
-  const cols=[...tl.querySelectorAll('.wk-day')];
+  const cols=[...tl.querySelectorAll('.wk-day')],seen=besideTimes(tl,x);if(cols[0]&&cols[0].getBoundingClientRect().left<seen-1)x=seen;
   for(const c of cols){                              // 표 오른쪽 여백에 놓아도 끝 날로 본다
     const r=c.getBoundingClientRect();if(x<r.left||x>=r.right+(c===cols.at(-1)?16:0)||y<r.top-40||y>r.bottom+40)continue;
     const m=Math.max(from,Math.min(to-dur,Math.round((from+(y-dy-r.top)/ppm)/step)*step));
@@ -3689,7 +3692,7 @@ function viewPop(){
 }
 const popShell=h=>`<div class="pop" role="dialog" aria-label="상세"><button type="button" class="sq x" data-act="popclose" aria-label="닫기" style="width:34px;height:34px">×</button>${h}</div>`;
 /* 다시 그리지 않고 상세만 닫는다 */
-function closeDetail(){state.pop=state.memberEdit=null;$('pop-host').textContent='';document.querySelectorAll('.mc.on').forEach(x=>x.classList.remove('on'));}
+function closeDetail(){state.pop=state.memberEdit=null;$('pop-host').textContent='';document.querySelectorAll('.mc.on').forEach(x=>x.classList.remove('on'));syncLayer();}
 function placePop(){
   const pop=document.querySelector?.('.pop');if(!pop||!wide())return;
   const key=state.memberEdit?['mc',state.memberEdit]:['b',state.pop?.id],a=[...document.querySelectorAll(`[data-${key[0]}]`)].find(x=>x.dataset[key[0]]===key[1])?.getBoundingClientRect();if(!a)return;
@@ -4408,11 +4411,13 @@ function viewParticipate(){
     <div class="tl-sc scroll" data-sk="minesc">${tlFrame({...f,step,heads,cols,cls:'my'})}</div></section>`;
 }
 /* ---- 칠하기 ---- */
+/* 시각 줄은 옆으로 넘긴 요일을 덮고 있다. 그 위에 있는 손가락은 보이는 첫 요일로 본다 */
+const besideTimes=(tl,x)=>Math.max(x,tl.querySelector('.wk-time-col')?.getBoundingClientRect().right??x);
 function paintSpot(d,clamp){
   const tl=document.querySelector('.tl.my');if(!tl)return null;
   const days=[...tl.querySelectorAll('.wk-day')],from=Number(tl.dataset.from),to=Number(tl.dataset.to),ppm=Number(tl.dataset.ppm),step=Number(tl.dataset.step);
-  let i=days.findIndex(x=>{const r=x.getBoundingClientRect();return d.x>=r.left&&d.x<r.right;});
-  if(i<0){if(!clamp)return null;i=d.x<days[0].getBoundingClientRect().left?0:days.length-1;}
+  const px=besideTimes(tl,d.x);let i=days.findIndex(x=>{const r=x.getBoundingClientRect();return px>=r.left&&px<r.right;});
+  if(i<0){if(!clamp)return null;i=px<days[0].getBoundingClientRect().left?0:days.length-1;}
   const r=days[i].getBoundingClientRect(),m=Math.max(from,Math.min(to-step,Math.floor((from+(d.y-r.top)/ppm)/step)*step));
   return {i,m,date:days[i].dataset.date};
 }
@@ -4624,6 +4629,8 @@ function viewSetup(){
       <p style="margin-top:26px;display:flex;flex-wrap:wrap;gap:4px 18px">${lk?'':`<button type="button" class="linkish" data-act="addgroup">${many?'그룹 추가':'그룹으로 나누기'}</button>`}<button type="button" class="linkish" data-act="delproject" style="color:var(--hot)">프로젝트를 휴지통으로</button></p></div></section>`;
 }
 let _creating=false;
+/* 뒤로 와서 되살아난 화면은 떠날 때 모습 그대로다. 하던 표시를 풀고 다시 그려, 닫힌 창이 그림으로 남지 않게 한다 */
+function revived(e){if(!e.persisted)return;_creating=leaving=false;render({refreshModal:true});}
 async function createProject(){
   if(_creating) return;            // 더블클릭 유령 프로젝트 방지 (성공 시 페이지 이동으로 해제)
   _creating=true;
@@ -4798,6 +4805,7 @@ let activeTouches=0;
 const isMultiTouch=()=>activeTouches>1;
 function trackTouches(){
   const set=n=>{activeTouches=Math.max(0,n);};
+  document.addEventListener('pointerdown',e=>{if(e.isPrimary)set(0);},true);   // 첫 손가락이다. 표를 새로 그리면 앞서 손을 뗀 것이 전해지지 않아 수가 남는다
   document.addEventListener('touchstart',e=>{set(e.touches.length);if(activeTouches>1)document.dispatchEvent(new Event('pinchstart'));},{passive:true});
   document.addEventListener('touchend',e=>set(e.touches.length),{passive:true});
   document.addEventListener('touchcancel',e=>set(e.touches.length),{passive:true});
@@ -4833,7 +4841,7 @@ const CLICK={
   find(){openFind();},findclose(){state.find=null;again();},findpick(d){pickFind(Number(d.i));},
   gotoitem(d){gotoItem(itemById(d.id));},
   minimonth(d){const [y,m]=(state.miniMonth||aggCurrentFocus().slice(0,7)).split('-').map(Number);state.miniMonth=fmtDate(new Date(y,m-1+Number(d.d),1)).slice(0,7);render();},
-  miniday(d){state.homeTab='cal';state.miniMonth='';aggFocusDate(d.date);if(state.aggView==='month')state.aggView='week';doRender();},
+  miniday(d){const was=homeHash();state.homeTab='cal';state.miniMonth='';aggFocusDate(d.date);if(state.aggView==='month')state.aggView='week';jumpFrom(was);doRender();},
   tlfold(d){const now=state.tlOpen||{};state.tlOpen={...now,[d.w]:!now[d.w]};doRender();},
   zone(d,t,e){dropOnZone(t,e);},unpick(){state.pick=null;doRender();},pickdrop(){if(state.pick?.src)dropSong(state.pick);},
   tile(d){state.pop=null;state.pick=state.pick&&!state.pick.src&&state.pick.sid===d.sid?null:pickSong(d.sid);doRender();},
@@ -4951,12 +4959,11 @@ function handleInput(e){
   const t=e.target;
   if(t.dataset.ppin){const p=pickers[t.dataset.ppin];p.q=t.value;p.i=0;if(!e.isComposing&&pickerTokens(t.dataset.ppin))return;pickerList(t.dataset.ppin);return;}
   if(t.id==='qTitle'){const a=state.aggEdit;a.title=t.value;a.ti=-1;if(a.kind!=='event'){if(a.kind==='reh')$('qPeople').innerHTML='';a.kind='event';a.sid='';paintQuick();}quickTitleList();return;}
-  if(t.id==='bdName'){bdPaintMine();return;}
+  if(t.id==='bdName'){lsSet('boardName',t.value.trim());bdPaintMine();return;}
   if(t.id==='findIn'){state.find.q=t.value;state.find.i=0;paintFind();return;}
   if(t.id==='memberQ'){state.memberQ=t.value;paintMemberQ();return;}
   if(t.dataset.mbadd!=null||t.dataset.addsong!=null){keepTyped(t);return;}
   if(t.id==='meQ'){state.meQ=t.value;document.querySelectorAll('#meList .mc').forEach(x=>x.classList.toggle('dim',!!t.value.trim()&&!textHit(x.querySelector('b').textContent,t.value)));$('meNone').hidden=!t.value.trim()||!!document.querySelector('#meList .mc:not(.dim)');return;}
-  if(t.id==='bdName'){lsSet('boardName',t.value.trim());return;}
   if(t.closest('#wb-composer'))syncWhiteboardDraft();
   if(t.closest('#wb-comment-form'))syncWhiteboardCommentDraft();
   if(state.aggEdit?.quick){if(t.id==='qWhere'||t.id==='qNote')quickSync();}
@@ -5114,8 +5121,8 @@ function bindEvents(){
   document.addEventListener('pointercancel',()=>{bdPointerEnd(true);dragEnd(true);});
   document.addEventListener('pinchstart',()=>{bdPointerEnd(true);dragEnd(true);});
   document.addEventListener('contextmenu',e=>{if(dragOp?.touch)e.preventDefault();});
-  window.addEventListener('popstate',onPopState);if(history.state?.layer)walkBack();   // 창을 연 채 다시 불러왔으면 그 칸을 걷는다
-  window.addEventListener('pagehide',()=>clearTimeout(layerBack));window.addEventListener('beforeunload',e=>{clearTimeout(layerBack);if(unsent.length)e.preventDefault();});
+  window.addEventListener('pageshow',revived);window.addEventListener('popstate',onPopState);if(history.state?.layer)walkBack();   // 창을 연 채 다시 불러왔으면 그 칸을 걷는다
+  window.addEventListener('pagehide',()=>clearTimeout(layerBack));window.addEventListener('beforeunload',e=>{clearTimeout(layerBack);if(unsent.length||_puts||state.aggEdit?.saving)e.preventDefault();});
   for(const q of ['(min-width: 1000px)','(max-width: 640px)'])window.matchMedia(q).addEventListener('change',()=>{shownWeekKey='';render();});
   flat().addEventListener('change',()=>{boardShown=false;showBoardTime();});
   let resize=0;window.addEventListener('resize',()=>{if(!wide())return;clearTimeout(resize);resize=setTimeout(render,120);});
@@ -5128,7 +5135,7 @@ const hashTab=()=>{const t=location.hash.slice(1);return PROJECT_TABS.some(([k])
 function followGoto(){
   if(!gotoWait||state.screen!=='landing')return;
   if(gotoWait.person){const p=gotoWait.person;gotoWait=null;state.aggMember=p;const n=busyAll().find(o=>o.e>Date.now()&&o.memberKeys.includes(p));if(n)aggFocusDate(aggBoardAnchor(n.s).date);render();return;}
-  const o=itemById(gotoWait.id);if(o){gotoWait=null;gotoItem(o);}
+  const o=itemById(gotoWait.id);if(o){gotoWait=null;gotoItem(o,true);}
 }
 async function start(){
   loadWho();bindEvents();render();

@@ -164,6 +164,8 @@ const flows = {
     await page.locator('.toast button').last().click(); await t.until(event, '알림에서 되돌린다');
     await page.keyboard.press('/'); await page.keyboard.type('ㅍㄹ'); await page.waitForTimeout(80);
     assert.match(await page.locator('#findList button').first().textContent(), /파란 우산/, '어디서든 /로 찾는다');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.locator('[data-act="hometab"][data-tab="members"]').first().click(); await page.locator('.mb-col').first().waitFor(); await page.locator('[data-act="miniday"]:not(.today)').nth(20).click(); await page.waitForURL(u => !u.hash.startsWith('#members'));
+    await page.waitForTimeout(150); await page.goBack(); await page.waitForURL(u => u.hash === '#members');   // 작은 달력으로 옮겨 간 뒤에도 뒤로 가면 보던 곳으로
   } },
 
   '배정 보드': { widths: [1440, 390], path: '?p=WINTER#results', async run(t) {
@@ -197,11 +199,17 @@ const flows = {
       await t.undo(); await t.until(() => Object.keys(avail()).length === 0, '되돌린다');
     }
     else {
-      const at = await t.point(day(2), 10 * 60 + 5), n = () => Object.keys(avail()).length; await page.touchscreen.tap(...at); await t.until(() => n() === 6, '한 번 누르면 남은 3주에 한 시간씩');
+      const at = await t.point(day(2), 10 * 60 + 5), n = () => Object.keys(avail()).length, top = () => page.evaluate(() => Math.round(document.querySelector('.my .wk-day').getBoundingClientRect().top)), was = await top(); await page.touchscreen.tap(...at); await t.until(() => n() === 6, '한 번 누르면 남은 3주에 한 시간씩');
+      await page.waitForTimeout(300); assert.equal(await top(), was, '처음 적어도 표가 움직이지 않는다'); await page.touchscreen.tap(...at); await t.until(() => n() === 0, '같은 자리를 다시 누르면 적은 것이 그대로 지워진다'); await page.waitForTimeout(300); await page.touchscreen.tap(...at); await t.until(() => n() === 6, '또 누르면 다시 적힌다');
       if (!safari) {
         await t.hold(await t.point(day(2), 10 * 60 + 5), await t.point(day(2), 11 * 60 + 35)); await t.until(() => n() === 12, '칠한 곳에서 시작해도 밖까지 끌면 늘어난다');
         await page.locator('.toast button', { hasText: '이 주만' }).click(); await t.until(() => n() === 8, '이 주에만 늘린다'); await t.undo(); await t.until(() => n() === 12, '되돌린다');
         await t.hold(await t.point(day(2), 10 * 60 + 5), await t.point(day(2), 11 * 60 + 35)); await t.until(() => n() === 0, '그 안에서 끌면 지운다');
+        const cdp = await page.context().newCDPSession(page), fingers = (type, ...l) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: l.map(([x, y, id]) => ({ x, y, id })) });
+        await fingers('touchStart', [...at, 1]); await page.waitForTimeout(420); await fingers('touchMove', [at[0], at[1] + 20, 1]); await fingers('touchStart', [at[0], at[1] + 20, 1], [300, 650, 2]); await page.waitForTimeout(60); await fingers('touchEnd', [300, 650, 2]); await page.waitForTimeout(40); await fingers('touchEnd'); await page.waitForTimeout(900);
+        assert.equal(n(), 0, '두 번째 손가락이 닿으면 그만둔다'); await page.touchscreen.tap(...at); await t.until(() => n() === 6, '두 손가락으로 만진 뒤에도 첫 누름부터 적힌다'); await page.waitForTimeout(300); await page.touchscreen.tap(...at); await t.until(() => n() === 0, '지운다');
+        await page.locator('.tl-sc').evaluate(x => { x.scrollLeft = 130; }); await page.waitForTimeout(900); const edge = await page.evaluate(() => document.querySelector('.my .wk-time-col').getBoundingClientRect().right), under = await page.evaluate(x => [...document.querySelectorAll('.my .wk-day')].filter(c => c.getBoundingClientRect().right <= x).map(c => c.dataset.date), edge), from = await t.point(day(3), 10 * 60 + 5);
+        assert.ok(under.length, '옆으로 넘기면 가려진 요일이 있다'); await t.hold(from, [edge / 2, from[1]]); await t.until(() => n() > 0, '왼쪽 끝까지 끌어 칠한다'); await page.waitForTimeout(200); assert.deepEqual(under.filter(d => Object.keys(avail()).some(k => k.startsWith(d))), [], '시각 줄에 가려진 요일은 칠하지 않는다'); await t.undo(); await t.until(() => n() === 0, '되돌린다');
       } else { await page.locator('.toast button', { hasText: '되돌리기' }).click(); await t.until(() => n() === 0, '되돌린다'); }
     }
     if (t.phone) await page.locator('[data-act="paintall"][data-v="0"]').click();
@@ -281,6 +289,8 @@ const flows = {
     assert.equal(await page.locator('.bd-scroll').evaluate(x => x.scrollTop), top, '저장한 뒤에도 보던 자리에 있다'); await t.shot('board');
     await page.locator('[data-act="bderase"]').click(); await cell('20:00').click(); await t.until(() => !guitar()['20:00'], '지우개로 칸을 비운다');
     await page.locator('[data-act="bdundo"]').click(); await t.until(() => guitar()['20:00'], '되돌린다'); await t.fits('동방 사용표');
+    await page.locator('[data-act="bderase"]').click(); await page.locator('#bdName').fill('나래'); await page.locator('[data-act="dayboardnav"][data-d="1"]').click(); await page.locator('.toast').waitFor({ state: 'detached' }).catch(() => {}); assert.equal(await page.locator('#bdName').inputValue(), '나래', '이름을 고쳐 적고 날짜를 넘겨도 그 이름이다');
+    await cell('20:00').click(); await t.until(() => t.data.roomBoard[day(3)]?.g?.['20:00'], '다음 날에 적는다'); assert.deepEqual(Object.keys(t.data.roomBoard[day(3)].g['20:00']), ['나래'], '적힌 이름도 고쳐 적은 이름이다');
   } },
 
   '화이트보드': { widths: [1440, 390], path: '#board', async run(t) {
@@ -318,12 +328,20 @@ const flows = {
     await page.goBack(); await page.waitForURL('about:blank');   // 직접 닫은 창은 기록에 남지 않아서 한 번에 나간다
     await page.goto(t.url); await page.locator('.agenda-event').first().waitFor(); await page.locator('[data-act="aggadd"]').click(); await page.locator('#qTitle').fill('회식'); await page.goBack(); await gone(modal);
     await page.locator('.toast button', { hasText: '다시 열기' }).click(); await modal.waitFor(); assert.equal(await page.locator('#qTitle').inputValue(), '회식', '적던 창을 실수로 닫아도 되살린다');
+    const asks = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), saving = '**/__preview/{write,swap}'; assert.equal(await asks(), false, '저장하는 것이 없으면 그냥 나간다');
+    await page.route(saving, async r => { await new Promise(ok => setTimeout(ok, 700)); await r.continue(); }); await page.locator('[data-act="qsave"]').click(); await page.waitForTimeout(150); assert.equal(await asks(), true, '저장하는 중에 나가려 하면 묻는다'); await gone(modal); await page.waitForTimeout(150); assert.equal(await asks(), false, '저장이 끝나면 묻지 않는다'); await page.unroute(saving); await page.locator('[data-act="aggadd"]').click(); await modal.waitFor();
     await page.reload(); await page.locator('.agenda-event').first().waitFor(); await page.waitForTimeout(200); await page.goBack(); await page.waitForURL('about:blank');   // 창을 연 채 새로 고쳐도 남는 칸이 없다
     // 창을 닫으며 기록을 걷는 사이에 다른 것을 누른다. 이름을 고치다 바로 다른 이름을 누르면 그렇게 된다
     const chip = page.locator('.mc[data-act="memberedit"]:not(.gh)').first(), edit = page.locator('#mName'), num = page.locator('#genNum'), meanwhile = sel => page.evaluate(q => { history.back = () => { delete history.back; history.back(); document.querySelector(q).click(); }; }, sel);
     await page.goto(`${t.url}#members`); await chip.click(); await edit.waitFor(); await meanwhile('[data-act="gennew"]'); await page.keyboard.press('Escape'); await num.waitFor(); await page.waitForTimeout(250);
     await page.keyboard.press('Escape'); await gone(num); await page.waitForTimeout(250); inApp('닫는 사이에 연 창을 닫아도 앱을 나가지 않는다'); await page.goBack(); await page.waitForURL('about:blank');
     await page.goto(`${t.url}#members`); await chip.click(); await edit.waitFor(); await meanwhile('[data-act="hometab"][data-tab="projects"]'); await page.keyboard.press('Escape'); await page.locator('.project-open').first().waitFor(); await page.waitForTimeout(250); await at('#projects', '닫는 사이에 누른 탭'); await page.goBack(); await chip.waitFor(); await at('#members', '닫는 사이에 탭을 눌러도 뒤로 가면 보던 곳으로');
+    const settle = () => page.waitForTimeout(250), fresh = async hash => { await page.goto('about:blank'); await page.goto(t.url + hash); await page.locator('main .main, main section').first().waitFor(); await settle(); };
+    await fresh('#members'); await page.locator('header [data-act="find"]').first().click(); await page.locator('#findIn').fill('새벽'); await page.locator('#findList .pi').first().click(); await at('#agenda', '찾은 곡이 있는 날로 간다'); await settle(); await page.goBack(); await at('#members', '찾기로 옮겨 간 뒤에도 뒤로 가면 보던 곳으로');
+    await fresh(`#agenda/${TODAY}`); await page.locator('.agenda-event').first().click(); await pop.waitFor(); await settle(); await page.mouse.click(195, 6); await gone(pop); await settle(); assert.equal(await page.evaluate(() => history.state?.layer ?? null), null, '바깥을 눌러 닫은 작은 창도 기록에 남지 않는다');
+    await fresh('?p=WINTER#results'); const block = page.locator('.wk-ev[data-act="blk"]').first(); await block.click(); await pop.locator('[data-act="popmove"]').click(); await page.locator('.picking').waitFor(); await page.locator('header [data-act="help"]').click(); await modal.waitFor(); await settle(); await page.goBack(); await gone(modal); assert.equal(await page.locator('.picking').count(), 0, '겹쳐 열린 것은 뒤로 가기 한 번에 모두 닫힌다'); inApp('겹쳐 열린 것을 닫고도 앱에 있다');
+    await settle(); await block.click(); await pop.waitFor(); await settle(); const front = u => u.pathname === '/' && !u.search; await page.route(front, async r => { await new Promise(ok => setTimeout(ok, 900)); await r.continue().catch(() => {}); }, { times: 1 });
+    await page.locator('header [data-act="home"]').first().click({ noWaitAfter: true }); await page.waitForTimeout(250); await t.remote({ [`roomBoard/${TODAY}/k/12:00/마루`]: 1 }); await page.waitForURL(front, { timeout: 5000 }).catch(() => {}); assert.equal(new URL(page.url()).search, '', '넘어가는 사이에 다른 사람이 고쳐도 홈으로 간다');
   } },
 
   '폰에서 길게 누르기': { widths: [390], path: '#week/' + TODAY, async run(t) {

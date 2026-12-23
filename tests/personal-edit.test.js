@@ -18,7 +18,7 @@ function createApp(board={}){
   const context=vm.createContext({
     document:{getElementById:id=>elements[id]||null},window:{matchMedia:()=>({matches:true})},console:{error(){}},
     localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
-    confirm:()=>true,mockToast:message=>messages.push(message),mockFirebase:{
+    confirm:()=>true,setTimeout:(fn,ms)=>setTimeout(fn,ms),mockToast:message=>messages.push(message),mockFirebase:{
       ref:(_db,path='')=>path,get:async path=>({val:()=>{
         const parts=path.split('/');return clone(parts.reduce((data,key)=>data?.[key],database)||{});
       }}),
@@ -43,7 +43,7 @@ function createApp(board={}){
   });
   vm.runInContext(`${source}\nFB=mockFirebase;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=mockToast;globalThis.app={
     state,openQuickAdd,rosterChanged,viewAggregateEdit,syncAggregateEditDraft,
-    openPersonalEdit,handlePersonalChange,saveAggregateEdit,deleteAggregateEdit,bdCommitActions,bdUndo,bdMonthPersonal
+    openPersonalEdit,handlePersonalChange,saveAggregateEdit,deleteAggregateEdit,bdCommitActions,movePractice,bdUndo,bdMonthPersonal
   };`,context);
   const app=context.app;
   Object.assign(app.state,{screen:'landing',aggMonth:'2026-09',allSched:{},index:{},roomBoardData:clone(board)});
@@ -223,4 +223,14 @@ test('undo never duplicates a legacy occupant that was re-added in the modern fo
   app.database.roomBoard['2026-09-11'].d['20:00'].가람=99;
   assert.equal(await app.bdUndo(),false);
   assert.deepEqual(app.database.roomBoard['2026-09-11'].d['20:00'],{가람:99,나래:2});
+});
+
+test('a stroke or a move made while another save is running waits its turn instead of vanishing',async()=>{
+  const app=createApp({'2026-09-11':{d:{'20:00':{가람:1},'20:30':{가람:1}}}});let open;app.control.gate=new Promise(done=>{open=done;});
+  const tap=app.bdCommitActions('2026-09-11','g',['18:00'],'가람','add'),stroke=app.bdCommitActions('2026-09-11','b',['18:00','18:30'],'가람','add');
+  const block={kind:'per',col:'d',names:['가람'],dur:60,src:{date:'2026-09-11',from:1200,to:1260}},move=app.movePractice(block,new Date('2026-09-11T22:00:00').getTime(),'옮김');
+  assert.equal(app.writes.length+app.transactions.length,1,'한 번에 하나씩 저장한다');app.control.gate=null;open();
+  assert.deepEqual([await tap,await stroke,await move],[1,2,true]);
+  const day=app.database.roomBoard['2026-09-11'],mine=col=>Object.keys(day[col]).filter(time=>day[col][time].가람);
+  assert.deepEqual([mine('g'),mine('b'),mine('d')],[['18:00'],['18:00','18:30'],['22:00','22:30']]);assert.equal(app.state.bdBusy,false);
 });

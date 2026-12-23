@@ -46,7 +46,7 @@ function fixture() {
     mockFirebase: firebase, mockToast: message => messages.push(message),
   });
   vm.runInContext(`${source}\nFB=mockFirebase;toast=mockToast;
-    globalThis.app={createProject,isCreating:()=>_creating};`, context);
+    render=()=>{};globalThis.app={createProject,revived,isCreating:()=>_creating};`, context);
   return { ...context.app, initial, pushes, updates, commits, messages, options, location, server: () => clone(server) };
 }
 
@@ -110,4 +110,13 @@ test('a second creation attempt while saving allocates no additional ID or write
   assert.equal(app.commits.length, 1);
   assert.deepEqual(Object.keys(app.server().projects).sort(), [projectIds[0], 'ABC123'].sort());
   assert.equal(app.location.href, `/Talmood-BandScheduler/?p=${projectIds[0]}`);
+});
+
+test('the new-project button works again on a page the browser revives after going back', async () => {
+  const app = fixture();
+  await app.createProject(); await app.createProject();
+  assert.equal(app.pushes.length, 1, '넘어가는 사이에 또 눌러도 하나만 만든다');
+  app.revived({ persisted: false }); await app.createProject(); assert.equal(app.pushes.length, 1);
+  app.revived({ persisted: true }); await app.createProject();
+  assert.equal(app.pushes.length, 2, '뒤로 돌아온 화면에서는 다시 만들 수 있다');
 });
