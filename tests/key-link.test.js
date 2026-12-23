@@ -12,13 +12,13 @@ const OTHER = 'otherotherotherotherother2';
 /* 주소와 이 기기에 남은 열쇠를 정해 두고 앱을 연다 */
 function app(address, kept = '') {
   const storage = new Map(kept ? [['talendarKey', kept]] : []), url = new URL(address, 'https://site.example/app/'), moves = [], said = [];
-  const location = { get search() { return url.search; }, get hash() { return url.hash; }, pathname: url.pathname, replace: to => moves.push(to) };
+  const location = { get search() { return url.search; }, get hash() { return url.hash; }, pathname: url.pathname, replace: to => moves.push(to), reload: () => moves.push('다시 읽기') };
   const context = vm.createContext({
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] }, window: { matchMedia: () => ({ matches: true }) },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) }, location, setTimeout: () => 0, clearTimeout() {},
     said, console: { error() {} }, history: { state: null, replaceState: (_s, _t, to) => { url.href = new URL(to, url).href; } },
   });
-  vm.runInContext(`${source}\nrender=()=>{};FB={ref:(_db,path='')=>path};toast=text=>said.push(text);globalThis.app={state,R,place,keyIn,pidIn,findKey,keyDenied,wErr,key:()=>KEY};`, context);
+  vm.runInContext(`${source}\nrender=()=>{};FB={ref:(_db,path='')=>path};toast=text=>said.push(text);globalThis.app={state,R,place,keyIn,pidIn,findKey,keyDenied,leaveGate,wErr,whyNot,key:()=>KEY};`, context);
   return { ...context.app, storage, moves, said, address: () => url.pathname + url.search + url.hash };
 }
 
@@ -57,6 +57,16 @@ test('거절당한 열쇠: 다른 열쇠가 남아 있으면 그것으로 다시
 test('저장이 거절되면 네트워크를 탓하지 않고 새 링크를 찾아보게 한다', () => {
   const x = app(`?k=${SAMPLE_KEY}`); x.wErr({ code: 'PERMISSION_DENIED', message: 'PERMISSION_DENIED: Permission denied' }); x.wErr(new Error('disconnect'));
   assert.match(x.said[0], /새 링크/); assert.doesNotMatch(x.said[0], /네트워크/); assert.match(x.said[1], /네트워크/);
+  assert.match(x.whyNot(new Error('permission_denied'), '다시 시도해 주세요'), /새 링크/, '한 번에 견주고 쓰는 저장은 거절될 때 까닭만 적혀 온다'); assert.equal(x.whyNot({ code: 'board-changed' }, '다시 시도해 주세요'), '다시 시도해 주세요');
+  for (const line of source.split('\n')) if (/catch\(/.test(line) && /(저장하|삭제하|되돌리|옮기|비우)지 못했습니다/.test(line)) assert.match(line, /whyNot\(/, line.trim().slice(0, 90));
+});
+
+test('링크를 물어보는 사이에 다른 창에서 링크를 열었으면 이 창도 열고, 적던 일정이 있으면 그대로 둔다', () => {
+  const x = app(''); x.findKey(); x.state.screen = 'gate'; x.leaveGate(); assert.deepEqual(x.moves, []);
+  x.storage.set('talendarKey', SAMPLE_KEY); x.state.aggEdit = { title: '쓰던 일정' }; x.leaveGate(); assert.deepEqual(x.moves, [], '옮겨 적을 수 있게 화면에 남겨 둔다');
+  x.state.aggEdit = null; x.leaveGate(); assert.deepEqual(x.moves, ['다시 읽기']);
+  const slept = app(`?k=${OTHER}`, SAMPLE_KEY); slept.findKey(); slept.state.aggEdit = { title: '쓰던 일정' }; slept.keyDenied(); assert.deepEqual(slept.moves, []); assert.equal(slept.state.screen, 'gate'); assert.equal(slept.storage.get('talendarKey'), SAMPLE_KEY, '새 열쇠를 지우지 않는다');
+  slept.state.aggEdit = null; slept.leaveGate(); assert.deepEqual(slept.moves, ['다시 읽기']);
 });
 
 test('데이터베이스 규칙은 열쇠 밖에 아무것도 열어 두지 않는다', () => {

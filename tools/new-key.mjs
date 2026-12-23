@@ -13,13 +13,13 @@ import { isDeepStrictEqual } from 'node:util';
 const ROOT = fileURLToPath(new URL('../', import.meta.url)), KEPT = process.env.TALENDAR_DIR || `${ROOT}.preview/`;
 const PROJECT = 'talmood-timetable', SITE = 'https://binhaim.github.io/Talmood-BandScheduler/';
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz234567';
-let stopped = false;   // Ctrl+C를 눌렀다
+let stopped = false, stage = 'moving';   // Ctrl+C를 눌렀다. 옮기는 중(moving), 되돌리는 중(undoing), 새 링크를 연 뒤(open)
 
 export const newKey = () => Array.from({ length: 26 }, () => LETTERS[randomInt(LETTERS.length)]).join('');   // 130비트. 찍어서 맞힐 수 없다
 export const link = key => `${SITE}?k=${key}`;
 
 const run = (command, args, input = '') => new Promise((done, fail) => {
-  const child = spawn(command, args, { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] }); let out = '', err = '';
+  const child = spawn(command, args, { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], detached: stage === 'undoing' }); let out = '', err = '';   // 되돌리는 명령은 Ctrl+C를 또 눌러도 끊기지 않게 따로 띄운다
   child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { err += d; }); child.on('error', fail);
   child.on('close', code => (stopped ? fail(new Error('멈췄습니다')) : code === 0 ? done(out) : fail(new Error(`${command} ${args.slice(0, 2).join(' ')} 실패: ${(err || out).trim().split('\n').slice(-3).join(' ')}`))));
   child.stdin.on('error', () => {}).end(input);
@@ -55,17 +55,20 @@ async function main() {
   if (!now || !before.length) {   // 둘 다 있으면 지난번에 새 링크를 열고 멈춘 것이다. 옛 링크를 닫는 일만 남았다
     const old = now || before[0]; key = newKey(); before = [old];   // 'ro'만 있으면 옮기다 멈춘 것이다. 처음부터 다시 옮긴다
     if (!old) throw new Error('지금 쓰는 링크를 찾지 못했습니다');
-    await tellGithub(key, old);   // 로그인이 풀려 있으면 아무것도 바꾸기 전에 여기서 멈춘다
-    console.log('데이터를 새 자리로 옮깁니다. 1~2분 걸리고, 그동안은 저장이 되지 않습니다.');
-    process.on('SIGINT', () => { if (stopped) process.exit(1); stopped = true; console.log('\n멈추고 되돌리는 중입니다. 잠시 기다려 주세요.'); });
-    try { await setKey(old, 'ro'); console.log('옮긴 것:', await copyTo(key, `/b/${old}`)); await setKey(key, 'rw'); }
-    catch (e) {
-      stopped = false;
-      try { await setKey(key, null); await setKey(old, 'rw'); await tellGithub(old); }
-      catch { throw new Error(`${e.message}\n되돌리지 못했습니다. 지금 링크가 보기만 되는 채일 수 있습니다. 인터넷 연결을 확인하고 npm run new-key 를 다시 해 주세요.`); }
+    process.on('SIGINT', () => { if (stopped || stage !== 'moving') return; stopped = true; console.log('\n멈추고 되돌리는 중입니다. 잠시 기다려 주세요.'); });   // npm으로 돌리면 한 번 눌러도 두 번 온다
+    let touched = !now;   // 지난번에 옮기다 멈췄으면 지금 링크가 이미 보기만 된다. 이번에도 안 되면 도로 연다
+    try {
+      await tellGithub(key, old);   // 로그인이 풀려 있으면 데이터를 건드리기 전에 여기서 멈춘다
+      console.log('데이터를 새 자리로 옮깁니다. 1~2분 걸리고, 그동안은 저장이 되지 않습니다.');
+      touched = true; await setKey(old, 'ro'); console.log('옮긴 것:', await copyTo(key, `/b/${old}`)); await setKey(key, 'rw');
+    } catch (e) {
+      stopped = false; stage = 'undoing';
+      try { if (touched) { await setKey(key, null); await setKey(old, 'rw'); } await tellGithub(old); }
+      catch { throw new Error(`${e.message}\n${touched ? '되돌리지 못했습니다. 지금 링크가 보기만 되는 채일 수 있습니다.' : '데이터와 지금 링크는 그대로입니다.'} 로그인과 인터넷 연결을 확인하고 npm run new-key 를 다시 해 주세요.`); }
       throw new Error(`${e.message}\n원래대로 되돌렸습니다. 지금 링크를 그대로 쓰면 됩니다.`);
     }
   }
+  stopped = false; stage = 'open';   // 새 링크가 열렸으니 되돌릴 것은 없다. 옛 링크를 닫는 일만 남았다
   await keep(key); console.log(`\n새 링크입니다. 지금 단톡방에 올려 주세요.\n\n  ${link(key)}\n`);
   try { for (const old of before) await setKey(old, null); } catch (e) { throw new Error(`${e.message}\n옛 링크를 닫지 못했습니다. npm run new-key 를 다시 해 주세요.`); }
   console.log('옛 링크를 닫았습니다. 캘린더는 새 링크에서 다시 연결해야 합니다.');

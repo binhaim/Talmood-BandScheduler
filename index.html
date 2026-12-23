@@ -938,20 +938,22 @@ function findKey(){
   if(here&&!kept)lsSet('talendarKey',here);          // 다른 열쇠를 기억하고 있으면, 이것으로 읽히는지 본 뒤에 바꾼다
   showKey();
 }
-/* 링크를 물어보는 화면을 띄워 둔 사이에 다른 창에서 링크를 열었으면, 돌아왔을 때 이 창도 연다 */
-function leaveGate(){if(state.screen==='gate'&&keyIn(lsGet('talendarKey')))location.reload();}
+/* 링크를 물어보는 화면을 띄워 둔 사이에 다른 창에서 링크를 열었으면, 돌아왔을 때 이 창도 연다. 적던 일정이 있으면 옮겨 적을 수 있게 둔다 */
+function leaveGate(){if(state.screen==='gate'&&!state.aggEdit&&keyIn(lsGet('talendarKey')))location.reload();}
 /* 맞지 않는 열쇠다. 옛 링크를 눌렀어도 이 기기가 새 열쇠를 알면 그것으로 다시 연다 */
 function keyDenied(){
   const kept=keyIn(lsGet('talendarKey'));
-  if(kept&&kept!==KEY){leaving=true;location.replace(place(pidIn(location.search),kept)+location.hash);return;}
-  lsDel('talendarKey');state.gate='old';state.screen='gate';render();
+  if(kept&&kept!==KEY){if(!state.aggEdit){leaving=true;location.replace(place(pidIn(location.search),kept)+location.hash);return;}}   // 적던 일정이 있으면 두었다가, 닫고 돌아왔을 때 연다
+  else lsDel('talendarKey');
+  state.gate='old';state.screen='gate';render();
 }
-/* 붙여 넣은 링크로 연다 */
-function openWith(text){const key=keyIn(text);if(key)leave(place(pidIn(text)||pidIn(location.search),key));return !!key;}
-/* 쓰기 실패 공통 처리. 거절당했다면 그 사이 남이 바꿨거나, 링크를 바꾸는 중이라 읽기만 되는 때다 */
+/* 붙여 넣은 링크로 연다. 뒤로 가기를 눌렀을 때 링크를 물어보는 화면이 다시 나오지 않게 그 자리를 바꾼다 */
+function openWith(text){const key=keyIn(text);if(key){leaving=true;location.replace(place(pidIn(text)||pidIn(location.search),key));}return !!key;}
+/* 거절당한 저장은 그 사이 남이 바꿨거나, 링크를 바꾸는 중이라 읽기만 되는 때다. 어디서 저장했든 같은 말을 한다 */
+const whyNot=(e,text)=>/denied/i.test(e?.code+' '+e?.message)?'저장하지 못했습니다. 조금 뒤에도 안 되면 단톡방에 새 링크가 있는지 봐 주세요':text;
 const wErr=e=>{
   console.error('write failed',e);
-  toast(/denied/i.test(e?.code+' '+e?.message)?'저장하지 못했습니다. 새로고침해도 안 되면 단톡방에 새 링크가 있는지 봐 주세요':'저장하지 못했습니다. 네트워크를 확인해 주세요');
+  toast(whyNot(e,'저장하지 못했습니다. 네트워크를 확인해 주세요'));
 };
 /* 연결 상태 감시 — 최초 연결 후 끊기면 배너 표시, 복구 시 제거 */
 let _wasConnected=false,_netTimer=null;
@@ -1743,7 +1745,7 @@ async function savePersonalEdit(){
     lsSet('boardName',name);lsSet('aggPCol',edit.pCol);lsSet('aggKind','personal');
     if(state.aggEdit===edit)state.aggEdit=null;
     toast(count?'개인 연습을 수정했습니다':'이미 같은 시간에 적혀 있습니다',{undo:!!count});
-  }catch(e){console.error('personal practice save failed',e);edit.error=e.code==='board-changed'?'원본 또는 이동할 시간이 변경되었습니다. 입력 내용은 유지되니 시간표에서 확인해 주세요.':'저장하지 못했습니다. 입력 내용은 그대로 유지됩니다. 다시 저장해 주세요.';toast(edit.error);}
+  }catch(e){console.error('personal practice save failed',e);edit.error=e.code==='board-changed'?'원본 또는 이동할 시간이 변경되었습니다. 입력 내용은 유지되니 시간표에서 확인해 주세요.':whyNot(e,'저장하지 못했습니다. 입력 내용은 그대로 유지됩니다. 다시 저장해 주세요.');toast(edit.error);}
   finally{edit.saving=false;state.bdBusy=false;render({refreshModal:true});}
 }
 async function deletePersonalEdit(){
@@ -1754,7 +1756,7 @@ async function deletePersonalEdit(){
   edit.saving=true;edit.error='';state.bdBusy=true;render({refreshModal:true});
   try{
     await bdSavePatch(bdBuildPatch(operations),data=>personalSourceMatches(edit,data));if(state.aggEdit===edit)state.aggEdit=null;toast(`${edit.originalName} 님의 연습을 지웠습니다`,{undo:true});
-  }catch(e){console.error('personal practice delete failed',e);edit.error=e.code==='board-changed'?'원본 연습이 변경되었습니다. 시간표에서 확인한 후 다시 선택해 주세요.':'삭제하지 못했습니다. 다시 시도해 주세요.';toast(edit.error);}
+  }catch(e){console.error('personal practice delete failed',e);edit.error=e.code==='board-changed'?'원본 연습이 변경되었습니다. 시간표에서 확인한 후 다시 선택해 주세요.':whyNot(e,'삭제하지 못했습니다. 다시 시도해 주세요.');toast(edit.error);}
   finally{edit.saving=false;state.bdBusy=false;render({refreshModal:true});}
 }
 function rehearsalGridKey(cfg){
@@ -1904,7 +1906,7 @@ async function trashProjectFromLanding(pid){
     state.index[pid].trashedAt=trashedAt;
     if(state.allSched) delete state.allSched[pid];
     render(); done(`‘${name}’${josa(name,'을','를')} 휴지통으로 옮겼습니다`,()=>restoreProject(pid));
-  }catch(e){ console.error(e); toast('휴지통으로 옮기지 못했습니다'); }
+  }catch(e){ console.error(e); toast(whyNot(e,'휴지통으로 옮기지 못했습니다')); }
 }
 async function restoreProject(pid){
   if(!pid||!state.index?.[pid]?.trashedAt) return;
@@ -1912,7 +1914,7 @@ async function restoreProject(pid){
     await FB.update(R('projectIndex/'+pid),{trashedAt:null});
     delete state.index[pid].trashedAt;
     syncAllScheduleSubs(); render(); toast('프로젝트를 복원했습니다');
-  }catch(e){ console.error(e); toast('프로젝트 복원에 실패했습니다'); }
+  }catch(e){ console.error(e); toast(whyNot(e,'프로젝트 복원에 실패했습니다')); }
 }
 async function emptyTrash(){
   const pids=Object.keys(state.index||{}).filter(pid=>state.index[pid]?.trashedAt);
@@ -1934,7 +1936,7 @@ async function emptyTrash(){
       if(state.allSched) delete state.allSched[pid];
     });
     render(); toast('휴지통을 비웠습니다');
-  }catch(e){ console.error(e); toast('휴지통을 비우지 못했습니다'); }
+  }catch(e){ console.error(e); toast(whyNot(e,'휴지통을 비우지 못했습니다')); }
 }
 
 /* 시간표 계산에서 멤버 빼기/되돌리기 — 설정 잠금과 무관(배정 과정의 조정) */
@@ -2184,7 +2186,7 @@ async function bdCommitActions(ds,col,times,name,mode){
     toast(`${fmtTime(l[0]%1440)}~${fmtTime((l.at(-1)+BOARD_SM)%1440)} ${count}칸을 ${mode==='wipe'?'비웠습니다':mode==='remove'?'지웠습니다':'저장했습니다'}`,{undo:true});
     return count;
   }catch(e){
-    console.error('room board save failed',e);state.bdError=e.code==='board-changed'?'선택한 칸이 다른 곳에서 변경되었습니다. 시간표를 확인하고 다시 시도해 주세요.':'저장하지 못했습니다. 적은 이름은 그대로 있으니 다시 시도해 주세요.';toast(state.bdError);return 0;
+    console.error('room board save failed',e);state.bdError=e.code==='board-changed'?'선택한 칸이 다른 곳에서 변경되었습니다. 시간표를 확인하고 다시 시도해 주세요.':whyNot(e,'저장하지 못했습니다. 적은 이름은 그대로 있으니 다시 시도해 주세요.');toast(state.bdError);return 0;
   }finally{state.bdBusy=false;render({refreshModal:true});}
 }
 function bdApplyToggle(col,time,name,mode){return bdApplyToggleAt(state.dayBoard,col,time,name,mode);}
@@ -2213,7 +2215,7 @@ async function bdUndo(){
     },{applyLocally:false});
     if(!result.committed){toast('이후에 변경된 칸이 있어 되돌릴 수 없습니다');return false;}
     state.roomBoardData=result.snapshot.val()||{};stack.pop();toast('마지막 작업을 되돌렸습니다');return true;
-  }catch(e){console.error('room board undo failed',e);state.bdError='되돌리지 못했습니다. 다시 시도해 주세요.';toast(state.bdError);return false;}
+  }catch(e){console.error('room board undo failed',e);state.bdError=whyNot(e,'되돌리지 못했습니다. 다시 시도해 주세요.');toast(state.bdError);return false;}
   finally{state.bdBusy=false;render({refreshModal:true});}
 }
 /* 월간 캘린더용 — 개인 연습을 (같은 이름 연속 칸 병합 후) 실제 달력 날짜별로 묶기 */
@@ -2896,7 +2898,7 @@ async function saveEvent(edit){
       if(old&&!state.events[eid]||!untouched(updates,p=>{const[,id,f,m]=p.split('/'),e=state.events[id];return !f?e:m?e?.people?.[m]:e?.[f];}))return leftAlone();
       try{await FB.update(R(),back);applyAll(back);toast('되돌렸습니다');render();}catch(e){wErr(e);}});
     render({refreshModal:true});return true;
-  }catch(e){edit.saving=false;wErr(e);return fail('저장하지 못했습니다. 적은 내용은 그대로 있습니다');}
+  }catch(e){console.error(e);edit.saving=false;return fail(whyNot(e,'저장하지 못했습니다. 적은 내용은 그대로 있습니다'));}
 }
 async function deleteEvent(eid){
   const e=state.events[eid];if(!e)return;
@@ -3175,7 +3177,7 @@ async function savePractice(e){
     const n=await bdSavePatch(bdBuildPatch(ops));if(state.aggEdit===e)state.aggEdit=null;
     if(Object.keys(learn).length)updateMembers(learn);
     if(n)toast(`${e.people.map(memberName).slice(0,3).join(', ')}${e.people.length>3?` 외 ${e.people.length-3}명`:''} 개인 연습을 적었습니다`,{undo:true});else toast('이미 같은 시간에 적혀 있습니다');
-  }catch(err){console.error(err);fail('저장하지 못했습니다. 적은 내용은 그대로 있습니다');}
+  }catch(err){console.error(err);fail(whyNot(err,'저장하지 못했습니다. 적은 내용은 그대로 있습니다'));}
   finally{e.saving=false;state.bdBusy=false;render({refreshModal:true});}
 }
 
@@ -3605,7 +3607,7 @@ async function movePractice(k,start,message){
   for(let m=to.min;m<to.min+k.dur;m+=BOARD_SM)k.names.forEach(name=>ops.push({ds:to.date,col:k.col,time:bdTimeKey(m),name,mode:'add'}));
   state.bdBusy=true;
   try{const n=await bdSavePatch(bdBuildPatch(ops),data=>{for(let m=k.src.from;m<k.src.to;m+=BOARD_SM)if(!k.names.every(n=>bdHasName(data?.[k.src.date]?.[k.col]?.[bdTimeKey(m)],n)))return false;return true;});if(n)toast(message,{undo:true});return !!n;}
-  catch(e){console.error(e);toast(e.code==='board-changed'?'그 사이 바뀐 연습입니다. 시간표를 확인해 주세요':'옮기지 못했습니다. 다시 시도해 주세요');return false;}
+  catch(e){console.error(e);toast(e.code==='board-changed'?'그 사이 바뀐 연습입니다. 시간표를 확인해 주세요':whyNot(e,'옮기지 못했습니다. 다시 시도해 주세요'));return false;}
   finally{state.bdBusy=false;doRender();}
 }
 
@@ -3987,7 +3989,7 @@ async function saveRehearsal(edit){
     else done(message,edit.isNew?()=>removeRehearsal({pid:edit.pid,sid:edit.sid,s:start,e:end,ext:edit.ext},true)
       :()=>saveRehearsal({isNew:false,undoing:true,ack:'all',pid:edit.pid,sid:edit.originalSid,start:dateTimeLocalValue(edit.originalStart),end:dateTimeLocalValue(edit.originalEnd),ext:edit.originalExt,originalSid:edit.sid,originalStart:start,originalEnd:end,originalExt:edit.ext}));
     return true;
-  }catch(e){console.error(e);return fail('저장하지 못했습니다. 입력 내용은 그대로 유지돼요. 다시 저장해 주세요.');}
+  }catch(e){console.error(e);return fail(whyNot(e,'저장하지 못했습니다. 입력 내용은 그대로 유지돼요. 다시 저장해 주세요.'));}
   finally{edit.saving=false;render({refreshModal:true});}
 }
 /* 묻지 않고 지우고, 되돌리기를 준다 */
@@ -4032,7 +4034,7 @@ async function deleteRehearsal(edit){
     if(edit.undoing)toast('되돌렸습니다');
     else done(`‘${song}’ ${whenText(edit.originalStart,edit.originalEnd)} 일정을 지웠습니다`,()=>saveRehearsal({isNew:true,undoing:true,ack:'all',pid:edit.pid,sid:edit.originalSid,start:dateTimeLocalValue(edit.originalStart),end:dateTimeLocalValue(edit.originalEnd),ext:edit.originalExt}));
     return true;
-  }catch(e){console.error(e);return fail('삭제하지 못했습니다. 다시 시도해 주세요.');}
+  }catch(e){console.error(e);return fail(whyNot(e,'삭제하지 못했습니다. 다시 시도해 주세요.'));}
   finally{edit.saving=false;render({refreshModal:true});}
 }
 
