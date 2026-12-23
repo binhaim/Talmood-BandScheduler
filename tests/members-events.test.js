@@ -25,6 +25,7 @@ function app(options = {}) {
     },
     say: (message, more) => { messages.push(message); context.api.more = more; },
   });
+  vm.runInContext(`globalThis.Date=class extends Date{constructor(...a){a.length?super(...a):super(${at(TODAY, '15:00')});}static now(){return ${at(TODAY, '15:00')};}};`, context);   // 앱의 시계는 늘 이 날 오후 3시다
   vm.runInContext(`${source}\nFB=mock;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=say;
     globalThis.api={state,textHit,searchPeople,parseNames,personKey,judge,rosterChanged,referenceInvalidate,addMembers,updateMembers,deleteMember,promoteTiers,tierGens,makeGens,moveGen,memberDrop,splitGen,defaultGen,CLICK,unlistedNames,saveEvent,deleteEvent,moveEvent,openQuickAdd,openEventEdit,quickSave,quickJudge,roomFreeAt,runUndo,busyAll,rehearsalPeople,zonesFor,pickOf,itemById,membersSorted,whoOptions,addToSong,addSongs,renameMember,renamePerson,projectWeeks,sortedIds,openTimes,layDay,setBits,hasBit,awayAt,cellsNo,watchAway,myBoard,myProjects,writeAvail,unavailableUids,dayWindow,autoMe,pickMe,setWho,tellDone,howOften,runsOf};`, context);
   const a = context.api;

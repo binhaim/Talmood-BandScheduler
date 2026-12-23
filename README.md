@@ -12,7 +12,7 @@
 
 ### 캘린더 피드 자동 갱신 (외부 스케줄러)
 
-GitHub의 예약 실행(`schedule`)은 몇 시간씩 밀리고, 60일간 커밋이 없으면 자동으로 꺼집니다. 그래서 갱신은 외부 스케줄러가 약 10분마다 `workflow_dispatch`를 호출하는 방식을 주 경로로 씁니다. `deploy-pages.yml`에는 `schedule`이 없어서 꺼지지 않습니다. [calendar-refresh.yml](.github/workflows/calendar-refresh.yml)은 외부 스케줄러가 멈췄을 때를 위한 보조 경로입니다.
+GitHub의 예약 실행(`schedule`)은 몇 시간씩 밀리고, 60일간 커밋이 없으면 자동으로 꺼집니다. 그래서 외부 스케줄러가 약 10분마다 `workflow_dispatch`를 호출하게 해 두면 가장 빠르고 끊기지 않습니다. **2026년 12월 현재 외부 스케줄러의 호출이 들어오지 않아 하루에 몇 번만 갱신됩니다.** 아래대로 등록하면 약 10분마다 갱신되고, 그때는 앱의 `내 캘린더와 연동` 창에 적힌 반영 시간도 고칩니다. `deploy-pages.yml`에는 `schedule`이 없어서 꺼지지 않습니다. [calendar-refresh.yml](.github/workflows/calendar-refresh.yml)은 외부 스케줄러가 멈췄을 때를 위한 보조 경로입니다.
 
 1. **토큰 만들기** — GitHub → Settings → Developer settings → Fine-grained tokens
    - Repository access: 이 저장소만
