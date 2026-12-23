@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { chromium, webkit } from 'playwright';
-import { startPreview } from './preview-server.mjs';
+import { keyed, startPreview } from './preview-server.mjs';
 
 const TODAY = '2026-09-09';   // 수요일. 화면의 시계도 이 날 오후 3시에 멈춰 둔다
 const day = n => new Date(Date.UTC(2026, 8, 7 + n)).toISOString().slice(0, 10);
@@ -40,9 +40,9 @@ async function open(width, path = '', userAgent) {
   };
   const page = await newPage();
   const t = {
-    page, data: server.data, url: server.url, width, phone, newPage,
+    page, data: server.data, url: server.url, key: server.key, width, phone, newPage,
     until: async (check, message) => { for (let i = 0; i < 100; i++) { if (check()) return; await page.waitForTimeout(30); } assert.fail(message); },
-    remote: updates => fetch(`${server.url}__preview/write`, { method: 'POST', body: JSON.stringify({ updates }) }),   // 다른 기기가 바꾼 것처럼
+    remote: updates => fetch(`${server.url}__preview/write`, { method: 'POST', body: JSON.stringify({ updates: Object.fromEntries(Object.entries(updates).map(([path, value]) => [`b/${server.key}/${path}`, value])) }) }),   // 다른 기기가 바꾼 것처럼
     offline: on => (on ? page.route('**/__preview/{write,swap}', r => r.abort()) : page.unroute('**/__preview/{write,swap}')),
     undo: () => page.keyboard.press('Meta+z'),
     box: async locator => {   // 다시 그려지는 중이 아닌, 자리를 잡은 뒤의 위치
@@ -81,7 +81,7 @@ async function open(width, path = '', userAgent) {
     shot: name => page.screenshot({ path: `${artifacts}${width}-${name}.png`, animations: 'disabled' }),
     close: async () => { await context.close(); server.close(); assert.deepEqual(errors, [], '화면 오류'); },
   };
-  await page.goto(server.url + path);
+  await page.goto(path === null ? server.url : keyed(server.url + path, server.key));   // null: 열쇠 없이 처음 온 사람
   await page.locator('main .main, main section').first().waitFor();
   await page.waitForTimeout(250);   // 처음 읽어 온 값들이 다 그려질 때까지
   return t;
@@ -404,8 +404,8 @@ const flows = {
     await fresh('#members'); await page.locator('header [data-act="find"]').first().click(); await page.locator('#findIn').fill('새벽'); await page.locator('#findList .pi').first().click(); await at('#agenda', '찾은 곡이 있는 날로 간다'); await settle(); await page.goBack(); await at('#members', '찾기로 옮겨 간 뒤에도 뒤로 가면 보던 곳으로');
     await fresh(`#agenda/${TODAY}`); await page.locator('.agenda-event').first().click(); await pop.waitFor(); await settle(); await page.mouse.click(195, 6); await gone(pop); await settle(); assert.equal(await page.evaluate(() => history.state?.layer ?? null), null, '바깥을 눌러 닫은 작은 창도 기록에 남지 않는다');
     await fresh('?p=WINTER#results'); const block = page.locator('.wk-ev[data-act="blk"]').first(); await block.click(); await pop.locator('[data-act="popmove"]').click(); await page.locator('.picking').waitFor(); await page.locator('header [data-act="help"]').click(); await modal.waitFor(); await settle(); await page.goBack(); await gone(modal); assert.equal(await page.locator('.picking').count(), 0, '겹쳐 열린 것은 뒤로 가기 한 번에 모두 닫힌다'); inApp('겹쳐 열린 것을 닫고도 앱에 있다');
-    await settle(); await block.click(); await pop.waitFor(); await settle(); const front = u => u.pathname === '/' && !u.search; await page.route(front, async r => { await new Promise(ok => setTimeout(ok, 900)); await r.continue().catch(() => {}); }, { times: 1 });
-    await page.locator('header [data-act="home"]').first().click({ noWaitAfter: true }); await page.waitForTimeout(250); await t.remote({ [`roomBoard/${TODAY}/k/12:00/마루`]: 1 }); await page.waitForURL(front, { timeout: 5000 }).catch(() => {}); assert.equal(new URL(page.url()).search, '', '넘어가는 사이에 다른 사람이 고쳐도 홈으로 간다');
+    await settle(); await block.click(); await pop.waitFor(); await settle(); const front = u => u.pathname === '/' && u.search === `?k=${t.key}`; await page.route(front, async r => { await new Promise(ok => setTimeout(ok, 900)); await r.continue().catch(() => {}); }, { times: 1 });
+    await page.locator('header [data-act="home"]').first().click({ noWaitAfter: true }); await page.waitForTimeout(250); await t.remote({ [`roomBoard/${TODAY}/k/12:00/마루`]: 1 }); await page.waitForURL(front, { timeout: 5000 }).catch(() => {}); assert.equal(new URL(page.url()).search, `?k=${t.key}`, '넘어가는 사이에 다른 사람이 고쳐도 홈으로 간다');
   } },
 
   '폰에서 길게 누르기': { widths: [390], path: '#week/' + TODAY, async run(t) {
@@ -534,6 +534,24 @@ const flows = {
       const wait = page.waitForEvent('download', { timeout: 8000 }); await page.locator('[data-act="picsave"]').click(); assert.match((await wait).suggestedFilename(), /\.png$/);
       await t.fits('그림 창'); if (act === 'aggpng') await t.shot('picture'); await page.goBack(); await pic.waitFor({ state: 'detached' });
     }
+  } },
+
+  '우리만 아는 링크': { widths: [1440, 390, 320], path: null, async run(t) {
+    const { page } = t, gate = page.locator('.gate'), home = page.locator('[data-act="aggview"]').first(), here = () => new URL(page.url()), box = page.locator('#keyText'), other = 'otherotherotherotherother2', copied = async () => { await page.waitForFunction(() => window.copied); return page.evaluate(() => { const x = window.copied; window.copied = ''; return x; }); };
+    await page.addInitScript(() => { navigator.share = undefined; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copied = text; } } }); });   // 클립보드는 함께 도는 다른 창과 같이 쓰므로 가로채서 본다
+    const asked = []; page.on('request', r => { if (r.url().includes('/__preview/')) asked.push(r.url()); });
+    await gate.waitFor(); assert.match(await gate.locator('h1').textContent(), /^링크로 들어와 주세요$/); await t.fits('열쇠 없는 화면'); await t.shot('gate'); await page.reload(); await gate.waitFor(); await page.waitForTimeout(200);
+    assert.deepEqual(asked, [], '열쇠가 없으면 아무것도 묻지 않는다'); assert.equal(await page.locator('.tab').count(), 0); assert.doesNotMatch(await page.locator('body').innerText(), /WINTER|합주|나래|새미/, '안에 무엇이 있는지 보이지 않는다');
+    await box.fill('https://example.com'); await page.locator('[data-act="usekey"]').click(); await page.locator('#keyNo').waitFor(); await box.fill(`${t.url}?k=${t.key.slice(0, 20)}`); assert.ok(await page.locator('#keyNo').isHidden()); await page.keyboard.press('Enter'); await page.locator('#keyNo').waitFor(); assert.equal(here().search, '', '잘린 링크로는 넘어가지 않는다');
+    await box.fill(`우리 시간표 ${t.url}?k=${t.key}로 들어와`); await home.waitFor(); assert.equal(here().search, `?k=${t.key}`, '붙여 넣으면 바로 열린다. 뒤에 붙은 글자는 버린다');
+    await page.goto(`${t.url}?p=WINTER#results`); await page.locator('.tile').first().waitFor(); assert.equal(here().search + here().hash, `?p=WINTER&k=${t.key}#results`, '한 번 연 뒤에는 예전 주소로 들어와도 열리고, 주소에 열쇠가 붙는다');
+    await page.locator('[data-act="copylink"]').first().click(); assert.equal(await copied(), `${t.url}?p=WINTER&k=${t.key}`, '초대 링크에도 열쇠가 있다');
+    await page.locator('header [data-act="home"]').first().click(); await home.waitFor(); assert.equal(here().search, `?k=${t.key}`); if (t.phone) await page.locator('header [data-act="help"]').click();
+    await page.locator('[data-act="copylink"]').first().click(); assert.equal(await copied(), `${t.url}?k=${t.key}`, '홈에서도 초대할 수 있다');
+    await page.goto(`${t.url}?p=WINTER&k=${other}#results`); await page.locator('.tile').first().waitFor(); assert.equal(here().search + here().hash, `?p=WINTER&k=${t.key}#results`, '옛 링크를 눌러도 이 기기가 아는 새 열쇠로 연다');
+    await page.evaluate(() => localStorage.removeItem('talendarKey')); await page.goto(`${t.url}?k=${other}`); await gate.waitFor(); await page.locator('.gate h1', { hasText: '이제 쓰지 않습니다' }).waitFor(); await t.shot('gate-old'); assert.equal(await page.evaluate(() => localStorage.getItem('talendarKey')), null, '맞지 않는 열쇠는 남기지 않는다'); assert.equal(await page.locator('.tab').count(), 0);
+    await box.fill(t.key); await home.waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('talendarKey')), t.key);
+    await page.evaluate(k => localStorage.setItem('talendarKey', k), other); await page.goto('about:blank'); await page.goto(`${t.url}#mine`); await page.locator('.gate h1', { hasText: '이제 쓰지 않습니다' }).waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('talendarKey')), null, '남아 있던 열쇠가 바뀌었으면 지우고 링크를 물어본다');
   } },
 
   '글과 그림으로 내보내기': { widths: [1440], async run(t) {

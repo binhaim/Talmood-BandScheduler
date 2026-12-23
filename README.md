@@ -2,13 +2,28 @@
 
 탈무드 밴드의 합주, 개인 연습, 그 밖의 일정을 한곳에서 잡는 웹 앱입니다.
 
-- 서비스: https://binhaim.github.io/Talmood-BandScheduler/
+- 서비스: https://binhaim.github.io/Talmood-BandScheduler/ (단톡방에 올린 링크로만 열립니다)
 - 데이터: Firebase Realtime Database
 - 배포: GitHub Pages
 
+## 링크와 열쇠
+
+이 저장소와 사이트 주소는 누구나 볼 수 있습니다. 그래서 데이터는 링크 끝의 `k=` 뒤에 붙은 26글자(열쇠)를 아는 사람만 읽고 고칠 수 있습니다. 열쇠 없이 들어오면 링크를 물어보는 화면만 나오고, 데이터베이스에 직접 물어도 거절됩니다.
+
+- 링크를 한 번 열면 그 브라우저가 열쇠를 기억합니다. 그다음에는 예전에 저장해 둔 주소로 들어와도 열립니다.
+- 앱 안의 주소와 `초대 링크`에는 늘 열쇠가 붙어 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 않습니다. **이 저장소의 파일, 이슈, 커밋에도 적지 않습니다.** 파일에 적혀 있으면 `npm test`가 실패합니다.
+- 링크가 밖으로 샜으면 새로 만듭니다. 데이터를 새 자리로 옮기고 새 링크를 알려 줍니다. 단톡방에 올린 다음 옛 링크를 닫습니다. 캘린더는 다시 연결해야 합니다.
+
+```sh
+npm run new-key              # firebase login, gh auth login이 되어 있어야 합니다
+npm run new-key -- --close
+```
+
+지금 쓰는 링크는 이 컴퓨터의 `.preview/key`에 있습니다. git에는 올라가지 않습니다. 캘린더 워크플로는 저장소의 비밀값 `TALENDAR_KEY`를 씁니다.
+
 ## 멤버 캘린더 구독
 
-시간표의 `⋯` 메뉴에서 **내 캘린더와 연동**을 누르고 이름을 고르면, 그 사람의 합주와 이름으로 잡은 일정을 고정 `.ics` URL로 구독할 수 있습니다. 휴지통에 있는 프로젝트와 동방 개인 연습은 들어가지 않습니다. 명부에 있는 사람은 아직 곡이 없어도 미리 연동할 수 있고, 프로젝트마다 이름이 다르게 적혔어도 명부에서 같은 사람으로 연결돼 있으면 한 피드에 모입니다. [Pages 배포 워크플로](.github/workflows/deploy-pages.yml)가 Firebase 데이터를 읽어 구독 파일을 다시 만들고, **바뀐 피드가 있을 때만** 배포합니다. 캘린더 앱의 실제 반영 시점은 서비스별 구독 갱신 주기에 따릅니다. Google 캘린더는 몇 시간에서 하루가 걸리고, 이 주기는 조절할 수 없습니다.
+시간표의 `⋯` 메뉴에서 **내 캘린더와 연동**을 누르고 이름을 고르면, 그 사람의 합주와 이름으로 잡은 일정을 고정 `.ics` URL로 구독할 수 있습니다. 휴지통에 있는 프로젝트와 동방 개인 연습은 들어가지 않습니다. 명부에 있는 사람은 아직 곡이 없어도 미리 연동할 수 있고, 프로젝트마다 이름이 다르게 적혔어도 명부에서 같은 사람으로 연결돼 있으면 한 피드에 모입니다. [Pages 배포 워크플로](.github/workflows/deploy-pages.yml)가 Firebase 데이터를 읽어 구독 파일을 다시 만들고, **바뀐 피드가 있을 때만** 배포합니다. 파일은 열쇠에서 만들어 낸 이름의 폴더에 있어서, 연동 링크를 받은 사람만 볼 수 있습니다. 실행 기록과 배포 묶음은 누구나 볼 수 있으므로 기록에는 파일 이름을 적지 않고, 묶음은 배포하자마자 지웁니다. 캘린더 앱의 실제 반영 시점은 서비스별 구독 갱신 주기에 따릅니다. Google 캘린더는 몇 시간에서 하루가 걸리고, 이 주기는 조절할 수 없습니다.
 
 ### 캘린더 피드 자동 갱신 (외부 스케줄러)
 
@@ -31,7 +46,7 @@ GitHub의 예약 실행(`schedule`)은 몇 시간씩 밀리고, 60일간 커밋�
 ```sh
 npm ci
 npm test
-npm run generate:feeds -- --output _site/calendars
+TALENDAR_KEY="$(cat .preview/key)" npm run generate:feeds -- --output _site/calendars
 ```
 
 ## 화면
@@ -84,6 +99,8 @@ npm run generate:feeds -- --output _site/calendars
 
 ## 데이터
 
+모두 `b/{열쇠}/` 아래에 있습니다. `keys/{열쇠}`의 값이 `rw`면 읽고 쓰기, `ro`면 읽기만 되고, 없으면 닫혀 있습니다. `keys`와 `b`에는 규칙을 주지 않습니다. 주면 열쇠가 모두 드러납니다.
+
 | 자리 | 내용 |
 | --- | --- |
 | `projectIndex/{pid}` | 프로젝트 목록 |
@@ -97,7 +114,7 @@ npm run generate:feeds -- --output _site/calendars
 
 안 되는 시간은 사람마다 날짜별로 따로 저장합니다. 여러 명이 한꺼번에 적어도 서로의 저장을 막지 않습니다. 예전에 프로젝트마다 적어 둔 것(`projects/{pid}/avail/{uid}`)과 명부에 없는 사람이 적은 것은 그 자리에 그대로 두고 함께 셉니다. 배정은 겹침을 확인해야 해서 프로젝트 전체를 놓고 저장합니다. 저장이 끝나기 전에 화면을 옮기면 끝날 때까지 기다렸다가 넘어갑니다.
 
-`members`, `gens`, `events`, `away`는 `database.rules.json`을 서버에 올려야 읽고 쓸 수 있습니다. 올리기 전에는 설정 화면에 안내가 뜨고, 나머지 기능은 그대로 동작합니다.
+새 자리를 더할 때는 `database.rules.json`의 `b/$key` 아래에 규칙을 적고, 화면보다 먼저 서버에 올립니다.
 
 ```sh
 firebase deploy --only database --project talmood-timetable
@@ -108,7 +125,7 @@ firebase deploy --only database --project talmood-timetable
 - `글 남기기`에서 인사말(500자), 선택 이름(24자), 사진 한 장을 남길 수 있습니다. 글만 쓰거나 사진만 올려도 됩니다. 네 가지 포스트잇 색을 선택하고, 사진만 모아 보거나 눌러 확대할 수 있습니다.
 - 사진은 JPG·PNG·WebP·GIF, 원본 10MB까지 받습니다. 기기에서 최대 1440px·250KB JPEG로 줄이고 메타데이터를 제거한 후 저장합니다. GIF는 첫 장면만 저장됩니다.
 - 글과 사진은 `whiteboard/posts/{id}`, `whiteboard/images/{id}`에 한 번의 Realtime Database 쓰기로 저장·삭제합니다. 목록은 최근 24개의 메타데이터부터 읽고, 사진은 화면에 가까워질 때만 가져옵니다. 처음에는 카드 6장을 보여주고 더 보기로 펼칩니다.
-- 로그인 없는 공동 게시판입니다. 누구나 게시물을 삭제할 수 있으며 삭제 전에 확인합니다. 실시간 갱신과 저장 실패에도 작성 중인 글·사진을 유지하고, 같은 글의 중복 저장을 방지합니다.
+- 로그인 없는 공동 게시판입니다. 링크를 아는 사람은 누구나 게시물을 삭제할 수 있으며 삭제 전에 확인합니다. 실시간 갱신과 저장 실패에도 작성 중인 글·사진을 유지하고, 같은 글의 중복 저장을 방지합니다.
 - 글 카드와 사진 확대창의 `댓글`에서 댓글을 읽고 작성할 수 있습니다. 댓글은 500자, 이름은 선택이며 비워 두면 익명입니다. 날짜는 `2026.09.11` 형식입니다. 최근 30개부터 불러오고 `이전 댓글`로 더 볼 수 있습니다.
 - 댓글은 `whiteboard/comments/{postId}/{commentId}`에 저장합니다. 닫았다 다시 열거나 실시간 갱신·저장 실패가 있어도 현재 페이지에서 초안을 유지합니다. 누구나 댓글을 삭제할 수 있고, 원글 삭제 시 사진·댓글도 함께 삭제됩니다. 댓글 규칙은 원글이 없는 상태에서 등록하는 것을 차단합니다.
 - 배포에는 `index.html`과 `whiteboard-core.js`, `whiteboard-ui.js`, `whiteboard.css`가 필요합니다. Pages 워크플로에서 함께 복사합니다. 데이터베이스 규칙은 따로 배포합니다.
@@ -116,7 +133,7 @@ firebase deploy --only database --project talmood-timetable
 ## 이 컴퓨터에서 먼저 보기
 
 ```sh
-npm run preview              # 실제 데이터를 한 번 읽어 온 사본
+npm run preview              # 실제 데이터를 한 번 읽어 온 사본. .preview/key에 단톡방 링크가 있어야 합니다
 npm run preview -- --sample  # 가상의 밴드
 npm run preview -- --phone   # 같은 와이파이의 폰에서도 열기
 ```
@@ -140,4 +157,4 @@ macOS에 Google Chrome이 있으면 그 브라우저를 씁니다. 다른 실행
 
 아이폰과 사파리가 쓰는 엔진으로 보려면 처음 한 번 `npx playwright install webkit`을 실행한 뒤 `BROWSER=webkit npm run test:browser`를 돌립니다.
 
-Firebase CLI와 Java 21이 있으면 `npm run test:firebase`로 실제 Firebase SDK, 로컬 에뮬레이터, `database.rules.json`을 함께 검증합니다. 합주 추가·수정·삭제, 안 되는 시간, 배정과 되돌리기, 명부와 일정, 잘못된 값의 거절을 확인합니다. `demo-talmood-tests`와 로컬 에뮬레이터만 씁니다.
+Firebase CLI와 Java 21이 있으면 `npm run test:firebase`로 실제 Firebase SDK, 로컬 에뮬레이터, `database.rules.json`을 함께 검증합니다. 합주 추가·수정·삭제, 안 되는 시간, 배정과 되돌리기, 명부와 일정, 잘못된 값의 거절, 열쇠 없이는 아무것도 읽거나 고칠 수 없는 것을 확인합니다. `demo-talmood-tests`와 로컬 에뮬레이터만 씁니다.

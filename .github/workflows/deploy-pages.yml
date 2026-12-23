@@ -19,11 +19,18 @@ on:
       force:
         type: boolean
         default: false
+    secrets:
+      TALENDAR_KEY:
+        required: true
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write   # 배포가 끝난 묶음을 지우는 데 쓴다
+
+# 이 저장소는 누구나 볼 수 있어 실행 기록과 배포 묶음도 남이 받아 볼 수 있다.
+# 그래서 피드의 주소(열쇠에서 만든 폴더)와 이름을 기록에 적지 않고, 묶음은 배포하자마자 지운다.
 
 jobs:
   build:
@@ -34,6 +41,7 @@ jobs:
       cancel-in-progress: false
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -57,13 +65,12 @@ jobs:
           cp whiteboard-core.js whiteboard-ui.js whiteboard.css _site/
           touch _site/.nojekyll
 
-      - name: Recover previous feed metadata
-        continue-on-error: true
-        run: curl --fail --silent --show-error --location "https://binhaim.github.io/Talmood-BandScheduler/calendars/manifest.json?run=${{ github.run_id }}" --output /tmp/calendar-manifest.json
-
+      # 지금 배포되어 있는 목록을 읽어 달라진 피드가 있는지도 함께 본다
       - name: Generate member calendar feeds
         id: feeds
-        run: npm run generate:feeds -- --output _site/calendars --previous /tmp/calendar-manifest.json
+        env:
+          TALENDAR_KEY: ${{ secrets.TALENDAR_KEY }}
+        run: npm run generate:feeds -- --output _site/calendars
 
       # 코드가 바뀐 push, 수동 강제 실행, 또는 실제로 달라진 피드가 있을 때만 배포한다.
       # (10분마다 돌아도 바뀐 게 없으면 배포하지 않는다)
@@ -82,11 +89,20 @@ jobs:
         if: steps.decide.outputs.deploy == 'true'
         uses: actions/configure-pages@v5
 
-      - name: Upload Pages artifact
+      # upload-pages-artifact와 같은 묶음을 만들되, 그 액션과 달리 파일 이름을 기록에 적지 않는다
+      - name: Pack the site
         if: steps.decide.outputs.deploy == 'true'
-        uses: actions/upload-pages-artifact@v3
+        run: tar --dereference --hard-dereference --directory _site -cf "$RUNNER_TEMP/artifact.tar" .
+
+      - name: Upload Pages artifact
+        id: upload
+        if: steps.decide.outputs.deploy == 'true'
+        uses: actions/upload-artifact@v4
         with:
-          path: _site
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
 
   deploy:
     needs: build
@@ -103,3 +119,9 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Remove the uploaded copy
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/${{ needs.build.outputs.artifact }}"

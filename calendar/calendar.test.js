@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -11,7 +11,7 @@ import {
   memberFeedKey,
   normalizeMemberName,
 } from "./calendar.js";
-import { feedsChanged, generateCalendarFeeds, loadScheduleData } from "./generate.js";
+import { feedFolder, feedsChanged, fetchPreviousManifest, generateCalendarFeeds, keyIn, loadScheduleData, writeMovedNotices } from "./generate.js";
 
 const index = {
   ACTIVE1: { name: "첫 프로젝트", createdAt: 1 },
@@ -289,22 +289,71 @@ test("a roster without events leaves every existing feed fingerprint unchanged",
   assert.notEqual(added.feeds[key].fingerprint, after.feeds[key].fingerprint);
 });
 
-test("reads the roster and events when allowed and fails loudly on outages", async () => {
-  const load = (status) =>
-    loadScheduleData({
-      databaseUrl: "https://db.example",
+const KEY = "samplesamplesamplesample22";
+
+test("reads everything under the key and stops instead of publishing empty calendars", async () => {
+  const load = (status, list = { ACTIVE1: index.ACTIVE1 }) => {
+    const seen = [];
+    return loadScheduleData({
+      databaseUrl: `https://db.example/b/${KEY}`,
       fetchImpl: async (url) => {
         const path = new URL(url).pathname;
-        if (/^\/(members|events)\.json$/.test(path)) {
-          return { ok: status === 200, status, json: async () => (path === "/members.json" ? roster : events) };
+        seen.push(path);
+        assert.ok(path.startsWith(`/b/${KEY}/`), path);
+        if (/\/(members|events)\.json$/.test(path)) {
+          return { ok: status === 200, status, json: async () => (path.endsWith("/members.json") ? roster : events) };
         }
-        return { ok: true, status: 200, json: async () => (path === "/projectIndex.json" ? { ACTIVE1: index.ACTIVE1 } : null) };
+        return { ok: true, status: 200, json: async () => (path.endsWith("/projectIndex.json") ? list : null) };
       },
     });
+  };
   const loaded = await load(200);
   assert.deepEqual(loaded.members, roster);
   assert.deepEqual(loaded.events, events);
-  const denied = await load(401);
-  assert.deepEqual([denied.members, denied.events, Object.keys(denied.projects)], [{}, {}, ["ACTIVE1"]]);
+  await assert.rejects(load(401), /401/);
   await assert.rejects(load(503), /503/);
+  await assert.rejects(load(200, null), /TALENDAR_KEY/);
+});
+
+test("takes the key from a whole link and refuses anything cut short", () => {
+  for (const text of [KEY, `${KEY}\n`, `https://a.example/?k=${KEY}`, `https://a.example/?p=X1&k=${KEY}#week로`]) assert.equal(keyIn(text), KEY);
+  for (const text of ["", undefined, KEY.slice(1), `${KEY}a`, `https://a.example/?k=${KEY.slice(0, 20)}`]) assert.equal(keyIn(text), "");
+});
+
+test("feeds live in a folder that only the key can name, the same one the page computes", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const source = html.match(/async function findFeeds\(\)\{[\s\S]*?\n\}/)[0];
+  const folder = await new Function(`let KEY="${KEY}",FEEDS="";${source};return findFeeds().then(()=>FEEDS);`)();
+  assert.equal(folder, feedFolder(KEY));
+  assert.match(folder, /^[0-9a-f]{32}$/);
+  const dir = await mkdtemp(join(tmpdir(), "talmood-feeds-folder-"));
+  const manifest = await generateCalendarFeeds({ index, projects, outputDir: join(dir, folder), folder, now: Date.UTC(2026, 7, 12) });
+  const [first] = Object.keys(manifest.feeds);
+  const body = await readFile(join(dir, folder, `${first}.ics`), "utf8");
+  assert.match(body.replace(/\r\n /g, ""), new RegExp(`calendars/${folder}/${first}\\.ics`));
+  assert.ok(!body.includes(KEY), "the key never reaches a calendar file");
+  await writeMovedNotices({ outputDir: dir, feedKeys: Object.keys(manifest.feeds) });
+  assert.deepEqual((await readdir(dir)).sort(), [folder, ...Object.keys(manifest.feeds).map((key) => `${key}.ics`)].sort());
+  const notice = await readFile(join(dir, `${first}.ics`), "utf8");
+  const [event, ...rest] = new ICAL.Component(ICAL.parse(notice)).getAllSubcomponents("vevent");
+  assert.equal(rest.length, 0);
+  assert.match(event.getFirstPropertyValue("summary"), /다시 연결/);
+  assert.ok(event.getFirstPropertyValue("dtstart").isDate);
+  assert.doesNotMatch(notice, /김가람|첫 곡|첫 프로젝트/);
+});
+
+test("carries the old feed list over once, and starts afresh when nothing can be read", async () => {
+  const folder = feedFolder(KEY);
+  const site = (files) => async (url) => {
+    const path = new URL(url).pathname.replace(/^\//, "");
+    if (files === null) throw new Error("offline");
+    return { ok: path in files, status: path in files ? 200 : 404, json: async () => files[path] };
+  };
+  const read = (files) => fetchPreviousManifest(folder, { siteUrl: "https://site.example/", fetchImpl: site(files) });
+  const old = { feeds: { a: 1 } };
+  const now = { feeds: { b: 2 } };
+  assert.deepEqual(await read({ "calendars/manifest.json": old }), { manifest: old, moved: true });
+  assert.deepEqual(await read({ "calendars/manifest.json": old, [`calendars/${folder}/manifest.json`]: now }), { manifest: now, moved: false });
+  assert.deepEqual(await read({}), { manifest: {}, moved: false });
+  assert.deepEqual(await read(null), { manifest: {}, moved: false });
 });

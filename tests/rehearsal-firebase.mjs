@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {SAMPLE_KEY as KEY} from './preview-server.mjs';
 
 // Only the Firebase CLI's local demo emulator is accepted; no production fallback.
 const host = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 assert.match(host || '', /^(127\.0\.0\.1|localhost):\d+$/, 'Run with npm run test:firebase');
 const [hostname, port] = host.split(':');
 const projectId = 'demo-talmood-tests';
-const base = `http://${host}/projects/TEST.json?ns=${projectId}-default-rtdb`;
+const plain = (path,more='') => `http://${host}/${path}.json?ns=${projectId}-default-rtdb${more}`;
+const base = plain(`b/${KEY}/projects/TEST`);
+// 열쇠를 열고 닫는 것은 규칙을 거치지 않는 관리자만 할 수 있다
+const admin = (path,value) => fetch(plain(path),{method:'PUT',headers:{Authorization:'Bearer owner'},body:JSON.stringify(value)}).then(r=>assert.equal(r.status,200,path));
+await admin(`keys/${KEY}`,'rw');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/\nstart\(\);\s*$/, '');
 const version = source.match(/FB_VERSION\s*=\s*['"]([^'"]+)/)[1];
@@ -31,12 +36,12 @@ try {
       const url = new URL(route.request().url());
       return url.origin === `http://${host}` || url.origin === 'https://www.gstatic.com' ? route.continue() : route.abort();
     });
-    const result = await page.evaluate(async ({source,version,hostname,port,projectId,base,mode,fixture,projectActions})=>{
+    const result = await page.evaluate(async ({KEY:key,source,version,hostname,port,projectId,base,mode,fixture,projectActions})=>{
       const a = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`);
       const d = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`);
       const firebaseApp = a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`});
       const db = d.getDatabase(firebaseApp);d.connectDatabaseEmulator(db,hostname,Number(port));
-      const root = d.ref(db,'projects/TEST'),data={},off=[],attempts=[],messages=[];
+      const root = d.ref(db,`b/${key}/projects/TEST`),data={},off=[],attempts=[],messages=[];
       await Promise.all(['config','schedule','done'].map(child=>new Promise((resolve,reject)=>{
         off.push(d.onValue(d.child(root,child),snapshot=>{data[child]=snapshot.val();resolve();},reject));
       })));
@@ -60,7 +65,7 @@ try {
         },options)
       };
       const api = new Function('sdk','database','messages',source+`\n
-        FB=sdk;DB=database;render=()=>{};toast=message=>messages.push(message);
+        FB=sdk;DB=database;KEY='${key}';render=()=>{};toast=message=>messages.push(message);
         return {state,openAggregateEdit,saveAggregateEdit,deleteAggregateEdit,
           saveProjectCells,undoProjectCells,addExistingMemberToGroup,changeSlotMinutes,mergePerson};
       `)(sdk,db,messages);
@@ -88,7 +93,7 @@ try {
       const result={attempts,messages,closed:api.state.aggEdit===null,error:draft.error,saving:draft.saving};
       off.forEach(unsubscribe=>unsubscribe());await a.deleteApp(firebaseApp);
       return result;
-    },{source,version,hostname,port,projectId,base,mode,fixture,projectActions});
+    },{KEY,source,version,hostname,port,projectId,base,mode,fixture,projectActions});
     const stored = await (await fetch(base)).json();
     if(projectActions.includes(mode)) {
       assert.equal(result.saved,true,JSON.stringify(result));
@@ -125,7 +130,7 @@ try {
   }
 
   // 명부와 일정은 database.rules.json이 있어야 읽고 쓸 수 있다. 실제 SDK와 규칙으로 처음부터 끝까지 확인한다.
-  const at = path => `http://${host}/${path}.json?ns=${projectId}-default-rtdb`;
+  const at = path => plain(`b/${KEY}/${path}`);
   const put = (path,value) => fetch(at(path),{method:'PUT',body:JSON.stringify(value)}).then(r=>r.status);
   await put('members',null);await put('events',null);await put('gens',null);await put('away',null);
   const page = await browser.newPage({timezoneId:'Asia/Seoul'});
@@ -133,14 +138,14 @@ try {
     const url = new URL(route.request().url());
     return url.origin === `http://${host}` || url.origin === 'https://www.gstatic.com' ? route.continue() : route.abort();
   });
-  const club = await page.evaluate(async ({source,version,hostname,port,projectId})=>{
+  const club = await page.evaluate(async ({KEY:key,source,version,hostname,port,projectId})=>{
     const a = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`);
     const d = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`);
     const firebaseApp = a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`});
     const db = d.getDatabase(firebaseApp);d.connectDatabaseEmulator(db,hostname,Number(port));
-    const messages=[],steps={},read=async path=>(await d.get(d.ref(db,path))).val();
+    const messages=[],steps={},own_='b/'+key+'/',read=async path=>(await d.get(d.ref(db,own_+path))).val();
     const api = new Function('sdk','database','messages',source+`\n
-      FB=sdk;DB=database;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=message=>messages.push(message);
+      FB=sdk;DB=database;KEY='${key}';render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=message=>messages.push(message);
       return {state,subscribeClub,addMembers,updateMembers,makeGens,moveGen,runUndo,saveEvent,moveEvent,deleteEvent,deleteMember,watchAway,myBoard,writeAvail};
     `)(d,db,messages);
     Object.assign(api.state,{screen:'landing',allSched:{},index:{}});
@@ -159,7 +164,7 @@ try {
     await api.runUndo();steps.awayRestored=[await own(),(await read('members'))[mids[0]]?.name];
     // 같은 사람이 폰과 컴퓨터에서 같은 날을 적으면 둘 다 남는다. 동시에 적을 때도, 끊겼다가 다시 이어질 때도
     const phoneApp=a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`},'phone'),phone=d.getDatabase(phoneApp);d.connectDatabaseEmulator(phone,hostname,Number(port));
-    const day='away/'+mids[0]+'/2026-09-17',also=h=>d.set(d.ref(phone,day),h),thu=(from,to)=>{const n=messages.length;api.writeAvail(api.myBoard(),['2026-09-17'],from*60,to*60,true,'목');return new Promise(async r=>{for(let i=0;i<150&&messages.length===n;i++)await new Promise(x=>setTimeout(x,30));r();});};
+    const day='away/'+mids[0]+'/2026-09-17',also=h=>d.set(d.ref(phone,own_+day),h),thu=(from,to)=>{const n=messages.length;api.writeAvail(api.myBoard(),['2026-09-17'],from*60,to*60,true,'목');return new Promise(async r=>{for(let i=0;i<150&&messages.length===n;i++)await new Promise(x=>setTimeout(x,30));r();});};
     await also('000000000ff0');await Promise.all([thu(10,11),new Promise(r=>setTimeout(r,120))]);steps.bothNow=await read(day);
     d.goOffline(db);await also('0000000f0ff0');const late=thu(12,13);await new Promise(r=>setTimeout(r,200));d.goOnline(db);await late;steps.bothLate=await read(day);await api.runUndo();steps.bothUndone=await read(day);await a.deleteApp(phoneApp);
     const start=new Date('2026-09-15T00:00').getTime();
@@ -174,10 +179,10 @@ try {
     await api.deleteEvent(eid);
     steps.gone=await read('events');
     // 다른 기기가 지운 일정에 뒤늦게 저장해도 반쪽짜리 일정이 생기지 않는다
-    steps.partial=await d.update(d.ref(db),{['events/'+eid+'/title']:'유령'}).then(()=>'저장됨',()=>'거절');
+    steps.partial=await d.update(d.ref(db,'b/'+key),{['events/'+eid+'/title']:'유령'}).then(()=>'저장됨',()=>'거절');
     await a.deleteApp(firebaseApp);
     return {mids,messages,steps};
-  },{source,version,hostname,port,projectId});
+  },{KEY,source,version,hostname,port,projectId});
   const [garam,narae,daon]=club.mids,{steps}=club;
   assert.deepEqual([steps.members[garam].name,steps.members[garam].tier,steps.members[garam].gen],['가람','main',42]);
   assert.equal(steps.members[daon].tier,'train');
@@ -204,4 +209,36 @@ try {
     ['away/nobody/2026-09-15',half],['away/ok/2026-9-15',half],['away/ok/언젠가',half],['away/ok/2026-09-15',half+'0'],['away/ok/2026-09-15',half.slice(1)],['away/ok/2026-09-15',half.toUpperCase()],['away/ok/2026-09-15',true],['away/ok/2026-09-15/x',half],['away/ok','글자'],['away/ok',{'언젠가':half}],['away/ok',{'2026-09-15':half,'2026-09-16':'x'}],['away/nobody',{'2026-09-15':half}],['away','전부 덮어쓰기'],
   ]) assert.equal(await put(path,value),401,`${path} ${JSON.stringify(value)}`);
   await page.close();console.log(`PASS Firebase ${version}: members, gens, events, away and rules`);
+
+  // 열쇠를 모르는 사람은 아무것도 읽지도 고치지도 못하고, 무엇이 있는지도 알 수 없다
+  const OTHER='otherotherotherotherother2',status=(path,method='GET',body,more='')=>fetch(plain(path,more),{method,...(body===undefined?{}:{body:JSON.stringify(body)})}).then(r=>r.status);
+  await put('projectIndex/P1',{name:'합주'});await put('whiteboard/posts/w1',{name:'가',text:'나',createdAt:1});
+  const nodes=['projectIndex','projects','roomBoard','members','gens','events','away','away/ok','whiteboard','whiteboard/posts','whiteboard/images/w1','whiteboard/comments/w1'];
+  for(const path of ['','b','keys',`keys/${KEY}`,`b/${OTHER}`,`b/${KEY.slice(1)}`,...nodes,...nodes.map(n=>`b/${OTHER}/${n}`)]) {
+    assert.equal(await status(path),401,`읽기 ${path}`);assert.equal(await status(path,'GET',undefined,'&shallow=true'),401,`목록 ${path}`);
+    assert.equal(await status(path,'GET',undefined,'&orderBy=%22%24key%22&limitToFirst=1'),401,`찾기 ${path}`);
+    for(const [method,body] of [['PUT',{x:1}],['PATCH',{x:1}],['POST',{x:1}],['DELETE']])assert.equal(await status(path,method,body),401,`${method} ${path}`);
+  }
+  for(const path of ['',`/anything`])for(const [method,body] of [['PUT',{x:1}],['DELETE']])assert.equal(await status(`b/${KEY}${path}`,method,body),401,'열쇠가 있어도 통째로 지우거나 모르는 자리에 쓰지는 못한다');
+  for(const node of nodes)assert.equal(await status(`b/${KEY}/${node}`),200,`열쇠가 있으면 읽는다 ${node}`);
+  console.log(`PASS Firebase ${version}: nothing without the key`);
+
+  // 화면: 맞지 않는 열쇠로 열면 링크를 물어본다. 열쇠를 'ro'로 바꾸면 읽기만 되고, 지우면 닫힌다
+  const gatePage = await browser.newPage();
+  await gatePage.route('**/*',route=>[`http://${host}`,'https://www.gstatic.com'].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
+  const look = key => gatePage.evaluate(async ({key,source,version,hostname,port,projectId})=>{
+    const a = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`),d = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`);
+    const app = a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`},'look'+Math.random()),db = d.getDatabase(app);d.connectDatabaseEmulator(db,hostname,Number(port));
+    const kept=new Map(),storage={getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,v),removeItem:k=>kept.delete(k)};
+    const api = new Function('sdk','database','localStorage',source+`\n
+      FB=sdk;DB=database;KEY='${key}';render=()=>{};syncAllScheduleSubs=()=>{};return {state,subscribeIndex,R};`)(d,db,storage);
+    api.state.screen='landing';api.subscribeIndex();for(let i=0;i<100&&api.state.screen==='landing'&&!Object.keys(api.state.index||{}).length;i++)await new Promise(r=>setTimeout(r,30));
+    const wrote=await d.set(api.R('projectIndex/P1/name'),'합주2').then(()=>'저장됨',()=>'거절'),out=[api.state.screen,Object.keys(api.state.index||{}),wrote,storage.getItem('talendarKey')];await a.deleteApp(app);return out;
+  },{key,source,version,hostname,port,projectId});
+  assert.deepEqual(await look(KEY),['landing',['P1'],'저장됨',KEY]);
+  assert.deepEqual(await look(OTHER),['gate',[],'거절',null]);
+  await admin(`keys/${KEY}`,'ro');assert.deepEqual(await look(KEY),['landing',['P1'],'거절',KEY]);
+  for(const [path,value] of [['projects/TEST',{x:1}],['roomBoard',{x:1}],['members/ok',{name:'가람',tier:'main'}],['gens/ob_7',1],['events/ok',good],['away/ok',null],['whiteboard/posts/w1',null],['whiteboard/images/w1','x'],['whiteboard/comments/w1',null]])assert.equal(await put(path,value),401,`읽기 전용 ${path}`);
+  await admin(`keys/${KEY}`,null);assert.deepEqual(await look(KEY),['gate',[],'거절',null]);
+  await gatePage.close();console.log(`PASS Firebase ${version}: wrong, read-only and closed keys`);
 } finally { await browser.close(); }

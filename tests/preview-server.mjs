@@ -4,6 +4,7 @@
 //   npm run preview -- --phone   같은 와이파이의 폰에서도 열 수 있게
 // 명부는 .preview/roster.json에 남아 다음에 켤 때도 그대로고, 나머지는 이 프로세스의 메모리에만 있다.
 // 실제 데이터베이스에는 GET 말고 아무것도 보내지 않는다.
+// 실제 데이터를 읽는 데 쓰는 열쇠는 .preview/key에 둔다. 단톡방 링크를 통째로 붙여 넣어도 된다.
 import { createServer } from 'node:http';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
@@ -14,6 +15,10 @@ import { sampleData } from './sample-data.mjs';
 const ROOT = new URL('../', import.meta.url);
 const FILES = new Set(['/index.html', '/whiteboard-core.js', '/whiteboard-ui.js', '/whiteboard.css']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+export const SAMPLE_KEY = 'samplesamplesamplesample22';   // 가상의 데이터를 여는 열쇠. 실제 데이터와는 아무 상관이 없다
+export const keyIn = text => /(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/.exec(text || '')?.[1] || '';
+/* 주소에 열쇠를 단다: '?p=WINTER#results' → '?p=WINTER&k=…#results' */
+export const keyed = (url, key) => url.replace(/^[^#]*/, head => `${head}${head.includes('?') ? '&' : '?'}k=${key}`);
 const clone = v => (v == null ? null : JSON.parse(JSON.stringify(v)));
 const split = path => String(path || '').split('/').filter(Boolean);
 
@@ -34,14 +39,15 @@ export function writeAt(root, path, value) {
   for (const [parent, k] of trail.reverse()) if (!Object.keys(parent[k]).length) delete parent[k];
 }
 
-async function liveCopy(databaseURL) {
+async function liveCopy(databaseURL, key) {
+  if (!key) throw new Error('실제 데이터를 읽을 열쇠가 없습니다. 단톡방 링크를 .preview/key 파일에 붙여 넣거나 npm run preview -- --sample 로 열어 주세요.');
   const get = async path => {
-    const res = await fetch(`${databaseURL}/${path}.json`, { method: 'GET' });
+    const res = await fetch(`${databaseURL}/b/${key}/${path}.json`, { method: 'GET' });
     return res.ok ? res.json() : null;   // 아직 규칙이 없는 자리는 비어 있는 것으로 본다
   };
   const paths = ['projectIndex', 'projects', 'roomBoard', 'members', 'events', 'gens', 'away', 'whiteboard/posts'], data = {};
   await Promise.all(paths.map(async path => { const value = await get(path); if (value) writeAt(data, path, value); }));
-  if (!data.projectIndex) throw new Error('실제 데이터를 읽지 못했습니다. 인터넷 연결을 확인하거나 npm run preview -- --sample 로 열어 주세요.');
+  if (!data.projectIndex) throw new Error('실제 데이터를 읽지 못했습니다. .preview/key의 링크가 지금 쓰는 것인지, 인터넷이 되는지 확인하거나 npm run preview -- --sample 로 열어 주세요.');
   return { data, lazy: path => (/^whiteboard\/(images|comments)\//.test(path) ? get(path) : null) };
 }
 
@@ -68,8 +74,9 @@ export async function keepRoster(file, data) {
 /* 앱이 쓰는 Firebase 함수만큼만 흉내 낸 모듈 */
 const CLIENT = `
 const api='/__preview/';
-const post=(name,body)=>fetch(api+name,{method:'POST',body:JSON.stringify(body)}).then(r=>r.json());
-const load=path=>fetch(api+'read?path='+encodeURIComponent(path)).then(r=>r.json());
+const post=(name,body)=>fetch(api+name,{method:'POST',body:JSON.stringify(body)}).then(r=>{if(r.status===401)throw Object.assign(new Error('PERMISSION_DENIED'),{code:'PERMISSION_DENIED'});return r.json();});
+const denied=path=>Object.assign(new Error('permission_denied at /'+path),{code:'PERMISSION_DENIED'});
+const load=path=>fetch(api+'read?path='+encodeURIComponent(path)).then(r=>{if(r.status===401)throw denied(path);return r.json();});
 const snap=(path,value)=>({key:path.split('/').at(-1)||null,val:()=>value==null?null:JSON.parse(JSON.stringify(value)),exists:()=>value!=null});
 const limited=(ref,value)=>{if(!ref.limit||!value||typeof value!=='object')return value;const k=Object.keys(value).sort().slice(-ref.limit);return Object.fromEntries(k.map(x=>[x,value[x]]));};
 const subs=new Set();
@@ -101,16 +108,18 @@ export async function runTransaction(ref,change){
 `;
 const BADGE = (live, kept) => `<div style="position:fixed;left:10px;bottom:8px;z-index:98;max-width:232px;padding:7px 11px;border-radius:9px;background:#c43b1c;color:#fff;font:600 12.5px/1.4 'Pretendard Variable',sans-serif;pointer-events:none">연습용 미리보기 (${live ? '실제 데이터의 사본' : '가상의 데이터'})<br>${kept ? '명부는 이 컴퓨터에만 저장됩니다' : '바꿔도 실제로 저장되지 않습니다'}</div>`;
 
-export async function startPreview({ sample = false, port = 5190, badge = true, phone = false, today, html, roster = null } = {}) {
+export async function startPreview({ sample = false, port = 5190, badge = true, phone = false, today, html, roster = null, key = sample ? SAMPLE_KEY : '' } = {}) {
   const source = () => (html ? html() : readFile(new URL('index.html', ROOT), 'utf8'));
   const databaseURL = /databaseURL:\s*"(https:[^"]+)"/.exec(await source())[1];
-  const { data, lazy } = sample ? { data: sampleData(today), lazy: () => null } : await liveCopy(databaseURL);
+  const { data, lazy } = sample ? { data: sampleData(today), lazy: () => null } : await liveCopy(databaseURL, key);
   const keep = await keepRoster(roster, data);
+  // 앱이 보낸 경로에서 b/<열쇠>/를 뗀다. 열쇠가 없거나 다르면 null: 실제 규칙처럼 거절한다
+  const own = path => { const [b, k, ...rest] = split(path); return b === 'b' && k === key ? rest.join('/') : null; };
   const streams = new Set(); let version = 1;
   const commit = updates => {
     for (const [path, value] of Object.entries(updates)) writeAt(data, path, value);
     version++; keep?.(Object.keys(updates));
-    for (const res of streams) res.write(`data: ${JSON.stringify(Object.keys(updates))}\n\n`);
+    for (const res of streams) res.write(`data: ${JSON.stringify(Object.keys(updates).map(path => `b/${key}${path && `/${path}`}`))}\n\n`);
   };
   const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => { s += d; }); req.on('end', () => { try { ok(JSON.parse(s)); } catch (e) { no(e); } }); });
   const json = (res, value) => { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)); };
@@ -119,12 +128,15 @@ export async function startPreview({ sample = false, port = 5190, badge = true, 
       const url = new URL(req.url, 'http://localhost'), name = url.pathname === '/' ? '/index.html' : url.pathname;
       if (name === '/__preview/firebase.js') { res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-store' }); res.end(CLIENT); return; }
       if (name === '/__preview/read') {
-        const path = url.searchParams.get('path');
+        const path = own(url.searchParams.get('path')); if (path === null) { res.writeHead(401); res.end(); return; }
         if (readAt(data, path) === null) { const value = await lazy(path); if (value) writeAt(data, path, value); }
         json(res, { value: clone(readAt(data, path)), version }); return;
       }
-      if (name === '/__preview/write') { commit((await body(req)).updates); json(res, { ok: true }); return; }
-      if (name === '/__preview/swap') { const b = await body(req), ok = b.version === version; if (ok) commit({ [b.path]: b.value }); json(res, { ok }); return; }
+      if (name === '/__preview/write') {
+        const updates = Object.entries((await body(req)).updates).map(([path, value]) => [own(path), value]); if (updates.some(([path]) => path === null)) { res.writeHead(401); res.end(); return; }
+        commit(Object.fromEntries(updates)); json(res, { ok: true }); return;
+      }
+      if (name === '/__preview/swap') { const b = await body(req), path = own(b.path), ok = b.version === version; if (path === null) { res.writeHead(401); res.end(); return; } if (ok) commit({ [path]: b.value }); json(res, { ok }); return; }
       if (name === '/__preview/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); res.write(':\n\n');
         streams.add(res); req.on('close', () => streams.delete(res)); return;
@@ -148,11 +160,12 @@ export async function startPreview({ sample = false, port = 5190, badge = true, 
     if (failed.code !== 'EADDRINUSE' || tries > 20) throw failed;
   }
   const lan = phone ? Object.values(networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)?.address : null;
-  return { url: `http://localhost:${server.address().port}/`, phoneUrl: lan ? `http://${lan}:${server.address().port}/` : null, data, close: () => { for (const s of streams) s.end(); server.close(); server.closeAllConnections?.(); } };
+  return { url: `http://localhost:${server.address().port}/`, phoneUrl: lan ? `http://${lan}:${server.address().port}/` : null, key, data, close: () => { for (const s of streams) s.end(); server.close(); server.closeAllConnections?.(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sample = process.argv.includes('--sample'), phone = process.argv.includes('--phone');
-  const { url, phoneUrl } = await startPreview({ sample, phone, roster: sample ? null : fileURLToPath(new URL('.preview/roster.json', ROOT)) });
-  console.log(`\n  ${url}${phoneUrl ? `\n  ${phoneUrl}  폰에서. 끌 때까지 같은 와이파이의 다른 사람도 열 수 있습니다` : ''}\n\n  ${sample ? '가상의 데이터입니다.' : '실제 데이터를 한 번 읽어 온 사본입니다.'} 여기서 바꾼 것은 실제로 저장되지 않습니다.${sample ? '' : ' 명부만 .preview/roster.json에 남습니다.'} 끄려면 Ctrl+C\n`);
+  const kept = await readFile(new URL('.preview/key', ROOT), 'utf8').catch(() => '');
+  const { url, phoneUrl, key } = await startPreview({ sample, phone, roster: sample ? null : fileURLToPath(new URL('.preview/roster.json', ROOT)), ...(sample ? {} : { key: keyIn(process.env.TALENDAR_KEY || kept) }) });
+  console.log(`\n  ${keyed(url, key)}${phoneUrl ? `\n  ${keyed(phoneUrl, key)}  폰에서. 끌 때까지 같은 와이파이의 다른 사람도 열 수 있습니다` : ''}\n\n  ${sample ? '가상의 데이터입니다.' : '실제 데이터를 한 번 읽어 온 사본입니다.'} 여기서 바꾼 것은 실제로 저장되지 않습니다.${sample ? '' : ' 명부만 .preview/roster.json에 남습니다.'} 끄려면 Ctrl+C\n`);
 }

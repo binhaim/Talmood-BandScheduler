@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { readAt, writeAt, startPreview } from './preview-server.mjs';
+import { SAMPLE_KEY, readAt, writeAt, startPreview } from './preview-server.mjs';
 import { sampleData } from './sample-data.mjs';
 
 const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
@@ -384,11 +384,13 @@ test('미리보기는 메모리에만 쓰고 실제 데이터베이스 주소를
   try {
     const page = await (await fetch(server.url)).text(), post = (name, body) => fetch(`${server.url}__preview/${name}`, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
     assert.doesNotMatch(page, /gstatic\.com\/firebasejs/); assert.match(page, /연습용 미리보기/);
-    const read = path => fetch(`${server.url}__preview/read?path=${encodeURIComponent(path)}`).then(r => r.json());
-    await post('write', { updates: { 'events/x/title': '회의', 'events/e1/people/m_ga': null } });
+    const own = path => `b/${SAMPLE_KEY}/${path}`, ask = path => fetch(`${server.url}__preview/read?path=${encodeURIComponent(path)}`), read = path => ask(own(path)).then(r => r.json());
+    for (const path of ['events/x', 'b/otherotherotherotherother2/events/x', 'b', '']) assert.equal((await ask(path)).status, 401, `열쇠 없이는 읽지 못한다: ${path}`);
+    assert.equal((await fetch(`${server.url}__preview/write`, { method: 'POST', body: JSON.stringify({ updates: { [own('events/x/title')]: '회의', 'events/x/title': '회의' } }) })).status, 401); assert.equal((await read('events/x')).value, null, '하나라도 열쇠 밖이면 아무것도 저장하지 않는다');
+    await post('write', { updates: { [own('events/x/title')]: '회의', [own('events/e1/people/m_ga')]: null } });
     assert.equal((await read('events/x')).value.title, '회의'); assert.equal((await read('events/e1/people/m_ga')).value, null);
     const { version } = await read('events/x');
-    assert.equal((await post('swap', { path: 'events/x', version: version - 1, value: null })).ok, false);
-    assert.equal((await post('swap', { path: 'events/x', version, value: null })).ok, true); assert.equal((await read('events/x')).value, null);
+    assert.equal((await post('swap', { path: own('events/x'), version: version - 1, value: null })).ok, false);
+    assert.equal((await post('swap', { path: own('events/x'), version, value: null })).ok, true); assert.equal((await read('events/x')).value, null);
   } finally { server.close(); }
 });

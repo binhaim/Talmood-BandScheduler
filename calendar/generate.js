@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -7,11 +7,24 @@ import {
   activeProjectIds,
   buildMemberCalendar,
   buildMemberIntervals,
+  buildMovedCalendar,
   listLinkedMembers,
   memberFeedKey,
 } from "./calendar.js";
 
-const DEFAULT_DATABASE_URL = "https://talmood-timetable-default-rtdb.firebaseio.com";
+const DATABASE_URL = "https://talmood-timetable-default-rtdb.firebaseio.com";
+/* 캘린더 주소가 열쇠에서 만든 폴더로 옮겨 갔다. 이 날까지는 예전 주소에 다시 연결하라는 안내를 남겨 둔다 */
+const OLD_ADDRESS_UNTIL = "2027-03-01";
+
+/* 데이터는 모두 b/<열쇠>/ 아래에 있다. 열쇠는 단톡방 링크의 k= 뒤에 있는 26글자이고, 링크를 통째로 넣어도 된다 */
+export function keyIn(text) {
+  return /(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/.exec(text || "")?.[1] || "";
+}
+
+/* 피드가 놓이는 폴더. 열쇠를 아는 화면(index.html의 findFeeds)만 같은 이름을 셈해 낼 수 있고, 이름에서 열쇠를 알아낼 수는 없다 */
+export function feedFolder(key) {
+  return createHash("sha256").update(`calendars/${key}`).digest("hex").slice(0, 32);
+}
 
 async function fetchJson(databaseUrl, path, fetchImpl) {
   const url = `${databaseUrl.replace(/\/$/, "")}/${path}.json`;
@@ -24,27 +37,14 @@ async function fetchJson(databaseUrl, path, fetchImpl) {
   return response.json();
 }
 
-/* 명부와 일정은 database.rules.json을 올린 뒤에야 읽힌다. 권한이 없을 때만 비어 있는 것으로 보고,
-   일시적인 장애는 그대로 실패시켜 이미 배포한 피드에서 일정이 사라지지 않게 한다. */
-async function fetchOptional(databaseUrl, path, fetchImpl) {
-  try {
-    return (await fetchJson(databaseUrl, path, fetchImpl)) || {};
-  } catch (error) {
-    if (error.status === 401 || error.status === 403) return {};
-    throw error;
-  }
-}
-
-export async function loadScheduleData({
-  databaseUrl = DEFAULT_DATABASE_URL,
-  fetchImpl = fetch,
-} = {}) {
-  const [indexData, members, events] = await Promise.all([
+/* 못 읽거나 비어 있으면 그대로 실패시킨다. 이미 배포한 피드에서 일정이 사라지지 않게 한다 */
+export async function loadScheduleData({ databaseUrl, fetchImpl = fetch }) {
+  const [index, members, events] = await Promise.all([
     fetchJson(databaseUrl, "projectIndex", fetchImpl),
-    fetchOptional(databaseUrl, "members", fetchImpl),
-    fetchOptional(databaseUrl, "events", fetchImpl),
+    fetchJson(databaseUrl, "members", fetchImpl),
+    fetchJson(databaseUrl, "events", fetchImpl),
   ]);
-  const index = indexData || {};
+  if (!index) throw new Error("projectIndex is empty: check that TALENDAR_KEY is the key in use");
   const entries = await Promise.all(
     activeProjectIds(index).map(async (pid) => {
       const [config, schedule] = await Promise.all([
@@ -54,7 +54,7 @@ export async function loadScheduleData({
       return [pid, { config, schedule: schedule || {} }];
     }),
   );
-  return { index, projects: Object.fromEntries(entries), members, events };
+  return { index, projects: Object.fromEntries(entries), members: members || {}, events: events || {} };
 }
 
 function memberFingerprint({ index, projects, members, events, member, fallbackDisplayName = "" }) {
@@ -119,6 +119,7 @@ export async function generateCalendarFeeds({
   previousManifest = {},
   now = Date.now(),
   siteUrl = SITE_URL,
+  folder = "",
 }) {
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
@@ -139,7 +140,7 @@ export async function generateCalendarFeeds({
       fallbackDisplayName: displayName,
     });
     const updatedAt = retainedUpdatedAt(previousManifest, feedKey, fingerprint, now);
-    const feedUrl = new URL(`calendars/${feedKey}.ics`, siteUrl).toString();
+    const feedUrl = new URL(`calendars/${folder && `${folder}/`}${feedKey}.ics`, siteUrl).toString();
     const calendar = buildMemberCalendar({
       index,
       projects,
@@ -170,22 +171,37 @@ function optionValue(name) {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
-async function readPreviousManifest(path) {
-  if (!path) return {};
-  try {
-    return JSON.parse(await readFile(resolve(path), "utf8"));
-  } catch (error) {
-    if (error.code === "ENOENT") return {};
-    throw error;
+/* 지금 배포되어 있는 피드의 목록. 이름이 들어 있어 주소를 기록에 남기지 않는다.
+   옮겨 온 뒤 처음 한 번은 예전 자리의 목록을 이어받는다(moved) */
+export async function fetchPreviousManifest(folder, { siteUrl = SITE_URL, fetchImpl = fetch } = {}) {
+  for (const path of [`calendars/${folder}/manifest.json`, "calendars/manifest.json"]) {
+    try {
+      const response = await fetchImpl(new URL(`${path}?run=${Date.now()}`, siteUrl));
+      if (response.ok) return { manifest: await response.json(), moved: !path.includes(folder) };
+    } catch {
+      console.log("Could not read the previous feed list.");
+      break;
+    }
   }
+  return { manifest: {}, moved: false };
+}
+
+/* 예전 주소(calendars/<이름>.ics)를 구독하던 캘린더에 남기는 안내. 합주나 이름은 들어 있지 않다 */
+export async function writeMovedNotices({ outputDir, feedKeys }) {
+  const body = buildMovedCalendar({ until: OLD_ADDRESS_UNTIL });
+  await Promise.all(feedKeys.map((feedKey) => writeFile(resolve(outputDir, `${feedKey}.ics`), body, "utf8")));
 }
 
 async function main() {
+  const key = keyIn(process.env.TALENDAR_KEY);
+  if (!key) throw new Error("TALENDAR_KEY is missing: put the link from the group chat in the repository secret");
   const outputDir = resolve(optionValue("--output") || "_site/calendars");
-  const previousManifest = await readPreviousManifest(optionValue("--previous"));
-  const data = await loadScheduleData({ databaseUrl: process.env.FIREBASE_DATABASE_URL });
-  const manifest = await generateCalendarFeeds({ ...data, outputDir, previousManifest });
-  const changed = feedsChanged(previousManifest, manifest);
+  const folder = feedFolder(key);
+  const { manifest: previousManifest, moved } = await fetchPreviousManifest(folder);
+  const data = await loadScheduleData({ databaseUrl: `${process.env.FIREBASE_DATABASE_URL || DATABASE_URL}/b/${key}` });
+  const manifest = await generateCalendarFeeds({ ...data, outputDir: resolve(outputDir, folder), folder, previousManifest });
+  if (Date.now() < Date.parse(OLD_ADDRESS_UNTIL)) await writeMovedNotices({ outputDir, feedKeys: Object.keys(manifest.feeds) });
+  const changed = moved || feedsChanged(previousManifest, manifest);
   console.log(
     `Generated ${Object.keys(manifest.feeds).length} member calendar feeds (${changed ? "changed" : "no changes"}).`,
   );

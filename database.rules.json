@@ -1,125 +1,120 @@
 {
   "rules": {
-    "projectIndex": {
-      ".read": true,
-      ".write": true
-    },
-    "projects": {
-      ".read": true,
-      ".write": true
-    },
-    "roomBoard": {
-      ".read": true,
-      ".write": true
-    },
-    "whiteboard": {
-      "posts": {
-        ".read": true,
-        ".write": true
-      },
-      "images": {
-        "$postId": {
-          ".read": true,
-          ".write": true
-        }
-      },
-      "comments": {
-        "$postId": {
-          ".read": true,
-          ".write": "!newData.exists() || root.child('whiteboard/posts').child($postId).exists()",
-          "$commentId": {
-            ".validate": "newData.hasChildren(['name', 'text', 'createdAt'])",
+    "b": {
+      "$key": {
+        ".read": "root.child('keys').child($key).exists()",
+        "projectIndex": {
+          ".write": "root.child('keys').child($key).val() === 'rw'"
+        },
+        "projects": {
+          ".write": "root.child('keys').child($key).val() === 'rw'"
+        },
+        "roomBoard": {
+          ".write": "root.child('keys').child($key).val() === 'rw'"
+        },
+        "whiteboard": {
+          "posts": {
+            ".write": "root.child('keys').child($key).val() === 'rw'"
+          },
+          "images": {
+            "$postId": {
+              ".write": "root.child('keys').child($key).val() === 'rw'"
+            }
+          },
+          "comments": {
+            "$postId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || root.child('b').child($key).child('whiteboard/posts').child($postId).exists())",
+              "$commentId": {
+                ".validate": "newData.hasChildren(['name', 'text', 'createdAt'])",
+                "name": {
+                  ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
+                },
+                "text": {
+                  ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+                },
+                "createdAt": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        },
+        "members": {
+          "$memberId": {
+            ".write": "root.child('keys').child($key).val() === 'rw'",
+            ".validate": "newData.hasChildren(['name', 'tier'])",
             "name": {
-              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
             },
-            "text": {
-              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+            "tier": {
+              ".validate": "newData.val() === 'train' || newData.val() === 'main' || newData.val() === 'ob'"
             },
-            "createdAt": {
-              ".validate": "newData.isNumber() && newData.val() >= 0"
+            "gen": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
+            },
+            "part": {
+              ".validate": "newData.isString() && newData.val().matches(/^[dgbkv]$/)"
+            },
+            "ts": {
+              ".validate": "newData.isNumber()"
             },
             "$other": {
               ".validate": false
             }
           }
-        }
-      }
-    },
-    "members": {
-      ".read": true,
-      "$memberId": {
-        ".write": true,
-        ".validate": "newData.hasChildren(['name', 'tier'])",
-        "name": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
         },
-        "tier": {
-          ".validate": "newData.val() === 'train' || newData.val() === 'main' || newData.val() === 'ob'"
-        },
-        "gen": {
-          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
-        },
-        "part": {
-          ".validate": "newData.isString() && newData.val().matches(/^[dgbkv]$/)"
-        },
-        "ts": {
-          ".validate": "newData.isNumber()"
-        },
-        "$other": {
-          ".validate": false
-        }
-      }
-    },
-    "gens": {
-      ".read": true,
-      "$gen": {
-        ".write": true,
-        ".validate": "$gen.matches(/^(train|main|ob)_[1-9][0-9]?[0-9]?$/) && newData.isNumber()"
-      }
-    },
-    "away": {
-      "$memberId": {
-        ".read": true,
-        ".write": "!newData.exists() || newData.parent().parent().child('members').child($memberId).exists()",
-        ".validate": "newData.hasChildren()",
-        "$date": {
-          ".validate": "$date.matches(/^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$/) && newData.isString() && newData.val().length === 12 && newData.val().matches(/^[0-9a-f]+$/)"
-        }
-      }
-    },
-    "events": {
-      ".read": true,
-      "$eventId": {
-        ".write": true,
-        ".validate": "newData.hasChildren(['title', 'start', 'end', 'place'])",
-        "title": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
-        },
-        "people": {
-          "$memberId": {
-            ".validate": "newData.val() === true"
+        "gens": {
+          "$gen": {
+            ".write": "root.child('keys').child($key).val() === 'rw'",
+            ".validate": "$gen.matches(/^(train|main|ob)_[1-9][0-9]?[0-9]?$/) && newData.isNumber()"
           }
         },
-        "start": {
-          ".validate": "newData.isNumber()"
+        "away": {
+          "$memberId": {
+            ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().child('members').child($memberId).exists())",
+            ".validate": "newData.hasChildren()",
+            "$date": {
+              ".validate": "$date.matches(/^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$/) && newData.isString() && newData.val().length === 12 && newData.val().matches(/^[0-9a-f]+$/)"
+            }
+          }
         },
-        "end": {
-          ".validate": "newData.isNumber() && newData.val() > newData.parent().child('start').val()"
-        },
-        "place": {
-          ".validate": "newData.val() === 'room' || newData.val() === 'ext'"
-        },
-        "where": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
-        },
-        "note": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
-        },
-        "ts": {
-          ".validate": "newData.isNumber()"
-        },
-        "$other": {
-          ".validate": false
+        "events": {
+          "$eventId": {
+            ".write": "root.child('keys').child($key).val() === 'rw'",
+            ".validate": "newData.hasChildren(['title', 'start', 'end', 'place'])",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+            },
+            "people": {
+              "$memberId": {
+                ".validate": "newData.val() === true"
+              }
+            },
+            "start": {
+              ".validate": "newData.isNumber()"
+            },
+            "end": {
+              ".validate": "newData.isNumber() && newData.val() > newData.parent().child('start').val()"
+            },
+            "place": {
+              ".validate": "newData.val() === 'room' || newData.val() === 'ext'"
+            },
+            "where": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+            },
+            "ts": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }

@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes">
 <meta name="color-scheme" content="only light">
+<meta name="referrer" content="strict-origin">
+<meta name="robots" content="noindex">
 <title>TALENDAR</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet" media="print" onload="this.media='all'">
@@ -50,6 +52,8 @@ select{padding-right:30px;appearance:none;-webkit-appearance:none;background:var
 .ck{display:inline-flex;align-items:center;gap:7px;min-height:36px;font-size:14px;font-weight:550;cursor:pointer;white-space:nowrap}.ck input{width:17px;height:17px;margin:0;accent-color:var(--ink)}
 .notice{margin:0 20px 12px;padding:11px 14px;border-radius:11px;background:var(--fill);font-size:14.5px;color:var(--ink2)}.notice.warn{background:var(--warn-s);color:var(--warn);font-weight:600}
 .empty{padding:56px 24px;color:var(--mut);text-align:center}
+.gate{max-width:440px;margin:0 auto;padding:clamp(40px,14vh,150px) 24px 60px}.gate h1{font-size:26px;font-weight:760;letter-spacing:-.045em;line-height:1.3}.gate p{margin-top:8px;color:var(--ink2)}.gate label{display:block;margin:34px 0 7px;font-size:14px;font-weight:650}
+.gate-in{display:flex;gap:8px}.gate-in input{flex:1;min-width:0}.gate .gate-no{font-size:14px;color:var(--hot)}
 
 /* ---- 틀: 왼쪽은 책상, 오른쪽은 종이 ---- */
 header{background:var(--desk)}
@@ -918,7 +922,33 @@ async function initFirebase(){
     fbReady=true; return 'ok';
   }catch(e){ console.error('Firebase load failed',e); return 'error'; }
 }
-const R=p=>p?FB.ref(DB,p):FB.ref(DB);
+/* ---------------- 열쇠 ----------------
+   데이터는 모두 b/<열쇠>/ 아래에 있고, 열쇠를 모르면 읽지도 고치지도 못한다(database.rules.json).
+   열쇠는 단톡방에 올린 링크에만 있다. 이 저장소에는 적지 않는다 */
+let KEY='',FEEDS='';                                 // FEEDS: 캘린더 파일이 있는 폴더 이름
+const KEY_IN=/(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/;   // 링크 바로 뒤에 글자나 마침표가 붙어 와도 알아본다
+const keyIn=text=>KEY_IN.exec(text||'')?.[1]||'',pidIn=text=>/[?&]p=([\w-]+)/.exec(text||'')?.[1]||'';
+const R=p=>{const at=KEY&&!p?.startsWith('.info/')?'b/'+KEY+(p?'/'+p:''):p;return at?FB.ref(DB,at):FB.ref(DB);};
+/* 앱 안의 주소에는 늘 열쇠를 단다. 주소창을 복사해 보내거나 홈 화면에 추가해도 그대로 열린다 */
+const place=(pid='',key=KEY)=>{const q=[pid&&'p='+pid,key&&'k='+key].filter(Boolean).join('&');return location.pathname+(q?'?'+q:'');};
+/* 주소에 열쇠가 없으면 이 기기에 남아 있는 것을 쓴다. 예전에 저장해 둔 주소로 들어와도 열린다 */
+function findKey(){
+  const here=keyIn(location.search);KEY=here||keyIn(lsGet('talendarKey'));
+  if(KEY&&!here)history.replaceState(history.state,'',place(pidIn(location.search))+location.hash);
+}
+/* 맞지 않는 열쇠다. 옛 링크를 눌렀어도 이 기기가 새 열쇠를 알면 그것으로 다시 연다 */
+function keyDenied(){
+  const kept=keyIn(lsGet('talendarKey'));
+  if(kept&&kept!==KEY){leaving=true;location.replace(place(pidIn(location.search),kept)+location.hash);return;}
+  lsDel('talendarKey');state.gate='old';state.screen='gate';render();
+}
+/* 붙여 넣은 링크로 연다 */
+function openWith(text){const key=keyIn(text);if(key)leave(place(pidIn(text)||pidIn(location.search),key));return !!key;}
+/* 캘린더 파일의 폴더 이름은 열쇠에서 만든다(calendar/generate.js와 같은 셈). 이 이름에서 열쇠를 거꾸로 알아낼 수는 없다 */
+async function findFeeds(){
+  try{FEEDS=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('calendars/'+KEY)))].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');}
+  catch(e){console.error('no digest',e);}            // http로 연 미리보기에서는 셈을 할 수 없다
+}
 /* 쓰기 실패 공통 처리 */
 const wErr=e=>{console.error('write failed',e);toast('저장하지 못했습니다. 네트워크를 확인해 주세요');};
 /* 연결 상태 감시 — 최초 연결 후 끊기면 배너 표시, 복구 시 제거 */
@@ -938,8 +968,10 @@ function watchConnection(){
 
 function subscribeIndex(){
   FB.onValue(R('projectIndex'),s=>{ state.index=s.val()||{};
+    lsSet('talendarKey',KEY);                        // 읽혔으니 맞는 열쇠다
     syncAllScheduleSubs();
-    if(state.screen==='landing') render(); });
+    if(state.screen==='landing') render(); },
+  e=>{console.error('index read failed',e?.code);if(/denied/i.test(e?.code+' '+e?.message))keyDenied();});
 }
 /* 메인 캘린더와 프로젝트 배정 충돌 판정이 공유하는 활성 프로젝트 실시간 구독 */
 let _allScheduleSubs={}, _allScheduleRenderTimer=null;
@@ -1299,7 +1331,7 @@ function memberCalendarKey(memberName){
   return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function memberCalendarUrl(memberName){
-  return new URL(`calendars/${memberCalendarKey(memberName)}.ics`,MEMBER_CALENDAR_BASE).toString();
+  return new URL(`calendars/${FEEDS&&FEEDS+'/'}${memberCalendarKey(memberName)}.ics`,MEMBER_CALENDAR_BASE).toString();
 }
 function openAggregateSubscribe(){
   const {map}=subscribableMembers();
@@ -1855,7 +1887,7 @@ function toggleLock(){
 async function delProject(){
   if(!confirm('이 프로젝트를 휴지통으로 옮길까요?\n휴지통에서 다시 복원할 수 있습니다.'))return;
   await FB.update(R('projectIndex/'+state.pid),{trashedAt:Date.now()});
-  leave(location.pathname);
+  leave(place());
 }
 async function trashProjectFromLanding(pid){
   if(!pid||!state.index?.[pid]) return;
@@ -1945,9 +1977,9 @@ function rememberProject(pid){
   lsSet('recentProjects',JSON.stringify([pid,...ids.filter(id=>id!==pid)].slice(0,6)));
 }
 async function copyProjectLink(){
-  const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('p',state.pid);
+  const project=state.screen==='project',url=new URL(place(project?state.pid:''),location.href);
   if(navigator.share&&onPhone()){   // 폰에서는 단체방을 바로 고르는 보내기 창으로
-    try{await navigator.share({text:itemName(state.config?.name)||'합주 시간표',url:url.href});return;}catch(e){if(e?.name==='AbortError')return;}
+    try{await navigator.share({text:project&&itemName(state.config?.name)||'합주 시간표',url:url.href});return;}catch(e){if(e?.name==='AbortError')return;}
   }
   giveText(url.href,'초대 링크를 복사했습니다','초대 링크');
 }
@@ -2005,6 +2037,15 @@ function viewFbError(){
       <li>인터넷 연결 상태</li></ul>
     <div class="note">미리보기 환경에서는 외부 연결이 막혀 이 화면이 보일 수 있습니다. 실제 GitHub Pages 배포본에서는 정상 작동합니다.</div>
   </div>`;
+}
+/* 열쇠 없이 들어온 사람이 보는 화면. 안에 무엇이 있는지는 적지 않는다 */
+function viewGate(){
+  const old=state.gate==='old';
+  return `<div class="gate"><h1>${old?'이 링크는 이제 쓰지 않습니다':'링크로 들어와 주세요'}</h1>
+    <p>${old?'단톡방에 새로 올라온 링크를 눌러 주세요.':'단톡방에 올라온 링크를 누르면 바로 열립니다.'}</p>
+    <label for="keyText">복사해 둔 링크가 있으면</label>
+    <div class="gate-in"><input type="text" id="keyText" inputmode="url" enterkeyhint="go" placeholder="여기에 붙여 넣기" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="keyNo"><button type="button" class="btn" data-act="usekey">열기</button></div>
+    <p class="gate-no" id="keyNo" role="alert" hidden>맞는 링크가 아닙니다. 단톡방의 링크를 통째로 복사해 주세요.</p></div>`;
 }
 function viewMissing(){
   return `<div class="card"><div class="hero">프로젝트를 찾을 수 없습니다</div>
@@ -2704,7 +2745,7 @@ function viewHelp(){
     <h3>일정 추가</h3><ul><li><b>일정 추가</b>를 누르거나 시간표의 빈 곳을 ${w?'끌면':'누르면'} 창이 열립니다. 이름을 적고 참여 인원을 고르면 끝입니다.</li><li>이름 칸에 곡 이름을 치면 그 프로젝트의 합주로 들어갑니다. ‘개인 연습’이라고 치면 동방 사용표에 적힙니다.</li><li>고른 사람 중에 다른 일정이 있거나 안 된다고 적은 사람이 있으면 바로 보여 줍니다.</li></ul>
     <h3>합주 배정</h3><ul><li>프로젝트의 <b>배정</b>에는 모든 곡의 되는 시간이 곡마다 한 줄씩 색으로 보입니다. ${w?'누르면 거기부터 곡 길이만큼, 끌면 끈 만큼 잡힙니다.':'누르면 그 곡의 자리만 크게 보이고, 길게 눌러 끌면 끈 만큼 잡힙니다.'}</li><li><b>한 곡씩</b>으로 바꾸면 곡을 ${drag} 놓습니다. 집으면 <b>초록</b>은 전원 되는 자리, <b>노랑</b>은 한 명이 빠지는 자리입니다. 곡을 누른 다음 자리를 눌러도 됩니다. 마지막에 쓴 보기로 열립니다.</li><li>놓은 합주도 끌어서 옮길 수 있습니다. 시간표 밖에 놓으면 내려갑니다.</li><li>다른 프로젝트의 합주는 회색으로 보이고, 동방이 겹치거나 같은 사람이 겹치면 놓이지 않습니다.</li><li>꼭 와야 하는 사람이 아니면 <b>보기</b>에서 계산에서 뺄 수 있습니다.</li></ul>
     <h3>안 되는 시간 적기</h3><ul><li><b>내 시간</b>에서 ${drag} 칠합니다. 한 번 적으면 모든 프로젝트와 일정에 같이 쓰입니다.</li><li>‘매주’면 보고 있는 주부터 반년 동안 매주 같은 요일에 적히고, ‘이 주만’이면 그 주에만 적힙니다.</li><li><b>가능 현황</b>에는 곡마다 그 시간에 안 되는 사람의 이름이 나옵니다. <b>초록</b>은 모두 되는 시간입니다.</li></ul>
-    <h3>나누기</h3><ul><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
+    <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
     <h3>자판</h3><ul><li><kbd>/</kbd> 곡, 이름, 날짜 찾기. <kbd>${typeof navigator!=='undefined'&&/Mac/.test(navigator.platform||'')?'⌘':'Ctrl'} Z</kbd> 되돌리기. <kbd>Esc</kbd> 닫기</li></ul>
   </div></div></div>`;
 }
@@ -3344,7 +3385,7 @@ function renderHeader(){
   const find='<button type="button" class="rail-find" data-act="find">곡, 이름 찾기<kbd>/</kbd></button>';
   $('hbar').innerHTML=project
     ?`${brand}<div>${back}<div class="pjn">${nm}</div><p class="pjs">${mdLabel(c.startDate)}~${mdLabel(c.endDate)}</p></div>${nav}${state.tab==='results'&&state.resultsMode!=='final'?viewTiles():''}<div>${find}<p style="margin-top:8px"><button type="button" class="linkish" data-act="copylink">초대 링크 복사</button> &nbsp;<button type="button" class="linkish" data-act="help">사용 방법</button></p></div>`
-    :`${brand}${nav}${find}<label class="who">나${whoSelect('')}</label>${viewNext()}${viewMini()}${viewRailProjects()}<p><button type="button" class="linkish" data-act="help">사용 방법</button></p>`;
+    :`${brand}${nav}${find}<label class="who">나${whoSelect('')}</label>${viewNext()}${viewMini()}${viewRailProjects()}<p><button type="button" class="linkish" data-act="copylink">초대 링크 복사</button> &nbsp;<button type="button" class="linkish" data-act="help">사용 방법</button></p>`;
 }
 /* 주소에 보고 있는 곳을 적어 둔다. 뒤로 가기와 링크 공유가 된다 */
 function homeHash(){
@@ -3403,7 +3444,7 @@ function goHomeTab(tab){
 function gotoItem(o,arriving){
   if(!o)return;
   const id=itemId(o),was=homeHash();
-  if(state.screen!=='landing'){try{sessionStorage.setItem('goto',JSON.stringify({id,s:o.s}));}catch(_){}leave(location.pathname);return;}
+  if(state.screen!=='landing'){try{sessionStorage.setItem('goto',JSON.stringify({id,s:o.s}));}catch(_){}leave(place());return;}
   state.homeTab='cal';state.pop=state.pick=null;if(state.aggMember&&!o.memberKeys.includes(state.aggMember))state.aggMember='';state.aggProject='';state.aggKind='all';
   aggFocusDate(aggBoardAnchor(o.s).date);if(state.aggView==='month')state.aggView='week';if(!arriving)jumpFrom(was);doRender();flash(id);
 }
@@ -3439,8 +3480,8 @@ function paintFind(){
 function pickFind(i){
   const x=state.find?.items?.[i],was=homeHash();if(!x)return;state.find=null;
   if(x.item){render({refreshModal:true});gotoItem(x.item);return;}
-  if(x.open){rememberProject(x.open);leave(location.pathname+'?p='+x.open);return;}
-  if(state.screen!=='landing'){try{sessionStorage.setItem('goto',JSON.stringify({person:x.person||'',s:Date.now()}));}catch(_){}leave(location.pathname);return;}
+  if(x.open){rememberProject(x.open);leave(place(x.open));return;}
+  if(state.screen!=='landing'){try{sessionStorage.setItem('goto',JSON.stringify({person:x.person||'',s:Date.now()}));}catch(_){}leave(place());return;}
   if(x.go)x.go();if(x.person){state.homeTab='cal';state.aggMember=x.person;state.aggProject='';const n=busyAll().find(o=>o.e>Date.now()&&o.memberKeys.includes(x.person));if(n)aggFocusDate(aggBoardAnchor(n.s).date);}
   jumpFrom(was);render({refreshModal:true});
 }
@@ -3833,7 +3874,7 @@ function popAction(act){
   if(act==='popclose'){state.pop=null;state.memberEdit=null;render({refreshModal:true});return true;}
   const o=state.pop&&itemById(state.pop.id);if(!o)return false;
   if(act==='popmove'){state.pop=null;state.pick=pickOf(o);if(!state.pid&&!['week','day'].includes(state.aggView)){aggFocusDate(aggBoardAnchor(o.s).date);state.aggView='week';}doRender();return true;}
-  if(act==='popproject'){leave(location.pathname+'?p='+o.pid);return true;}
+  if(act==='popproject'){leave(place(o.pid));return true;}
   if(act==='popext'){putPick({...pickOf(o),ext:!o.ext},o.s);return true;}
   if(o.kind==='event'){if(act==='popedit')openEventEdit(o.eid);else if(act==='popdel')deleteEvent(o.eid);return true;}
   if(act==='popedit'){state.pop=null;openAggregateEdit({dataset:{pid:o.pid,sid:o.sid,start:String(o.s),end:String(o.e),ext:o.ext?'1':'0'}});return true;}
@@ -4887,7 +4928,7 @@ async function createProject(){
       ['projects/'+pid+'/config']:cfg,
       ['projectIndex/'+pid]:{name:cfg.name,createdAt:Date.now()}
     });
-    leave(location.pathname+'?p='+pid);
+    leave(place(pid));
   }catch(e){ _creating=false; wErr(e); }
 }
 
@@ -5006,6 +5047,7 @@ function renderBody(){
   if(state.screen==='loading')html=emptyMain('불러오는 중…');
   else if(state.screen==='no-config')html=`<section class="main">${viewNoConfig()}</section>`;
   else if(state.screen==='fb-error')html=`<section class="main">${viewFbError()}</section>`;
+  else if(state.screen==='gate')html=`<section class="main">${viewGate()}</section>`;
   else if(state.screen==='landing')html=viewLanding();
   else if(state.screen==='project'){
     if(state.projectLoading)html=emptyMain('프로젝트를 불러오는 중…');
@@ -5095,7 +5137,7 @@ function handleClick(e){
 const again=()=>render({refreshModal:true});
 const CLICK={
   'modal-noop'(){},
-  home(){if(state.screen==='landing')goHomeTab('cal');else leave(location.pathname);},
+  home(){if(state.screen==='landing')goHomeTab('cal');else leave(place());},
   hometab(d){goHomeTab(d.tab);},
   tablefold(d,t){if(t.parentElement.open)lsSet('tableShut','1');else lsDel('tableShut');},   // 누른 순간에는 아직 접거나 펴기 전이다
   tab(d){if(d.tab!==state.tab)pushEntry('#'+d.tab);state.tab=d.tab;state.pick=state.pop=null;state.previewMember=null;doRender();window.scrollTo(0,0);},
@@ -5133,8 +5175,8 @@ const CLICK={
   mineonly(d){state.aggMember=d.v==='1'?state.who?.key||'':'';doRender();},
   aggtext(){copyScheduleText();},projtext(){copyProjectText();},
   // 프로젝트
-  new(){createProject();},open(d){rememberProject(d.pid);leave(location.pathname+'?p='+d.pid);},
-  copylink(){copyProjectLink();},previewclose(){state.previewMember=null;render();},
+  new(){createProject();},open(d){rememberProject(d.pid);leave(place(d.pid));},
+  copylink(){copyProjectLink();},usekey(){const t=$('keyText');if(!openWith(t.value)){$('keyNo').hidden=false;t.focus();}},previewclose(){state.previewMember=null;render();},
   pickweek(d){state.activeWeek=Math.max(0,Number(d.w));state.pop=null;doRender();},
   pickmebtn(d){pickMe(d.uid);},pickmember(d){state.previewMember=d.uid===state.me?null:d.uid;doRender();},
   paintall(d){state.paintAll=d.v==='1';doRender();},toggledone(){toggleDone();},alldone(){tellDone();},
@@ -5170,7 +5212,7 @@ const CLICK={
   bderase(){state.bdErase=!state.bdErase;doRender();toast(state.bdErase?'지우개를 켰습니다. 누른 칸이 통째로 비워집니다':'지우개를 껐습니다');},
   // 고치기 창, 내보내기
   aggsubscribe(){openAggregateSubscribe();},aggsubclose(){state.aggSubscribe=null;again();},aggsubcopy(){copyAggregateSubscribeLink();},aggsubopen(d){launchAggregateSubscribe(d.kind);},
-  aggeditclose(){closeEdit();},aggeditopenproject(){leave(location.pathname+'?p='+state.aggEdit.pid);},
+  aggeditclose(){closeEdit();},aggeditopenproject(){leave(place(state.aggEdit.pid));},
   aggeditroom(d){syncAggregateEditDraft();state.aggEdit.ext=d.v==='ext';again();},aggeditsave(){saveAggregateEdit();},aggeditdelete(){deleteAggregateEdit();},
   seenwho(d,t){toast(t.title);},handclose(){state.handoff=null;again();},picclose(){closePicture();},picshare(){sharePicture();},picsave(){saveLink(state.picture.url,state.picture.name);},
   aggpng(){exportAggPNG();},exportpng(){exportPNG();},exportics(){exportICS();},
@@ -5224,6 +5266,7 @@ function handleInput(e){
   if(t.dataset.ppin){const p=pickers[t.dataset.ppin];p.q=t.value;p.i=0;if(!e.isComposing&&pickerTokens(t.dataset.ppin))return;pickerList(t.dataset.ppin);return;}
   if(t.id==='qTitle'){const a=state.aggEdit;a.title=t.value;a.ti=-1;if(a.kind!=='event'){if(a.kind==='reh')$('qPeople').innerHTML='';a.kind='event';a.sid='';paintQuick();}quickTitleList();return;}
   if(t.id==='bdName'){lsSet('boardName',t.value.trim());bdPaintMine();return;}
+  if(t.id==='keyText'){$('keyNo').hidden=true;openWith(t.value);return;}
   if(t.id==='findIn'){state.find.q=t.value;state.find.i=0;paintFind();return;}
   if(t.id==='memberQ'){state.memberQ=t.value;paintMemberQ();return;}
   if(t.dataset.mbadd!=null||t.dataset.addsong!=null){keepTyped(t);return;}
@@ -5268,7 +5311,7 @@ function handleKeys(e){
     }
   }
   if(e.key==='Enter'&&t.dataset){
-    const act=t.dataset.mbadd!=null?()=>memberAddFrom(t.dataset.mbadd):t.id==='genNum'?CLICK.genmake:t.dataset.addsong!=null?()=>putTypedSong(t)
+    const act=t.dataset.mbadd!=null?()=>memberAddFrom(t.dataset.mbadd):t.id==='genNum'?CLICK.genmake:t.id==='keyText'?CLICK.usekey:t.dataset.addsong!=null?()=>putTypedSong(t)
       :t.dataset.act==='songname'?()=>{const id='pp-s-'+t.dataset.sid;t.blur();setTimeout(()=>$(id)?.focus({preventScroll:true}),0);}:['mName','mGen','gNum'].includes(t.id)||['personname','groupname','cfgname'].includes(t.dataset.act)?()=>t.blur():t.id==='meQ'?()=>{const l=document.querySelectorAll('#meList .mc:not(.dim)');if(coarse()&&l.length!==1)t.blur();else l[0]?.click();}
       :t.dataset.mbgen!=null?()=>{if($('mbadd-'+t.dataset.mbgen)?.value.trim())memberAddFrom(t.dataset.mbgen);else t.blur();}
       :coarse()&&['memberQ','qNote','qWhere','bdName','aggPName'].includes(t.id)?()=>t.blur():null;
@@ -5402,12 +5445,13 @@ function followGoto(){
   const o=itemById(gotoWait.id);if(o){gotoWait=null;gotoItem(o,true);}
 }
 async function start(){
-  loadWho();bindEvents();render();
-  const [status,boardReady]=await Promise.all([initFirebase(),initWhiteboard()]);
+  loadWho();findKey();if(!KEY)state.screen='gate';
+  bindEvents();render();if(!KEY)return;
+  const [status,boardReady]=await Promise.all([initFirebase(),initWhiteboard(),findFeeds()]);
   if(status==='no-config'){state.screen='no-config';render();return;}
   if(status==='error'){state.screen='fb-error';render();return;}
   watchConnection();
-  const pid=new URLSearchParams(location.search).get('p');
+  const pid=pidIn(location.search);
   if(pid){
     state.pid=pid;rememberProject(pid);state.screen='project';state.me=lsGet('me_'+pid)||null;
     state.tab=hashTab();state.resultsMode=boardMode();

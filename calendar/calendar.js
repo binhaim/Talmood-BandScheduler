@@ -293,3 +293,25 @@ export function buildMemberCalendar({
     eventCount: selection.intervals.length + selection.events.length,
   };
 }
+
+/* 캘린더 주소가 바뀐 뒤 예전 주소에 남겨 두는 안내. 어느 주를 보아도 눈에 띄게 하루 종일짜리 하나를 길게 놓는다 */
+export function buildMovedCalendar({ from = "2026-12-24", until }) {
+  const calendar = ical({
+    name: "합주 시간표 (주소가 바뀌었습니다)",
+    prodId: { company: "Talmood", product: "BandScheduler", language: "KO" },
+    method: ICalCalendarMethod.PUBLISH,
+    ttl: FEED_TTL_SECONDS,
+  });
+  calendar.createEvent({
+    id: "moved-2026-12@talmood.app",
+    allDay: true,
+    start: new Date(`${from}T00:00:00Z`),
+    end: new Date(`${until}T00:00:00Z`),
+    stamp: new Date(`${from}T00:00:00Z`),
+    timezone: "UTC",
+    summary: "합주 캘린더를 다시 연결해 주세요",
+    description: "캘린더 주소가 바뀌어 이 캘린더에는 합주가 더 올라오지 않습니다. Talendar의 ‘내 캘린더와 연동’에서 다시 연결한 뒤 이 캘린더는 지워 주세요.",
+    busystatus: ICalEventBusyStatus.FREE,
+  });
+  return calendar.toString();
+}

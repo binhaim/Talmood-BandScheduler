@@ -6,9 +6,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "node --check calendar/calendar.js && node --check calendar/generate.js && node --check whiteboard-core.js && node --check whiteboard-ui.js",
+    "check": "node --check calendar/calendar.js && node --check calendar/generate.js && node --check whiteboard-core.js && node --check whiteboard-ui.js && node --check tools/new-key.mjs",
     "preview": "node tests/preview-server.mjs",
     "generate:feeds": "node calendar/generate.js",
+    "new-key": "node tools/new-key.mjs",
     "test": "node --test calendar/*.test.js tests/*.test.js",
     "test:browser": "node tests/browser-smoke.mjs",
     "test:firebase": "firebase emulators:exec --only database --project demo-talmood-tests \"node tests/rehearsal-firebase.mjs\""
