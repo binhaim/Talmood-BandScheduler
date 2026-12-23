@@ -19,9 +19,6 @@ on:
       force:
         type: boolean
         default: false
-    secrets:
-      TALENDAR_KEY:
-        required: true
 
 permissions:
   contents: read
@@ -30,18 +27,18 @@ permissions:
   actions: write   # 배포가 끝난 묶음을 지우는 데 쓴다
 
 # 이 저장소는 누구나 볼 수 있어 실행 기록과 배포 묶음도 남이 받아 볼 수 있다.
-# 그래서 피드의 주소(열쇠에서 만든 폴더)와 이름을 기록에 적지 않고, 묶음은 배포하자마자 지운다.
+# 그래서 피드의 주소와 이름을 기록에 적지 않는다. 묶음은 한 작업 안에서 올리고, 배포하고, 바로 지운다.
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     concurrency:
-      group: calendar-build
+      group: pages
       cancel-in-progress: false
-    outputs:
-      deploy: ${{ steps.decide.outputs.deploy }}
-      artifact: ${{ steps.upload.outputs.artifact-id }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -70,6 +67,7 @@ jobs:
         id: feeds
         env:
           TALENDAR_KEY: ${{ secrets.TALENDAR_KEY }}
+          TALENDAR_OLD_KEY: ${{ secrets.TALENDAR_OLD_KEY }}
         run: npm run generate:feeds -- --output _site/calendars
 
       # 코드가 바뀐 push, 수동 강제 실행, 또는 실제로 달라진 피드가 있을 때만 배포한다.
@@ -104,24 +102,13 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  deploy:
-    needs: build
-    if: needs.build.outputs.deploy == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - name: Deploy GitHub Pages
         id: deployment
+        if: steps.decide.outputs.deploy == 'true'
         uses: actions/deploy-pages@v4
 
       - name: Remove the uploaded copy
-        if: always()
+        if: always() && steps.upload.outputs.artifact-id
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/${{ needs.build.outputs.artifact }}"
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/${{ steps.upload.outputs.artifact-id }}"

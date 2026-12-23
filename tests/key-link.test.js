@@ -11,15 +11,15 @@ const OTHER = 'otherotherotherotherother2';
 
 /* 주소와 이 기기에 남은 열쇠를 정해 두고 앱을 연다 */
 function app(address, kept = '') {
-  const storage = new Map(kept ? [['talendarKey', kept]] : []), url = new URL(address, 'https://site.example/app/'), moves = [];
+  const storage = new Map(kept ? [['talendarKey', kept]] : []), url = new URL(address, 'https://site.example/app/'), moves = [], said = [];
   const location = { get search() { return url.search; }, get hash() { return url.hash; }, pathname: url.pathname, replace: to => moves.push(to) };
   const context = vm.createContext({
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] }, window: { matchMedia: () => ({ matches: true }) },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) }, location, setTimeout: () => 0, clearTimeout() {},
-    history: { state: null, replaceState: (_s, _t, to) => { url.href = new URL(to, url).href; } },
+    said, console: { error() {} }, history: { state: null, replaceState: (_s, _t, to) => { url.href = new URL(to, url).href; } },
   });
-  vm.runInContext(`${source}\nrender=()=>{};FB={ref:(_db,path='')=>path};globalThis.app={state,R,place,keyIn,pidIn,findKey,keyDenied,key:()=>KEY};`, context);
-  return { ...context.app, storage, moves, address: () => url.pathname + url.search + url.hash };
+  vm.runInContext(`${source}\nrender=()=>{};FB={ref:(_db,path='')=>path};toast=text=>said.push(text);globalThis.app={state,R,place,keyIn,pidIn,findKey,keyDenied,wErr,key:()=>KEY};`, context);
+  return { ...context.app, storage, moves, said, address: () => url.pathname + url.search + url.hash };
 }
 
 test('주소의 열쇠를 쓰고, 없으면 남아 있던 열쇠를 주소에 붙인다', () => {
@@ -52,6 +52,11 @@ test('거절당한 열쇠: 다른 열쇠가 남아 있으면 그것으로 다시
   const old = app(`?p=P1&k=${OTHER}#results`, SAMPLE_KEY); old.findKey(); old.keyDenied();
   assert.deepEqual(old.moves, [`/app/?p=P1&k=${SAMPLE_KEY}#results`]); assert.notEqual(old.state.screen, 'gate'); assert.equal(old.storage.get('talendarKey'), SAMPLE_KEY);
   for (const [address, kept] of [[`?k=${OTHER}`, OTHER], ['#mine', OTHER], [`?k=${OTHER}`, '']]) { const x = app(address, kept); x.findKey(); x.keyDenied(); assert.deepEqual([x.moves.length, x.state.screen, x.state.gate, x.storage.size], [0, 'gate', 'old', 0]); }
+});
+
+test('저장이 거절되면 네트워크를 탓하지 않고 새 링크를 찾아보게 한다', () => {
+  const x = app(`?k=${SAMPLE_KEY}`); x.wErr({ code: 'PERMISSION_DENIED', message: 'PERMISSION_DENIED: Permission denied' }); x.wErr(new Error('disconnect'));
+  assert.match(x.said[0], /새 링크/); assert.doesNotMatch(x.said[0], /네트워크/); assert.match(x.said[1], /네트워크/);
 });
 
 test('데이터베이스 규칙은 열쇠 밖에 아무것도 열어 두지 않는다', () => {

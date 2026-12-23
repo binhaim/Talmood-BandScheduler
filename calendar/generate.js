@@ -10,21 +10,24 @@ import {
   buildMovedCalendar,
   listLinkedMembers,
   memberFeedKey,
+  normalizeMemberName,
 } from "./calendar.js";
 
 const DATABASE_URL = "https://talmood-timetable-default-rtdb.firebaseio.com";
-/* 캘린더 주소가 열쇠에서 만든 폴더로 옮겨 갔다. 이 날까지는 예전 주소에 다시 연결하라는 안내를 남겨 둔다 */
-const OLD_ADDRESS_UNTIL = "2027-03-01";
+/* 처음에는 캘린더 주소가 이름만으로 정해졌다(calendars/<이름>.ics). 이 날까지는 그 자리에 다시 연결하라는 안내를 남겨 둔다 */
+const FIRST_ADDRESS_UNTIL = "2027-02-01";
 
 /* 데이터는 모두 b/<열쇠>/ 아래에 있다. 열쇠는 단톡방 링크의 k= 뒤에 있는 26글자이고, 링크를 통째로 넣어도 된다 */
 export function keyIn(text) {
   return /(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/.exec(text || "")?.[1] || "";
 }
 
-/* 피드가 놓이는 폴더. 열쇠를 아는 화면(index.html의 findFeeds)만 같은 이름을 셈해 낼 수 있고, 이름에서 열쇠를 알아낼 수는 없다 */
-export function feedFolder(key) {
-  return createHash("sha256").update(`calendars/${key}`).digest("hex").slice(0, 32);
-}
+/* 파일 이름은 열쇠와 사람 이름을 섞어 셈한다. index.html의 memberCalendarUrl과 같은 셈이다.
+   한 사람의 주소를 알아도 열쇠나 다른 사람의 주소는 알아낼 수 없다 */
+const hiddenName = (key, what) => createHash("sha256").update(`calendars/${key}/${what}`).digest("hex").slice(0, 32);
+export const feedFile = (key, member) => `${hiddenName(key, normalizeMemberName(member))}.ics`;
+/* 배포한 피드의 목록. 모두의 이름이 들어 있어 이것도 열쇠를 알아야 찾을 수 있다 */
+export const listFile = (key) => `${hiddenName(key, "")}.json`;
 
 async function fetchJson(databaseUrl, path, fetchImpl) {
   const url = `${databaseUrl.replace(/\/$/, "")}/${path}.json`;
@@ -119,7 +122,7 @@ export async function generateCalendarFeeds({
   previousManifest = {},
   now = Date.now(),
   siteUrl = SITE_URL,
-  folder = "",
+  key = "",
 }) {
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
@@ -140,7 +143,8 @@ export async function generateCalendarFeeds({
       fallbackDisplayName: displayName,
     });
     const updatedAt = retainedUpdatedAt(previousManifest, feedKey, fingerprint, now);
-    const feedUrl = new URL(`calendars/${folder && `${folder}/`}${feedKey}.ics`, siteUrl).toString();
+    const file = feedFile(key, displayName);
+    const feedUrl = new URL(`calendars/${file}`, siteUrl).toString();
     const calendar = buildMemberCalendar({
       index,
       projects,
@@ -153,7 +157,7 @@ export async function generateCalendarFeeds({
     });
     if (!calendar) continue;
 
-    await writeFile(resolve(outputDir, `${feedKey}.ics`), calendar.body, "utf8");
+    await writeFile(resolve(outputDir, file), calendar.body, "utf8");
     manifest.feeds[feedKey] = {
       displayName,
       fingerprint,
@@ -162,7 +166,7 @@ export async function generateCalendarFeeds({
     };
   }
 
-  await writeFile(resolve(outputDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  await writeFile(resolve(outputDir, listFile(key)), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   return manifest;
 }
 
@@ -172,12 +176,13 @@ function optionValue(name) {
 }
 
 /* 지금 배포되어 있는 피드의 목록. 이름이 들어 있어 주소를 기록에 남기지 않는다.
-   옮겨 온 뒤 처음 한 번은 예전 자리의 목록을 이어받는다(moved) */
-export async function fetchPreviousManifest(folder, { siteUrl = SITE_URL, fetchImpl = fetch } = {}) {
-  for (const path of [`calendars/${folder}/manifest.json`, "calendars/manifest.json"]) {
+   주소가 바뀐 뒤 처음 한 번은 예전 자리의 목록을 이어받는다(moved) */
+export async function fetchPreviousManifest({ key, oldKey = "", siteUrl = SITE_URL, fetchImpl = fetch }) {
+  const [now, ...before] = [listFile(key), ...(oldKey ? [listFile(oldKey)] : []), "manifest.json"];
+  for (const file of [now, ...before]) {
     try {
-      const response = await fetchImpl(new URL(`${path}?run=${Date.now()}`, siteUrl));
-      if (response.ok) return { manifest: await response.json(), moved: !path.includes(folder) };
+      const response = await fetchImpl(new URL(`calendars/${file}?run=${Date.now()}`, siteUrl));
+      if (response.ok) return { manifest: await response.json(), moved: file !== now };
     } catch {
       console.log("Could not read the previous feed list.");
       break;
@@ -186,21 +191,26 @@ export async function fetchPreviousManifest(folder, { siteUrl = SITE_URL, fetchI
   return { manifest: {}, moved: false };
 }
 
-/* 예전 주소(calendars/<이름>.ics)를 구독하던 캘린더에 남기는 안내. 합주나 이름은 들어 있지 않다 */
-export async function writeMovedNotices({ outputDir, feedKeys }) {
-  const body = buildMovedCalendar({ until: OLD_ADDRESS_UNTIL });
-  await Promise.all(feedKeys.map((feedKey) => writeFile(resolve(outputDir, `${feedKey}.ics`), body, "utf8")));
+/* 예전 주소를 구독하던 캘린더에 다시 연결하라는 안내를 남긴다. 합주나 이름은 들어 있지 않다.
+   예전 주소는 이름만으로 정해졌던 처음 주소와, 열쇠를 바꾸기 바로 전의 주소다 */
+export async function writeMovedNotices({ outputDir, manifest, key, oldKey = "", now = Date.now() }) {
+  const files = [
+    ...(now < Date.parse(FIRST_ADDRESS_UNTIL) ? Object.keys(manifest.feeds).map((feedKey) => `${feedKey}.ics`) : []).filter((file) => file.length < 255),   // 더 길면 파일을 만들 수 없다
+    ...(oldKey && oldKey !== key ? Object.values(manifest.feeds).map((feed) => feedFile(oldKey, feed.displayName)) : []),
+  ];
+  const body = buildMovedCalendar(now);
+  await Promise.all(files.map((file) => writeFile(resolve(outputDir, file), body, "utf8")));
 }
 
 async function main() {
   const key = keyIn(process.env.TALENDAR_KEY);
   if (!key) throw new Error("TALENDAR_KEY is missing: put the link from the group chat in the repository secret");
+  const oldKey = keyIn(process.env.TALENDAR_OLD_KEY);
   const outputDir = resolve(optionValue("--output") || "_site/calendars");
-  const folder = feedFolder(key);
-  const { manifest: previousManifest, moved } = await fetchPreviousManifest(folder);
+  const { manifest: previousManifest, moved } = await fetchPreviousManifest({ key, oldKey });
   const data = await loadScheduleData({ databaseUrl: `${process.env.FIREBASE_DATABASE_URL || DATABASE_URL}/b/${key}` });
-  const manifest = await generateCalendarFeeds({ ...data, outputDir: resolve(outputDir, folder), folder, previousManifest });
-  if (Date.now() < Date.parse(OLD_ADDRESS_UNTIL)) await writeMovedNotices({ outputDir, feedKeys: Object.keys(manifest.feeds) });
+  const manifest = await generateCalendarFeeds({ ...data, outputDir, key, previousManifest });
+  await writeMovedNotices({ outputDir, manifest, key, oldKey });
   const changed = moved || feedsChanged(previousManifest, manifest);
   console.log(
     `Generated ${Object.keys(manifest.feeds).length} member calendar feeds (${changed ? "changed" : "no changes"}).`,
@@ -212,7 +222,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error) => {
-    console.error(error);
+    console.error(`${error?.stack || error} ${error?.cause?.code || ""}`.replace(/[0-9a-z]{26,}/g, "…"));   // 실행 기록은 누구나 본다. 열쇠나 파일 이름을 남기지 않는다
     process.exitCode = 1;
   });
 }

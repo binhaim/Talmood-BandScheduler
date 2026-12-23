@@ -925,18 +925,21 @@ async function initFirebase(){
 /* ---------------- 열쇠 ----------------
    데이터는 모두 b/<열쇠>/ 아래에 있고, 열쇠를 모르면 읽지도 고치지도 못한다(database.rules.json).
    열쇠는 단톡방에 올린 링크에만 있다. 이 저장소에는 적지 않는다 */
-let KEY='',FEEDS='';                                 // FEEDS: 캘린더 파일이 있는 폴더 이름
+let KEY='';
 const KEY_IN=/(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/;   // 링크 바로 뒤에 글자나 마침표가 붙어 와도 알아본다
 const keyIn=text=>KEY_IN.exec(text||'')?.[1]||'',pidIn=text=>/[?&]p=([\w-]+)/.exec(text||'')?.[1]||'';
 const R=p=>{const at=KEY&&!p?.startsWith('.info/')?'b/'+KEY+(p?'/'+p:''):p;return at?FB.ref(DB,at):FB.ref(DB);};
 /* 앱 안의 주소에는 늘 열쇠를 단다. 주소창을 복사해 보내거나 홈 화면에 추가해도 그대로 열린다 */
 const place=(pid='',key=KEY)=>{const q=[pid&&'p='+pid,key&&'k='+key].filter(Boolean).join('&');return location.pathname+(q?'?'+q:'');};
+const showKey=()=>{if(KEY&&!keyIn(location.search))history.replaceState(history.state,'',place(pidIn(location.search))+location.hash);};
 /* 주소에 열쇠가 없으면 이 기기에 남아 있는 것을 쓴다. 예전에 저장해 둔 주소로 들어와도 열린다 */
 function findKey(){
   const here=keyIn(location.search),kept=keyIn(lsGet('talendarKey'));KEY=here||kept;
   if(here&&!kept)lsSet('talendarKey',here);          // 다른 열쇠를 기억하고 있으면, 이것으로 읽히는지 본 뒤에 바꾼다
-  if(KEY&&!here)history.replaceState(history.state,'',place(pidIn(location.search))+location.hash);
+  showKey();
 }
+/* 링크를 물어보는 화면을 띄워 둔 사이에 다른 창에서 링크를 열었으면, 돌아왔을 때 이 창도 연다 */
+function leaveGate(){if(state.screen==='gate'&&keyIn(lsGet('talendarKey')))location.reload();}
 /* 맞지 않는 열쇠다. 옛 링크를 눌렀어도 이 기기가 새 열쇠를 알면 그것으로 다시 연다 */
 function keyDenied(){
   const kept=keyIn(lsGet('talendarKey'));
@@ -945,13 +948,11 @@ function keyDenied(){
 }
 /* 붙여 넣은 링크로 연다 */
 function openWith(text){const key=keyIn(text);if(key)leave(place(pidIn(text)||pidIn(location.search),key));return !!key;}
-/* 캘린더 파일의 폴더 이름은 열쇠에서 만든다(calendar/generate.js와 같은 셈). 이 이름에서 열쇠를 거꾸로 알아낼 수는 없다 */
-async function findFeeds(){
-  try{FEEDS=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('calendars/'+KEY)))].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');}
-  catch(e){console.error('no digest',e);}            // http로 연 미리보기에서는 셈을 할 수 없다
-}
-/* 쓰기 실패 공통 처리 */
-const wErr=e=>{console.error('write failed',e);toast('저장하지 못했습니다. 네트워크를 확인해 주세요');};
+/* 쓰기 실패 공통 처리. 거절당했다면 그 사이 남이 바꿨거나, 링크를 바꾸는 중이라 읽기만 되는 때다 */
+const wErr=e=>{
+  console.error('write failed',e);
+  toast(/denied/i.test(e?.code+' '+e?.message)?'저장하지 못했습니다. 새로고침해도 안 되면 단톡방에 새 링크가 있는지 봐 주세요':'저장하지 못했습니다. 네트워크를 확인해 주세요');
+};
 /* 연결 상태 감시 — 최초 연결 후 끊기면 배너 표시, 복구 시 제거 */
 let _wasConnected=false,_netTimer=null;
 function watchConnection(){
@@ -1324,15 +1325,19 @@ async function exportAggPNG(){
 function escapeICS(s){
   return String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\r?\n/g,'\\n');
 }
-function memberCalendarKey(memberName){
-  const normalized=String(memberName||'').normalize('NFC').trim().toLocaleLowerCase('ko-KR');
-  const bytes=new TextEncoder().encode(normalized);
-  let binary='';
-  bytes.forEach(byte=>{binary+=String.fromCharCode(byte);});
-  return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-}
+/* 캘린더 파일의 이름은 열쇠와 사람 이름을 섞어 셈한다(calendar/generate.js와 같은 셈). 한 사람의 링크로는 열쇠도 남의 캘린더도 알아낼 수 없다.
+   셈이 끝나기 전에는 비어 있고, 끝나면 다시 그린다. http로 연 미리보기에서는 셈을 할 수 없다 */
+const calendarUrls=new Map();
 function memberCalendarUrl(memberName){
-  return new URL(`calendars/${FEEDS&&FEEDS+'/'}${memberCalendarKey(memberName)}.ics`,MEMBER_CALENDAR_BASE).toString();
+  const who=String(memberName||'').normalize('NFC').trim().toLocaleLowerCase('ko-KR');
+  if(!calendarUrls.has(who)){
+    calendarUrls.set(who,'');
+    crypto.subtle?.digest('SHA-256',new TextEncoder().encode(`calendars/${KEY}/${who}`)).then(sum=>{
+      const file=[...new Uint8Array(sum)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
+      calendarUrls.set(who,new URL(`calendars/${file}.ics`,MEMBER_CALENDAR_BASE).toString());render();
+    });
+  }
+  return calendarUrls.get(who);
 }
 function openAggregateSubscribe(){
   const {map}=subscribableMembers();
@@ -1344,8 +1349,8 @@ function openAggregateSubscribe(){
 function aggSubscribeTarget(){
   const sub=state.aggSubscribe; if(!sub) return null;
   const {map}=subscribableMembers();
-  const name=map[sub.member];
-  return name?{name,url:memberCalendarUrl(name)}:null;
+  const name=map[sub.member],url=name&&memberCalendarUrl(name);
+  return url?{name,url}:null;
 }
 async function copyAggregateSubscribeLink(){
   const t=aggSubscribeTarget();
@@ -1398,7 +1403,7 @@ function viewAggregateSubscribe(){
         ${phone?`${apple?'<b>Apple 캘린더</b>는 버튼을 누르면 캘린더 앱이 바로 열립니다. ':''}<b>Google 캘린더</b>는 휴대폰에서 연동을 추가할 수 없습니다. 링크를 나에게 보내 두고 <b>컴퓨터에서 한 번만</b> 열어 추가하면 휴대폰 캘린더에도 나타납니다.`
         :`<b>Google 캘린더</b>는 위 버튼을 누르면 주소가 채워진 추가 화면이 열립니다. 앱이 아닌 <b>웹에서만</b> 추가할 수 있습니다.
         <b>iPhone·Mac(Apple 캘린더)</b>은 버튼을 누르면 캘린더 앱이 바로 열립니다.`}
-        잘 안 되면 아래 링크를 복사해 캘린더의 <b>URL로 추가</b>에 붙여넣으세요.
+        잘 안 되면 아래 링크를 복사해 캘린더의 <b>URL로 추가</b>에 붙여넣으세요. 전에 연동해 둔 것이 있으면 캘린더 앱에서 먼저 지워 주세요. 그대로 두면 합주가 두 번씩 보입니다.
       </div>
       <div class="note">
         <b>반영 시간</b>: 연동 링크의 내용은 하루에 몇 번 새로 만들어집니다. <b>Google 캘린더</b>는 그것을 다시 읽기까지 몇 시간에서 하루가 더 걸리고, 이 주기는 바꿀 수 없습니다. 급하게 바뀐 합주는 여기서 확인해 주세요.${phone?'':`
@@ -1887,7 +1892,7 @@ function toggleLock(){
 }
 async function delProject(){
   if(!confirm('이 프로젝트를 휴지통으로 옮길까요?\n휴지통에서 다시 복원할 수 있습니다.'))return;
-  await FB.update(R('projectIndex/'+state.pid),{trashedAt:Date.now()});
+  try{await FB.update(R('projectIndex/'+state.pid),{trashedAt:Date.now()});}catch(e){wErr(e);return;}
   leave(place());
 }
 async function trashProjectFromLanding(pid){
@@ -2752,11 +2757,6 @@ function viewHelp(){
 }
 
 /* ================= 명부 · 일정 저장 ================= */
-const clubErr=e=>{
-  console.error('club write failed',e);
-  const denied=/permission/i.test(String(e?.code||e?.message||''));
-  toast(!denied?'저장하지 못했습니다. 네트워크를 확인해 주세요':state.clubError||state.gensError?'저장 권한이 없습니다. database.rules.json을 Firebase에 올려야 합니다':'저장하지 못했습니다. 그 사이 바뀐 내용이 있는지 확인해 주세요');
-};
 function subscribeClub(){
   const fail=e=>{console.error('club read failed',e);state.clubError=true;render();};
   FB.onValue(R('members'),s=>{state.members=s.val()||{};state.clubError=false;state.clubIn=true;rosterChanged();syncWho();if(state.pid&&state.config)autoMe();if(state.pick?.kind==='reh')state.pick.people=rehearsalPeople(state.pick.pid,state.pick.sid);watchAway();render();},fail);
@@ -2777,7 +2777,7 @@ async function addMembers(names,tier='main',more={}){
   });
   if(made.length){
     made.forEach(mid=>putLocal(state.members,mid,updates['members/'+mid]));rosterChanged();render();
-    try{await FB.update(R(),updates);}catch(e){made.forEach(mid=>delete state.members[mid]);rosterChanged();render();clubErr(e);return [];}
+    try{await FB.update(R(),updates);}catch(e){made.forEach(mid=>delete state.members[mid]);rosterChanged();render();wErr(e);return [];}
   }
   return Object.assign(mids,{made});
 }
@@ -2793,7 +2793,7 @@ async function updateMembers(patches,message,gens={},box={},links={}){
   if(Object.keys(updates).length===Object.keys(links).length)return false;
   const apply=(p,g,b)=>{for(const t in b)b[t]?lsSet('gen_'+t,b[t]):lsDel('gen_'+t);for(const mid in p)if(state.members[mid]){state.members[mid]={...state.members[mid]};for(const f in p[mid]){if(p[mid][f]===null)delete state.members[mid][f];else state.members[mid][f]=p[mid][f];}}for(const k in g)putLocal(state.gens,k,g[k]??null);rosterChanged();render();};
   apply(patches,gens,box);
-  try{await FB.update(R(),updates);}catch(e){apply(before,wasGens,wasBox);clubErr(e);return false;}
+  try{await FB.update(R(),updates);}catch(e){apply(before,wasGens,wasBox);wErr(e);return false;}
   if(message)done(message,async()=>{
     const same=(now,put,f)=>(now?.[f]??null)===(put[f]??null),all=Object.keys(before),mine=all.filter(m=>state.members[m]&&Object.keys(before[m]).every(f=>same(state.members[m],patches[m],f))),keys=Object.keys(wasGens).filter(k=>same(state.gens,gens,k)),left=all.length-mine.length;
     if(!mine.length&&!keys.length)toast('그 사이 바뀐 내용이라 되돌리지 않았습니다');
@@ -2818,8 +2818,8 @@ async function deleteMember(mid){
   evs.forEach(e=>{updates[`events/${e}/people/${mid}`]=null;});
   putLocal(state.members,mid,null);evs.forEach(e=>{state.events[e]={...state.events[e],people:{...state.events[e].people}};delete state.events[e].people[mid];});
   state.memberEdit=null;rosterChanged();render();let away={};
-  try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;await FB.update(R(),updates);}catch(e){clubErr(e);return;}
-  done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){clubErr(e);}});
+  try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;await FB.update(R(),updates);}catch(e){wErr(e);return;}
+  done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}});
 }
 /* 해가 바뀌면 한 번에: 실기수는 OB로, 연습기수는 실기수로 */
 let promotedAt=0;
@@ -2894,25 +2894,25 @@ async function saveEvent(edit){
     applyAll(updates);if(state.aggEdit===edit)state.aggEdit=null;
     if(Object.keys(updates).length)done(old?`‘${title}’ 일정을 고쳤습니다`:`‘${title}’ 일정을 넣었습니다`,async()=>{
       if(old&&!state.events[eid]||!untouched(updates,p=>{const[,id,f,m]=p.split('/'),e=state.events[id];return !f?e:m?e?.people?.[m]:e?.[f];}))return leftAlone();
-      try{await FB.update(R(),back);applyAll(back);toast('되돌렸습니다');render();}catch(e){clubErr(e);}});
+      try{await FB.update(R(),back);applyAll(back);toast('되돌렸습니다');render();}catch(e){wErr(e);}});
     render({refreshModal:true});return true;
-  }catch(e){edit.saving=false;clubErr(e);return fail('저장하지 못했습니다. 적은 내용은 그대로 있습니다');}
+  }catch(e){edit.saving=false;wErr(e);return fail('저장하지 못했습니다. 적은 내용은 그대로 있습니다');}
 }
 async function deleteEvent(eid){
   const e=state.events[eid];if(!e)return;
   putLocal(state.events,eid,null);referenceInvalidate();state.aggEdit=null;state.pop=null;render({refreshModal:true});
-  try{await FB.remove(R('events/'+eid));}catch(err){state.events[eid]=e;referenceInvalidate();render();clubErr(err);return;}
-  done(`‘${e.title}’ 일정을 지웠습니다`,async()=>{try{await FB.update(R(),{['events/'+eid]:e});state.events[eid]=e;referenceInvalidate();toast('되돌렸습니다');render();}catch(err){clubErr(err);}});
+  try{await FB.remove(R('events/'+eid));}catch(err){state.events[eid]=e;referenceInvalidate();render();wErr(err);return;}
+  done(`‘${e.title}’ 일정을 지웠습니다`,async()=>{try{await FB.update(R(),{['events/'+eid]:e});state.events[eid]=e;referenceInvalidate();toast('되돌렸습니다');render();}catch(err){wErr(err);}});
 }
 /* 끌어서 옮긴 일정. 시작과 끝만 바꾼다 */
 async function moveEvent(eid,start,end,place){
   const e=state.events[eid];if(!e)return false;
   const was={start:e.start,end:e.end,place:e.place},now={start,end,place:place||e.place},put=v=>Object.fromEntries(Object.entries(v).map(([k,x])=>[`events/${eid}/${k}`,x]));
   state.events[eid]={...e,...now};referenceInvalidate();render();
-  try{await FB.update(R(),put(now));}catch(err){state.events[eid]=e;referenceInvalidate();render();clubErr(err);return false;}
+  try{await FB.update(R(),put(now));}catch(err){state.events[eid]=e;referenceInvalidate();render();wErr(err);return false;}
   done(`‘${e.title}’ ${whenText(start,end)}`,async()=>{
     const cur=state.events[eid];if(!cur||cur.start!==start||cur.end!==end){toast('그 사이 바뀐 일정이라 되돌리지 않았습니다');return;}
-    try{await FB.update(R(),put(was));state.events[eid]={...cur,...was};referenceInvalidate();toast('되돌렸습니다');render();}catch(err){clubErr(err);}
+    try{await FB.update(R(),put(was));state.events[eid]={...cur,...was};referenceInvalidate();toast('되돌렸습니다');render();}catch(err){wErr(err);}
   });
   return true;
 }
@@ -3214,7 +3214,7 @@ function viewMembers(){
       <div class="mb-list">${gens.some(([g])=>g)?gens.map(group).join(''):l.length?`<div class="mb-chips">${l.map(chip).join('')}</div>`:'<p class="mut">아직 없습니다. 이름을 끌어다 놓아도 됩니다.</p>'}</div></section>`;
   };
   return `<section class="main scroll" data-sk="members"><div class="tb"><h1 class="ttl">설정</h1><span class="sub">멤버 ${total}명</span><span class="sp"></span>${total?`<input enterkeyhint="search" type="search" id="memberQ" value="${esc(state.memberQ||'')}" placeholder="이름 찾기" aria-label="명부에서 이름 찾기" autocomplete="off">`:''}${membersSorted('train').length||membersSorted('main').length?'<button type="button" class="btn ghost" data-act="promote" title="실기수는 OB로, 연습기수는 실기수로 옮깁니다. 되돌릴 수 있습니다">기수 올리기</button>':''}</div>
-    ${state.clubError||state.gensError?'<p class="notice warn">명부를 읽을 권한이 없습니다. 저장소의 database.rules.json을 Firebase에 올리면 쓸 수 있습니다.</p>':''}
+    ${state.clubError||state.gensError?'<p class="notice warn">명부를 불러오지 못했습니다. 새로고침해 주세요.</p>':''}
     <div class="mb"><p class="mut" id="memberNone" hidden>맞는 이름이 없습니다.</p>${un.length?`<section class="mb-new"><div class="mb-h"><h2>명부에 없는 이름</h2><span>${un.length}명</span><p>프로젝트와 동방 사용표에 적힌 이름입니다. 한꺼번에 넣거나, 하나씩 아래 칸이나 기수로 끌어다 놓으세요.</p></div>
       ${[...new Set(un.filter(o=>!o.board).map(o=>o.gen))].sort((a,b)=>b-a).map(g=>{const l=un.filter(o=>!o.board&&o.gen===g);return `<div class="mb-g"><div class="mb-all"><h3>${g?g+'기':'기수를 모르는 이름'} <span>${l.length}명</span></h3><span>${TIERS.map(([t,n])=>`<button type="button" class="btn ghost sm" data-act="memberall" data-gen="${g}" data-tier="${t}">${n}로</button>`).join('')}</span></div><div class="mb-chips">${l.map(fresh).join('')}</div></div>`;}).join('')}
       ${loose.length?`<details class="mb-g" data-keep-open="mb-loose"><summary>동방 사용표에만 적힌 이름 ${loose.length}</summary><div class="mb-chips">${loose.map(fresh).join('')}</div></details>`:''}</section>`:''}
@@ -3273,7 +3273,7 @@ function addedDone(made,tier){
   const g=[...new Set(made.map(m=>state.members[m].gen||''))],put=Object.fromEntries(made.map(m=>['members/'+m,{...state.members[m]}]));
   done(`${made.length===1?memberName(made[0])+' 님':made.length+'명'}을 ${placeName(tier,g.length===1?g[0]:'')}에 넣었습니다`,async()=>{
     if(!untouched(put,p=>state.members[p.slice(8)])||Object.values(state.events).some(e=>made.some(m=>e.people?.[m])))return leftAlone();   // 그 사이 누가 고쳤거나 일정에 넣었다
-    try{await FB.update(R(),Object.fromEntries(made.map(m=>['members/'+m,null])));made.forEach(m=>delete state.members[m]);rosterChanged();toast('되돌렸습니다');render();}catch(e){clubErr(e);}
+    try{await FB.update(R(),Object.fromEntries(made.map(m=>['members/'+m,null])));made.forEach(m=>delete state.members[m]);rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}
   });
 }
 async function memberAddFrom(tier,quiet){
@@ -3420,6 +3420,7 @@ function syncLayer(){
   if(layered)layerBack=setTimeout(()=>{if(!layered||layerOpen())return;layered=false;walkBack();},60);   // 바로 다른 화면으로 옮겨 가는 중이면 걷지 않는다
 }
 function onPopState(){
+  showKey();   // 열쇠를 받기 전에 쌓인 칸으로 돌아왔을 수 있다
   clearTimeout(autoBack);
   if(skipPop||layered)autoBack=setTimeout(()=>{if(!layered)history.scrollRestoration='auto';},600);   // 창만 닫힌 것이면 보던 자리에 그대로 둔다. 사파리는 이 함수가 끝난 뒤에 옛 스크롤 자리를 되살린다
   else history.scrollRestoration='auto';
@@ -4775,7 +4776,7 @@ async function putAway(b,was,days,cells={}){
     }
     if(old.length)await FB.update(R('projects/'+pid),Object.fromEntries(old.map(k=>[path(k),cells[k]])));
     return true;
-  }catch(e){if(old.length&&state.pid===pid)patchProject(wasOld);clubErr(e);return false;}
+  }catch(e){if(old.length&&state.pid===pid)patchProject(wasOld);wErr(e);return false;}
   finally{_awaySent.splice(_awaySent.indexOf(w),1);drawAway(b.mid);render();}
 }
 
@@ -4916,7 +4917,7 @@ function viewSetup(){
 }
 let _creating=false;
 /* 뒤로 와서 되살아난 화면은 떠날 때 모습 그대로다. 하던 표시를 풀고 다시 그려, 닫힌 창이 그림으로 남지 않게 한다 */
-function revived(e){if(!e.persisted)return;_creating=leaving=false;render({refreshModal:true});}
+function revived(e){if(!e.persisted)return;leaveGate();_creating=leaving=false;render({refreshModal:true});}
 async function createProject(){
   if(_creating) return;            // 더블클릭 유령 프로젝트 방지 (성공 시 페이지 이동으로 해제)
   _creating=true;
@@ -5159,7 +5160,7 @@ const CLICK={
   qgroup(d){const l=membersSorted(d.tier),e=state.aggEdit;pickers.q.set([...e.people,...l.filter(m=>!e.people.includes(m))],l);},
   qclear(){state.aggEdit.people=[];paintQuick();},qsave(){quickSave();},evdel(){deleteEvent(state.aggEdit.eid);},
   qunsong(){const e=state.aggEdit;e.kind='event';e.sid='';$('qPeople').innerHTML='';paintQuick();},
-  qfree(d){const e=state.aggEdit,len=e.to-e.from;e.from=Number(d.min);e.to=e.from+len;$('qFrom').value=String(e.from);$('qTo').value=String(e.to);paintQuick();},
+  qfree(d){const e=state.aggEdit;if(!e)return;const len=e.to-e.from;e.from=Number(d.min);e.to=e.from+len;$('qFrom').value=String(e.from);$('qTo').value=String(e.to);paintQuick();},
   qplace(d){quickSync();state.aggEdit.place=d.v;paintQuick();},
   // 명부
   // 자판으로 열면 바로 고칠 수 있게 첫 칸을 고른다
@@ -5429,7 +5430,7 @@ function bindEvents(){
   document.addEventListener('pointercancel',()=>{bdPointerEnd(true);dragEnd(true);});
   document.addEventListener('pinchstart',()=>{bdPointerEnd(true);dragEnd(true);});
   document.addEventListener('contextmenu',e=>{if(dragOp?.touch)e.preventDefault();});
-  window.addEventListener('pageshow',revived);window.addEventListener('popstate',onPopState);if(history.state?.layer)walkBack();   // 창을 연 채 다시 불러왔으면 그 칸을 걷는다
+  window.addEventListener('pageshow',revived);document.addEventListener('visibilitychange',leaveGate);window.addEventListener('popstate',onPopState);if(history.state?.layer)walkBack();   // 창을 연 채 다시 불러왔으면 그 칸을 걷는다
   window.addEventListener('pagehide',()=>clearTimeout(layerBack));window.addEventListener('beforeunload',e=>{clearTimeout(layerBack);if(unsent.length||_puts||state.aggEdit?.saving)e.preventDefault();});
   for(const q of ['(min-width: 1000px)','(max-width: 640px)'])window.matchMedia(q).addEventListener('change',()=>{shownWeekKey='';render();});
   flat().addEventListener('change',()=>{boardShown=false;showBoardTime();});
@@ -5448,7 +5449,7 @@ function followGoto(){
 async function start(){
   loadWho();findKey();if(!KEY)state.screen='gate';
   bindEvents();render();if(!KEY)return;
-  const [status,boardReady]=await Promise.all([initFirebase(),initWhiteboard(),findFeeds()]);
+  const [status,boardReady]=await Promise.all([initFirebase(),initWhiteboard()]);
   if(status==='no-config'){state.screen='no-config';render();return;}
   if(status==='error'){state.screen='fb-error';render();return;}
   watchConnection();

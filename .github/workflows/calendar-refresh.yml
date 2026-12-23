@@ -16,5 +16,4 @@ permissions:
 jobs:
   refresh:
     uses: ./.github/workflows/deploy-pages.yml
-    secrets:
-      TALENDAR_KEY: ${{ secrets.TALENDAR_KEY }}
+    secrets: inherit

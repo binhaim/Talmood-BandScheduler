@@ -7,11 +7,12 @@ import ICAL from "ical.js";
 import {
   buildMemberCalendar,
   buildMemberIntervals,
+  buildMovedCalendar,
   listLinkedMembers,
   memberFeedKey,
   normalizeMemberName,
 } from "./calendar.js";
-import { feedFolder, feedsChanged, fetchPreviousManifest, generateCalendarFeeds, keyIn, loadScheduleData, writeMovedNotices } from "./generate.js";
+import { feedFile, feedsChanged, fetchPreviousManifest, generateCalendarFeeds, keyIn, listFile, loadScheduleData, writeMovedNotices } from "./generate.js";
 
 const index = {
   ACTIVE1: { name: "첫 프로젝트", createdAt: 1 },
@@ -183,7 +184,8 @@ test("keeps unchanged feed metadata stable and advances it after schedule change
 
   const first = await generateCalendarFeeds({ index, projects, outputDir: firstDir, now: firstNow });
   const key = memberFeedKey("김가람");
-  const firstBody = await readFile(join(firstDir, `${key}.ics`), "utf8");
+  const file = feedFile("", "김가람");
+  const firstBody = await readFile(join(firstDir, file), "utf8");
   assert.equal(Object.keys(first.feeds).length, 2);
   assert.equal(first.feeds[key].eventCount, 3);
 
@@ -194,7 +196,7 @@ test("keeps unchanged feed metadata stable and advances it after schedule change
     previousManifest: first,
     now: secondNow,
   });
-  const secondBody = await readFile(join(secondDir, `${key}.ics`), "utf8");
+  const secondBody = await readFile(join(secondDir, file), "utf8");
   assert.equal(second.feeds[key].updatedAt, first.feeds[key].updatedAt);
   assert.equal(secondBody, firstBody);
 
@@ -207,7 +209,7 @@ test("keeps unchanged feed metadata stable and advances it after schedule change
     previousManifest: second,
     now: secondNow,
   });
-  const changedBody = await readFile(join(changedDir, `${key}.ics`), "utf8");
+  const changedBody = await readFile(join(changedDir, file), "utf8");
   assert.equal(changed.feeds[key].updatedAt, Math.floor(secondNow / 60000) * 60000);
   assert.notEqual(changedBody, firstBody);
   assert.match(changedBody, /수정된 첫 곡/);
@@ -219,7 +221,7 @@ test("keeps unchanged feed metadata stable and advances it after schedule change
     previousManifest: changed,
     now: secondNow + 60000,
   });
-  const emptyBody = await readFile(join(emptyDir, `${key}.ics`), "utf8");
+  const emptyBody = await readFile(join(emptyDir, file), "utf8");
   const emptyCalendar = new ICAL.Component(ICAL.parse(emptyBody));
   assert.equal(emptied.feeds[key].displayName, "김가람");
   assert.equal(emptied.feeds[key].eventCount, 0);
@@ -320,40 +322,68 @@ test("takes the key from a whole link and refuses anything cut short", () => {
   for (const text of ["", undefined, KEY.slice(1), `${KEY}a`, `https://a.example/?k=${KEY.slice(0, 20)}`]) assert.equal(keyIn(text), "");
 });
 
-test("feeds live in a folder that only the key can name, the same one the page computes", async () => {
+const OLD_KEY = "otherotherotherotherother2";
+const summaries = (body) => new ICAL.Component(ICAL.parse(body)).getAllSubcomponents("vevent").map((event) => event.getFirstPropertyValue("summary"));
+
+test("each feed has its own address that only the key can work out, the same one the page computes", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const source = html.match(/async function findFeeds\(\)\{[\s\S]*?\n\}/)[0];
-  const folder = await new Function(`let KEY="${KEY}",FEEDS="";${source};return findFeeds().then(()=>FEEDS);`)();
-  assert.equal(folder, feedFolder(KEY));
-  assert.match(folder, /^[0-9a-f]{32}$/);
-  const dir = await mkdtemp(join(tmpdir(), "talmood-feeds-folder-"));
-  const manifest = await generateCalendarFeeds({ index, projects, outputDir: join(dir, folder), folder, now: Date.UTC(2026, 7, 12) });
-  const [first] = Object.keys(manifest.feeds);
-  const body = await readFile(join(dir, folder, `${first}.ics`), "utf8");
-  assert.match(body.replace(/\r\n /g, ""), new RegExp(`calendars/${folder}/${first}\\.ics`));
-  assert.ok(!body.includes(KEY), "the key never reaches a calendar file");
-  await writeMovedNotices({ outputDir: dir, feedKeys: Object.keys(manifest.feeds) });
-  assert.deepEqual((await readdir(dir)).sort(), [folder, ...Object.keys(manifest.feeds).map((key) => `${key}.ics`)].sort());
-  const notice = await readFile(join(dir, `${first}.ics`), "utf8");
-  const [event, ...rest] = new ICAL.Component(ICAL.parse(notice)).getAllSubcomponents("vevent");
-  assert.equal(rest.length, 0);
-  assert.match(event.getFirstPropertyValue("summary"), /다시 연결/);
-  assert.ok(event.getFirstPropertyValue("dtstart").isDate);
-  assert.doesNotMatch(notice, /김가람|첫 곡|첫 프로젝트/);
+  const source = html.match(/const calendarUrls=[\s\S]*?\nfunction memberCalendarUrl[\s\S]*?\n\}/)[0];
+  const page = new Function("render", `const KEY="${KEY}",MEMBER_CALENDAR_BASE="https://a.example/";${source};return memberCalendarUrl;`);
+  const url = await new Promise((done) => {
+    const address = page(() => done(address(" 김가람")));
+    assert.equal(address("김가람"), "", "empty until it is worked out");
+  });
+  const mine = feedFile(KEY, "김가람");
+  assert.equal(url, `https://a.example/calendars/${mine}`);
+  assert.match(mine, /^[0-9a-f]{32}\.ics$/);
+  assert.equal(new Set([mine, feedFile(KEY, "다른 멤버"), feedFile(OLD_KEY, "김가람"), feedFile("", "김가람"), listFile(KEY).replace("json", "ics")]).size, 5);
+
+  const dir = await mkdtemp(join(tmpdir(), "talmood-feeds-names-"));
+  const now = Date.UTC(2026, 11, 24);
+  const manifest = await generateCalendarFeeds({ index, projects, outputDir: dir, key: KEY, now });
+  const names = Object.values(manifest.feeds).map((feed) => feed.displayName);
+  const feeds = names.map((name) => feedFile(KEY, name));
+  assert.deepEqual((await readdir(dir)).sort(), [...feeds, listFile(KEY)].sort());
+  for (const file of feeds) {
+    const body = (await readFile(join(dir, file), "utf8")).replace(/\r\n /g, "");
+    assert.match(body, new RegExp(`calendars/${file}`));
+    assert.ok(!body.includes(KEY) && !body.includes(listFile(KEY)), "a feed gives away neither the key nor the list");
+    assert.equal(feeds.filter((other) => body.includes(other)).length, 1, "a feed gives away no other feed");
+  }
+
+  // 예전 주소에는 안내만 남는다. 처음 주소의 안내는 정한 날까지만 둔다
+  const first = Object.keys(manifest.feeds).map((feedKey) => `${feedKey}.ics`);
+  const before = names.map((name) => feedFile(OLD_KEY, name));
+  await writeMovedNotices({ outputDir: dir, manifest, key: KEY, oldKey: OLD_KEY, now });
+  assert.deepEqual((await readdir(dir)).sort(), [...feeds, listFile(KEY), ...first, ...before].sort());
+  for (const file of [...first, ...before]) {
+    const body = await readFile(join(dir, file), "utf8");
+    assert.deepEqual(summaries(body), ["합주 캘린더를 다시 연결해 주세요"]);
+    assert.doesNotMatch(body, /김가람|첫 곡|첫 프로젝트/);
+  }
+  const later = await mkdtemp(join(tmpdir(), "talmood-feeds-later-"));
+  await writeMovedNotices({ outputDir: later, manifest, key: KEY, oldKey: KEY, now: Date.UTC(2027, 1, 2) });
+  assert.deepEqual(await readdir(later), []);
+});
+
+test("the notice covers two months from the day it is made in Korea", () => {
+  const event = new ICAL.Component(ICAL.parse(buildMovedCalendar(Date.UTC(2026, 11, 23, 15, 30)))).getFirstSubcomponent("vevent");
+  assert.deepEqual([String(event.getFirstPropertyValue("dtstart")), String(event.getFirstPropertyValue("dtend"))], ["2026-12-24", "2027-02-22"]);
 });
 
 test("carries the old feed list over once, and starts afresh when nothing can be read", async () => {
-  const folder = feedFolder(KEY);
   const site = (files) => async (url) => {
-    const path = new URL(url).pathname.replace(/^\//, "");
+    const path = new URL(url).pathname.replace(/^\/calendars\//, "");
     if (files === null) throw new Error("offline");
     return { ok: path in files, status: path in files ? 200 : 404, json: async () => files[path] };
   };
-  const read = (files) => fetchPreviousManifest(folder, { siteUrl: "https://site.example/", fetchImpl: site(files) });
+  const read = (files, oldKey) => fetchPreviousManifest({ key: KEY, oldKey, siteUrl: "https://site.example/", fetchImpl: site(files) });
   const old = { feeds: { a: 1 } };
   const now = { feeds: { b: 2 } };
-  assert.deepEqual(await read({ "calendars/manifest.json": old }), { manifest: old, moved: true });
-  assert.deepEqual(await read({ "calendars/manifest.json": old, [`calendars/${folder}/manifest.json`]: now }), { manifest: now, moved: false });
+  assert.deepEqual(await read({ "manifest.json": old }), { manifest: old, moved: true });
+  assert.deepEqual(await read({ [listFile(OLD_KEY)]: old }, OLD_KEY), { manifest: old, moved: true });
+  assert.deepEqual(await read({ [listFile(OLD_KEY)]: old }), { manifest: {}, moved: false });
+  assert.deepEqual(await read({ "manifest.json": old, [listFile(OLD_KEY)]: old, [listFile(KEY)]: now }, OLD_KEY), { manifest: now, moved: false });
   assert.deepEqual(await read({}), { manifest: {}, moved: false });
   assert.deepEqual(await read(null), { manifest: {}, moved: false });
 });

@@ -5,6 +5,7 @@ import ical, {
 } from "ical-generator";
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /* 캘린더 앱이 "이 피드를 다시 읽을 주기"로 참고하는 값. Google은 무시하지만 Outlook 등은 따른다. */
 const FEED_TTL_SECONDS = 60 * 60;
 /* SEQUENCE 기준점 — 피드가 바뀔 때마다 증가하는 정수(분 단위)로 써서, 같은 UID의 시간·제목 변경을 캘린더가 덮어쓰게 한다 */
@@ -294,8 +295,9 @@ export function buildMemberCalendar({
   };
 }
 
-/* 캘린더 주소가 바뀐 뒤 예전 주소에 남겨 두는 안내. 어느 주를 보아도 눈에 띄게 하루 종일짜리 하나를 길게 놓는다 */
-export function buildMovedCalendar({ from = "2026-12-24", until }) {
+/* 캘린더 주소가 바뀐 뒤 예전 주소에 남겨 두는 안내. 어느 주를 보아도 눈에 띄게 하루 종일짜리 하나를 오늘부터 두 달 놓는다 */
+export function buildMovedCalendar(now = Date.now()) {
+  const today = new Date(Math.floor((now + KST_OFFSET_MS) / DAY_MS) * DAY_MS);
   const calendar = ical({
     name: "합주 시간표 (주소가 바뀌었습니다)",
     prodId: { company: "Talmood", product: "BandScheduler", language: "KO" },
@@ -303,11 +305,12 @@ export function buildMovedCalendar({ from = "2026-12-24", until }) {
     ttl: FEED_TTL_SECONDS,
   });
   calendar.createEvent({
-    id: "moved-2026-12@talmood.app",
+    id: "moved@talmood.app",
     allDay: true,
-    start: new Date(`${from}T00:00:00Z`),
-    end: new Date(`${until}T00:00:00Z`),
-    stamp: new Date(`${from}T00:00:00Z`),
+    start: today,
+    end: new Date(today.getTime() + 60 * DAY_MS),
+    stamp: today,
+    sequence: Math.floor((today.getTime() - SEQUENCE_EPOCH_MS) / 60000),
     timezone: "UTC",
     summary: "합주 캘린더를 다시 연결해 주세요",
     description: "캘린더 주소가 바뀌어 이 캘린더에는 합주가 더 올라오지 않습니다. Talendar의 ‘내 캘린더와 연동’에서 다시 연결한 뒤 이 캘린더는 지워 주세요.",
