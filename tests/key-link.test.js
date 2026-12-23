@@ -24,11 +24,11 @@ function app(address, kept = '') {
 
 test('주소의 열쇠를 쓰고, 없으면 남아 있던 열쇠를 주소에 붙인다', () => {
   const first = app(`?k=${SAMPLE_KEY}#week/2026-09-07`); first.findKey();
-  assert.equal(first.key(), SAMPLE_KEY); assert.equal(first.storage.size, 0, '읽히는지 보기 전에는 남기지 않는다');
+  assert.equal(first.key(), SAMPLE_KEY); assert.equal(first.storage.get('talendarKey'), SAMPLE_KEY, '링크를 열자마자 나가도 다음에 열린다');
   for (const [address, now] of [['', `/app/?k=${SAMPLE_KEY}`], ['?p=AB-1_c#results', `/app/?p=AB-1_c&k=${SAMPLE_KEY}#results`], [`?k=${SAMPLE_KEY.slice(3)}#mine`, `/app/?k=${SAMPLE_KEY}#mine`]]) {
     const again = app(address, SAMPLE_KEY); again.findKey(); assert.equal(again.key(), SAMPLE_KEY); assert.equal(again.address(), now);
   }
-  const both = app(`?k=${OTHER}`, SAMPLE_KEY); both.findKey(); assert.equal(both.key(), OTHER, '주소의 열쇠가 먼저다');
+  const both = app(`?k=${OTHER}`, SAMPLE_KEY); both.findKey(); assert.equal(both.key(), OTHER, '주소의 열쇠가 먼저다'); assert.equal(both.storage.get('talendarKey'), SAMPLE_KEY, '읽히는지 보기 전에는 기억하던 열쇠를 바꾸지 않는다');
   const none = app('?p=AB1#results'); none.findKey(); assert.equal(none.key(), ''); assert.equal(none.address(), '/app/?p=AB1#results');
 });
 

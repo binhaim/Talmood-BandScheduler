@@ -933,7 +933,8 @@ const R=p=>{const at=KEY&&!p?.startsWith('.info/')?'b/'+KEY+(p?'/'+p:''):p;retur
 const place=(pid='',key=KEY)=>{const q=[pid&&'p='+pid,key&&'k='+key].filter(Boolean).join('&');return location.pathname+(q?'?'+q:'');};
 /* 주소에 열쇠가 없으면 이 기기에 남아 있는 것을 쓴다. 예전에 저장해 둔 주소로 들어와도 열린다 */
 function findKey(){
-  const here=keyIn(location.search);KEY=here||keyIn(lsGet('talendarKey'));
+  const here=keyIn(location.search),kept=keyIn(lsGet('talendarKey'));KEY=here||kept;
+  if(here&&!kept)lsSet('talendarKey',here);          // 다른 열쇠를 기억하고 있으면, 이것으로 읽히는지 본 뒤에 바꾼다
   if(KEY&&!here)history.replaceState(history.state,'',place(pidIn(location.search))+location.hash);
 }
 /* 맞지 않는 열쇠다. 옛 링크를 눌렀어도 이 기기가 새 열쇠를 알면 그것으로 다시 연다 */
@@ -968,7 +969,7 @@ function watchConnection(){
 
 function subscribeIndex(){
   FB.onValue(R('projectIndex'),s=>{ state.index=s.val()||{};
-    lsSet('talendarKey',KEY);                        // 읽혔으니 맞는 열쇠다
+    lsSet('talendarKey',KEY);
     syncAllScheduleSubs();
     if(state.screen==='landing') render(); },
   e=>{console.error('index read failed',e?.code);if(/denied/i.test(e?.code+' '+e?.message))keyDenied();});
