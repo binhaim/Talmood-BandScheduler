@@ -5,3 +5,6 @@ firebase-debug.log*
 database-debug.log*
 
 test-results/
+
+# 미리보기에서 바꾼 명단. 실제 이름이 들어 있어 올리지 않는다
+.preview/

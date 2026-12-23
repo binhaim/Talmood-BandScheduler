@@ -62,7 +62,8 @@ test('project creation preserves a mixed-case push ID in one atomic write and it
   const saved = app.server();
   assert.equal(saved.projects[pid].config.name, saved.projectIndex[pid].name);
   assert.equal(saved.projects[pid].config.endHour, 33);
-  assert.equal(Object.keys(saved.projects[pid].config.people).length, 3);
+  assert.deepEqual(saved.projects[pid].config.people ?? {}, {});   // 자리만 차지하는 가짜 이름은 만들지 않는다
+  assert.equal(Object.keys(saved.projects[pid].config.groups).length, 1);
   assert.deepEqual(saved.projects.ABC123, app.initial.projects.ABC123);
   assert.deepEqual(saved.projectIndex.ABC123, app.initial.projectIndex.ABC123);
   assert.equal(app.location.href, `/Talmood-BandScheduler/?p=${pid}`);

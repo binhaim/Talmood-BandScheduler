@@ -18,23 +18,34 @@ function project(){
 function appFixture(initial=project()){
   let server=clone(initial);
   const writes=[],reads=[],messages=[],attempts=[],options={};
+  // 프로젝트 전체나 그 아래 한 자리를 읽고 쓴다. 진짜 데이터베이스처럼 빈 자리는 남지 않는다
+  const empty=v=>v==null||typeof v==='object'&&Object.values(v).every(empty);
+  const at=path=>{assert.match(path,/^projects\/TEST(\/|$)/);return path.split('/').slice(2);};
+  const read=path=>clone(at(path).reduce((v,k)=>v?.[k]??null,server));
+  const write=(path,value)=>{
+    const keys=at(path),last=keys.pop();
+    if(last===undefined)server=clone(value);
+    else{server||={};const box=keys.reduce((v,k)=>v[k]||={},server);if(empty(value))delete box[last];else box[last]=clone(value);}
+    if(empty(server))server=null;
+  };
   const firebase={
     ref:(_,path)=>path,
-    get:async path=>{reads.push(path);if(options.getError)throw new Error('offline');return {val:()=>clone(server)};},
+    get:async path=>{reads.push(path);if(options.getError)throw new Error('offline');const value=read(path);return {val:()=>value};},
     runTransaction:async(path,update,config)=>{
-      assert.equal(path,'projects/TEST');
+      if(options.gate)await options.gate;
       if(options.beforeTransaction)options.beforeTransaction(server);
       if(options.reject)throw new Error('write rejected');
-      const current=options.coldCache?null:clone(server);
-      let next=update(current);attempts.push({current:clone(current),next:clone(next)});
-      if(next===undefined)return {committed:false,snapshot:{val:()=>clone(server)}};
-      if(current===null&&next===null&&server!==null){
-        const retry=clone(server);next=update(retry);attempts.push({current:clone(retry),next:clone(next)});
-        if(next===undefined)return {committed:false,snapshot:{val:()=>clone(server)}};
+      const result=committed=>{const value=read(path);return {committed,snapshot:{val:()=>value}};};
+      const current=options.coldCache?null:read(path);
+      let next=update(clone(current));attempts.push({current,next:clone(next)});
+      if(next===undefined)return result(false);
+      if(current===null&&read(path)!==null){
+        const retry=read(path);next=update(clone(retry));attempts.push({current:retry,next:clone(next)});
+        if(next===undefined)return result(false);
       }
-      server=clone(next);writes.push({path,config});
+      write(path,next);writes.push({path,config});
       if(options.afterCommit)options.afterCommit();
-      return {committed:true,snapshot:{val:()=>clone(server)}};
+      return result(true);
     },
   };
   const context=vm.createContext({
@@ -43,7 +54,7 @@ function appFixture(initial=project()){
     localStorage:{getItem:()=>null,setItem:()=>{}}
   });
   vm.runInContext(`${source}\nFB=mockFirebase;render=()=>{};toast=mockToast;
-    globalThis.app={state,saveProjectCells,undoProjectCells,changeSlotMinutes,getUndo:()=>projectUndo};`,context);
+    globalThis.app={state,saveProjectCells,undoProjectCells,drawUnsent,changeSlotMinutes,getUndo:()=>projectUndo};`,context);
   const app=context.app;
   Object.assign(app.state,{pid:'TEST',screen:'project',config:clone(initial.config),avail:clone(initial.avail),
     schedule:clone(initial.schedule),done:clone(initial.done),ignored:clone(initial.ignored),me:'a'});
@@ -63,7 +74,8 @@ test('availability edits and undo are atomic and preserve concurrent untouched f
   assert.deepEqual(app.server().avail.b,{[key('14:00')]:true,[key('16:00')]:true});
   assert.equal(app.server().schedule.t[key('15:00')],'e');
   assert.deepEqual(app.server().note,{keep:true,new:'remote'});
-  assert.deepEqual(app.reads,['projects/TEST','projects/TEST']);
+  // 한 칸을 적자고 프로젝트를 통째로 올리지 않는다
+  assert.deepEqual(app.writes.map(w=>w.path),['projects/TEST/avail/a','projects/TEST/avail/a']);
 });
 
 test('undo refuses after 60 → 30 conversion and preserves both converted half-hours',async()=>{
@@ -81,8 +93,8 @@ test('edits refuse concurrently changed time grids and deleted people or activit
   for(const alter of [p=>{p.config.slotMinutes=30;},p=>{p.config.endDate='2026-09-10';},p=>{delete p.config.people.a;},p=>{delete p.config;}]){
     const app=appFixture();app.options.beforeTransaction=alter;
     assert.equal(await app.saveProjectCells('avail','a',{[key('11:00')]:true}),false);
-    assert.equal(app.writes.length,0);
-    assert.deepEqual(app.server().avail,{});
+    assert.deepEqual(app.server().avail,{});           // 쓰는 사이 바뀌었으면 쓴 것을 도로 거둔다
+    assert.ok(app.messages.every(message=>!/저장했습니다/.test(message)));
   }
   const app=appFixture();app.mutate(p=>delete p.config.songs.s);
   assert.equal(await app.saveProjectCells('schedule','s',{[key('11:00')]:true}),false);
@@ -129,13 +141,13 @@ test('stale touched values and network failure never overwrite data',async()=>{
 test('availability and schedule saves and undo retry cold-cache null without changing unrelated data',async()=>{
   for(const [kind,id] of [['avail','a'],['schedule','s']]){
     const app=appFixture();app.options.coldCache=true;
-    app.options.beforeTransaction=p=>{p.avail.b={[key('14:00')]:true};p.schedule.t={[key('20:00')]:'e'};p.note.remote=true;};
+    app.options.beforeTransaction=p=>{p.avail.b={[key('14:00')]:true};p.schedule.t={[key('20:00')]:'e'};p.note.remote=true;(p[kind][id]||={})[key('21:00')]=true;};
     assert.equal(await app.saveProjectCells(kind,id,{[key('11:00')]:true}),true);
-    assert.equal(app.server()[kind][id][key('11:00')],true);
+    assert.deepEqual(app.server()[kind][id],{[key('11:00')]:true,[key('21:00')]:true});
     assert.equal(app.attempts.length,2);
-    assert.equal(app.attempts[0].current,null);assert.equal(app.attempts[0].next,null);
+    assert.equal(app.attempts[0].current,null);
     assert.equal(await app.undoProjectCells(),true);
-    assert.equal(app.server()[kind][id]?.[key('11:00')],undefined);
+    assert.deepEqual(app.server()[kind][id],{[key('21:00')]:true});
     assert.equal(app.attempts.length,4);assert.equal(app.attempts[2].next,null);
     assert.deepEqual(app.server().avail.b,{[key('14:00')]:true});
     assert.deepEqual(app.server().schedule.t,{[key('20:00')]:'e'});
@@ -156,7 +168,7 @@ test('save and undo never recreate a project deleted after get or report its nul
     assert.deepEqual({config:clone(app.state.config),avail:clone(app.state.avail),schedule:clone(app.state.schedule)},before);
     assert.equal(app.getUndo(),operation);
     assert.equal(app.state.projectWriting,false);
-    assert.equal(app.attempts.length,1);assert.equal(app.attempts[0].next,null);
+    if(kind==='schedule'){assert.equal(app.attempts.length,1);assert.equal(app.attempts[0].next,null);}
     assert.ok(app.messages.every(message=>!/칸을 저장했습니다|마지막 작업을 되돌렸습니다/.test(message)));
   }
 });
@@ -182,4 +194,38 @@ test('project navigation during save or undo does not overwrite the new project 
     assert.equal(undo?await app.undoProjectCells():await app.saveProjectCells('avail','a',{[key('11:00')]:true}),true);
     assert.deepEqual(clone(app.state.avail),{other:{keep:true}});
   }
+});
+
+test('quick strokes on a slow connection are drawn at once, survive remote updates, and are all saved in order',async()=>{
+  const app=appFixture();let open;app.options.gate=new Promise(r=>{open=r;});
+  const strokes=['11:00','12:00','13:00','14:00'].map(time=>app.saveProjectCells('avail','a',{[key(time)]:true},{quick:true}));
+  const erased=app.saveProjectCells('avail','a',{[key('12:00')]:null},{quick:true});
+  assert.deepEqual(clone(app.state.avail.a),{[key('11:00')]:true,[key('13:00')]:true,[key('14:00')]:true});
+  assert.deepEqual(app.server().avail,{});
+  // 그 사이 다른 사람이 바꾼 내용이 들어와도 아직 저장하지 못한 칸이 지워져 보이지 않는다
+  app.state.avail={b:{[key('20:00')]:true}};app.drawUnsent();
+  assert.deepEqual(clone(app.state.avail),{a:{[key('11:00')]:true,[key('13:00')]:true,[key('14:00')]:true},b:{[key('20:00')]:true}});
+  open();
+  assert.deepEqual(await Promise.all([...strokes,erased]),[true,true,true,true,true]);
+  assert.deepEqual(app.server().avail.a,{[key('11:00')]:true,[key('13:00')]:true,[key('14:00')]:true});
+  assert.equal(app.writes.length,5);assert.equal(app.state.projectWriting,false);
+});
+
+test('a later overlapping stroke takes over the cells that a failed stroke left behind',async()=>{
+  const app=appFixture();let fail=true;Object.defineProperty(app.options,'reject',{get:()=>{const now=fail;fail=false;return now;}});
+  const first=app.saveProjectCells('avail','a',{[key('10:00')]:true,[key('11:00')]:true},{quick:true,message:'첫째'}),second=app.saveProjectCells('avail','a',{[key('11:00')]:true,[key('12:00')]:true},{quick:true,message:'둘째'});
+  assert.equal(await first,false);assert.equal(await second,true);await new Promise(r=>setTimeout(r,0));
+  assert.deepEqual(app.server().avail.a,{[key('11:00')]:true,[key('12:00')]:true});assert.deepEqual(clone(app.state.avail.a),app.server().avail.a);
+  assert.match(app.messages.at(-1),/앞의 것은 저장하지 못했습니다\. 둘째/);
+  assert.equal(await app.undoProjectCells(),true);assert.deepEqual(Object.keys(app.server().avail.a||{}),[]);
+});
+
+test('a failed stroke is taken off the screen and does not take the next one with it',async()=>{
+  const app=appFixture();app.mutate(p=>{p.avail.a={[key('20:00')]:true};});app.state.avail={a:{[key('20:00')]:true}};
+  let fail=true;Object.defineProperty(app.options,'reject',{get:()=>{const now=fail;fail=false;return now;}});
+  const first=app.saveProjectCells('avail','a',{[key('11:00')]:true,[key('12:00')]:true},{quick:true}),second=app.saveProjectCells('avail','a',{[key('12:00')]:null,[key('13:00')]:true},{quick:true});
+  assert.equal(await first,false);assert.match(app.messages.at(-1),/저장하지 못했습니다/);
+  assert.equal(await second,true);await new Promise(r=>setTimeout(r,0));
+  assert.deepEqual(app.server().avail.a,{[key('13:00')]:true,[key('20:00')]:true});
+  assert.deepEqual(clone(app.state.avail.a),app.server().avail.a);
 });

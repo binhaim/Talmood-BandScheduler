@@ -70,7 +70,7 @@ function harness(project = fixture(), options = {}) {
   });
   vm.runInContext(`${source}\nFB=mockFirebase; render=()=>{}; toast=mockToast;
     globalThis.app={state,changeSlotMinutes,planSlotMinutesChange,renamePerson,mergePerson,planPersonMerge,
-      subscribeProject,addNewMemberToGroup,addExistingMemberToGroup,personLabel};`, context);
+      subscribeProject,addExistingMemberToGroup,personLabel};`, context);
   const app = context.app;
   Object.assign(app.state, {
     pid: 'TEST', screen: 'project', config: clone(project.config), avail: clone(project.avail || {}),
@@ -222,18 +222,12 @@ test('project subscription loads config and time data together without auto-merg
   assert.equal(app.state.config, null);
 });
 
-test('new member uses one atomic multi-path write and existing member reuse preserves identity', async () => {
+test('existing member reuse preserves identity and availability', async () => {
   const project = fixture(), app = harness(project);
-  const uid = app.addNewMemberToGroup('g1');
-  assert.ok(uid);
-  assert.equal(app.writes.length, 1);
-  assert.equal(Object.keys(app.writes[0].patch).length, 2);
-  assert.ok(app.server().config.people[uid]);
-  assert.ok(app.server().config.groups.g1.members[uid]);
   assert.equal(await app.addExistingMemberToGroup('g1', 'b'), true);
   assert.deepEqual(app.server().avail, project.avail);
   assert.ok(app.server().config.groups.g1.members.b);
-  assert.equal(Object.keys(app.server().config.people).length, 3);
+  assert.deepEqual(app.server().config.people, project.config.people);
 });
 
 test('slot conversion, member reuse, and explicit merge retry a cold-cache null against the existing project', async () => {

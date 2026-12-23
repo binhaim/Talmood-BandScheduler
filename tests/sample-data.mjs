@@ -1,0 +1,86 @@
+// 화면을 확인할 때 쓰는 가상의 밴드. 실제 사람, 곡과 관계없다.
+const pad = n => String(n).padStart(2, '0');
+const time = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const shift = (date, days) => { const d = new Date(`${date}T00:00:00`); d.setDate(d.getDate() + days); return iso(d); };
+const range = (from, to) => { const out = []; for (let d = from; d <= to; d = shift(d, 1)) out.push(d); return out; };
+export const mondayOf = date => shift(date, -(new Date(`${date}T00:00:00`).getDay() + 6) % 7);
+
+// 이름, 구분, 기수, 세션
+const PEOPLE = {
+  ga: ['가람', 'main', 42, 'v'], na: ['나래', 'main', 42, 'g'], da: ['다온결', 'main', 42, 'b'], ra: ['라온', 'main', 42, 'd'], ma: ['마루', 'main', 42, 'k'],
+  bo: ['보라별', 'main', 42, 'v'], sa: ['새미', 'ob', 41, 'g'], ar: ['아라솔', 'ob', 41, 'v'], ha: ['하늘샘', 'ob', 40, 'g'], id: ['이든찬', 'main', 42, 'd'],
+  sw: ['서우빛', 'train', 43, 'b'], yn: ['유나래', 'train', 43, 'k'], jh: ['지호담', 'train', 43, 'g'], ch: ['차오름', 'train', 43, 'd'], ta: ['타래', 'train', 43, 'v'],
+};
+// 매주 안 되는 시간. 요일(1=월): [시작, 끝] 분
+const BUSY = {
+  ga: { 1: [[540, 900]], 3: [[540, 900]], 5: [[840, 1080]] }, na: { 2: [[600, 1020]], 4: [[600, 1020]] }, da: { 1: [[780, 1080]], 2: [[1140, 1380]], 3: [[780, 1080]] },
+  ra: { 1: [[1080, 1260]], 4: [[1080, 1260]], 6: [[600, 960]] }, ma: { 2: [[540, 780]], 3: [[1080, 1260]], 5: [[540, 780]] }, bo: { 1: [[600, 840]], 5: [[1080, 1320]] },
+  sa: { 3: [[600, 960]], 0: [[540, 1080]] }, ar: { 2: [[780, 1080]], 4: [[780, 1080]] }, ha: { 1: [[540, 720]], 2: [[540, 720]], 3: [[540, 720]] },
+  id: { 5: [[1140, 1380]], 6: [[1140, 1380]] }, sw: { 1: [[900, 1140]], 4: [[900, 1140]] }, yn: { 3: [[1140, 1380]], 6: [[540, 840]] }, jh: { 2: [[1080, 1260]], 0: [[540, 840]] },
+};
+const NIGHT = [1560, 1980];
+
+function availability(uid, config) {
+  const out = {};
+  for (const date of range(config.startDate, config.endDate)) {
+    const busy = [...(BUSY[uid]?.[new Date(`${date}T00:00:00`).getDay()] || []), ...(['ra', 'id', 'jh', 'ga'].includes(uid) ? [] : [NIGHT])];
+    for (let m = config.startHour * 60; m < config.endHour * 60; m += config.slotMinutes)
+      if (busy.some(([a, b]) => m >= a && m < b)) out[`${date}|${time(m)}`] = true;
+  }
+  return out;
+}
+function project(name, startDate, endDate, startHour, endHour, groups, songs, locked = false) {
+  const people = {}, g = {}, s = {}, matrix = {}; let ts = 1;
+  for (const [gid, [label, members]] of Object.entries(groups)) {
+    g[gid] = { name: label, members: Object.fromEntries(members.map(u => [u, true])), ts: ts++ };
+    for (const u of members) people[u] ??= { name: PEOPLE[u][0], ts: ts++ };
+  }
+  for (const [sid, [label, gid, members]] of Object.entries(songs)) {
+    s[sid] = { name: label, gid, ts: ts++ };
+    matrix[sid] = Object.fromEntries(members.map(u => [u, true]));
+  }
+  return { name, startDate, endDate, startHour, endHour, slotMinutes: 30, locked, people, groups: g, songs: s, matrix };
+}
+const slots = (...blocks) => Object.fromEntries(blocks.flatMap(([date, from, to, value = true]) => {
+  const out = []; for (let m = from; m < to; m += 30) out.push([`${date}|${time(m)}`, value]); return out;
+}));
+const practice = (name, from, to) => Object.fromEntries(Array.from({ length: (to - from) / 30 }, (_, i) => [time(from + i * 30), { [name]: 1 }]));
+
+/* today가 있는 주의 월요일을 첫 주로 하는 데이터 */
+export function sampleData(today = iso(new Date())) {
+  const w = mondayOf(today), day = n => shift(w, n), at = (n, minutes) => new Date(`${day(n)}T00:00:00`).getTime() + minutes * 60000;
+  const winter = project('겨울 정기공연', w, day(20), 9, 33, { g1: ['1부', ['ga', 'na', 'da', 'ra', 'ma', 'ha']], g2: ['2부', ['bo', 'sa', 'ar', 'id', 'sw', 'yn', 'jh']] }, {
+    s1: ['새벽 세 시', 'g1', ['ga', 'na', 'da', 'ra']], s2: ['파란 우산', 'g1', ['ga', 'ha', 'da', 'ra', 'ma']], s3: ['Highway 9', 'g1', ['na', 'ha', 'da', 'ra']], s4: ['유성', 'g1', ['ga', 'na', 'ma', 'ra']],
+    s5: ['종이비행기', 'g2', ['bo', 'jh', 'sw', 'id']], s6: ['Good Noise', 'g2', ['bo', 'sa', 'sw', 'id', 'yn']], s7: ['여름의 끝', 'g2', ['ar', 'jh', 'sa', 'id']], s8: ['막차', 'g2', ['ar', 'sa', 'sw', 'id', 'yn']],
+  });
+  const rookie = project('신입 발표회', day(2), day(13), 9, 33, { g1: ['그룹 1', ['ga', 'ra', 'sw', 'yn', 'jh']] }, {
+    t1: ['첫 무대', 'g1', ['ga', 'jh', 'sw', 'ra']], t2: ['오르막길 위', 'g1', ['ga', 'jh', 'yn', 'ra']], t3: ['Signal', 'g1', ['jh', 'sw', 'yn']],
+  });
+  const street = project('연말 버스킹', w, day(8), 0, 24, { g1: ['그룹 1', ['bo', 'na', 'da', 'id']] }, {
+    b1: ['모닥불', 'g1', ['bo', 'na', 'da', 'id']], b2: ['눈 오는 거리', 'g1', ['bo', 'na', 'id']],
+  }, true);
+  const avail = config => Object.fromEntries(Object.keys(config.people).map(u => [u, availability(u, config)]));
+  const winterAvail = avail(winter), rookieAvail = avail(rookie);
+  delete winterAvail.sa;
+  Object.assign(rookieAvail.ga, slots([day(3), 1080, 1260], [day(5), 840, 1020]));   // 신입 발표회에만 적은 시간
+  const done = (...ids) => Object.fromEntries(ids.map(u => [u, true]));
+  return {
+    projectIndex: { WINTER: { name: winter.name, createdAt: 3 }, ROOKIE: { name: rookie.name, createdAt: 2 }, STREET: { name: street.name, createdAt: 1 }, OLD: { name: '지난 봄 공연', createdAt: 0, trashedAt: 5 } },
+    projects: {
+      WINTER: { config: winter, avail: winterAvail, done: done('ga', 'na', 'da', 'ra', 'ma', 'ha', 'bo', 'ar', 'id', 'sw'), schedule: {
+        s1: slots([day(0), 1290, 1410], [day(5), 1080, 1200]), s2: slots([day(1), 1380, 1500], [day(8), 1380, 1500]), s3: slots([day(3), 1290, 1410], [day(10), 1290, 1410]), s4: slots([day(5), 1200, 1320]),
+        s5: slots([day(1), 1500, 1560]), s6: slots([day(6), 1080, 1200]), s7: slots([day(2), 1200, 1320, 'e']) } },
+      ROOKIE: { config: rookie, avail: rookieAvail, done: done('ga', 'ra', 'jh'), schedule: { t1: slots([day(3), 1410, 1530]), t2: slots([day(6), 1200, 1320]), t3: slots([day(9), 1200, 1320]) } },
+      STREET: { config: street, avail: avail(street), done: done('bo', 'na', 'da', 'id'), schedule: { b1: slots([day(2), 1080, 1200]), b2: slots([day(5), 960, 1050, 'e']) } },
+      OLD: { config: project('지난 봄 공연', shift(w, -200), shift(w, -190), 9, 33, { g1: ['그룹 1', ['ga']] }, { o1: ['봄비', 'g1', ['ga']] }) },
+    },
+    roomBoard: {
+      [day(0)]: { d: practice('라온', 960, 1050), v: practice('보라별', 1140, 1200) }, [day(2)]: { g: practice('나래', 780, 900), k: practice('유나래', 1380, 1440) },
+      [day(4)]: { d: practice('이든찬', 1200, 1320), b: practice('서우빛', 1230, 1320), g: practice('바람결', 1260, 1320) },
+    },
+    members: Object.fromEntries(Object.entries(PEOPLE).filter(([id]) => id !== 'jh').map(([id, [name, tier, gen, part]], i) => [`m_${id}`, { name, tier, gen, part, ts: i + 1 }])),
+    events: { e1: { title: '운영진 회의', people: { m_ga: true, m_bo: true, m_id: true }, start: at(3, 1140), end: at(3, 1200), place: 'ext', where: '학생회관 2층', ts: 1 }, e2: { title: '43기 오리엔테이션', people: { m_sw: true, m_yn: true, m_ch: true, m_ta: true }, start: at(4, 1080), end: at(4, 1200), place: 'room', ts: 2 } },
+    whiteboard: { posts: { p1: { name: '마루', text: '키보드 페달은 앰프 뒤에 있어요', color: 'butter', createdAt: at(0, 700) }, p2: { name: '라온', text: '드럼 스틱 두고 가신 분 찾아가세요', color: 'mint', createdAt: at(1, 900) }, p3: { name: '', text: '수요일 저녁에 베이스 줄 교체합니다. 앰프 쓰실 분은 그 전에 써 주세요.', color: 'lilac', createdAt: at(1, 1300) } } },
+  };
+}

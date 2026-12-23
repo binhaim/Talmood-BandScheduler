@@ -1,265 +1,478 @@
+// 실제 브라우저로 화면을 처음부터 끝까지 눌러 본다. 가상의 데이터만 쓰고 바깥 요청은 모두 막는다.
+//   npm run test:browser            전부
+//   npm run test:browser -- 배정     이름에 '배정'이 들어간 것만
+//   BROWSER=webkit npm run test:browser   사파리 엔진으로. 처음 한 번 npx playwright install webkit
+process.env.TZ = 'Asia/Seoul';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
+import { startPreview } from './preview-server.mjs';
 
-// Every request is intercepted; these flows never contact the live Firebase database.
-const people={a:{name:'가람'},b:{name:'나래'},c:{name:'다온'}};
-const config={name:'가을 공연',startDate:'2026-09-07',endDate:'2026-09-13',startHour:9,endHour:33,slotMinutes:30,
-  people,songs:{song:{name:'한 페이지가 될 수 있게',gid:'g'}},groups:{g:{name:'공연팀',members:{a:true,b:true,c:true}}},matrix:{song:{a:true,b:true}}};
-const project={config,avail:{},schedule:{song:{'2026-09-11|18:00':true,'2026-09-11|18:30':true}},done:{b:true}};
-const database={projects:{BAND:project,OTHER:{...project,config:{...config,name:'다른 공연'},schedule:{}}},roomBoard:{},whiteboard:{posts:{},images:{},comments:{}}};
-const initialization=`
-[WhiteboardCore,WhiteboardUI]=await Promise.all([import('./whiteboard-core.js'),import('./whiteboard-ui.js')]);
-state.whiteboard.loading=false;
-const mockDB=${JSON.stringify(database)};
-window.mockControl={fail:false,writes:0};
-const mockClone=v=>v==null?v:JSON.parse(JSON.stringify(v));
-const mockGet=p=>p.split('/').filter(Boolean).reduce((v,k)=>v?.[k],mockDB);
-const mockSubscriptions=new Set();
-const mockSnapshot=query=>{let value=mockGet(typeof query==='string'?query:query.path);if(query.limit&&value)value=Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).slice(-query.limit));return {val:()=>mockClone(value??null)};};
-function mockSet(p,v){const keys=p.split('/').filter(Boolean),last=keys.pop();let o=mockDB;for(const k of keys)o=o[k]||(o[k]={});if(v===null)delete o[last];else o[last]=mockClone(v);}
-window.mockEmit=()=>{
-  state.allSched=mockClone(mockDB.projects);state.roomBoardData=mockClone(mockDB.roomBoard);
-  state.whiteboard.data=mockClone(mockDB.whiteboard.posts);
-  if(state.pid&&mockDB.projects[state.pid]){const d=mockClone(mockDB.projects[state.pid]);Object.assign(state,{config:d.config,avail:d.avail||{},schedule:d.schedule||{},done:d.done||{},ignored:d.ignored||{}});}
-  for(const sub of mockSubscriptions)sub.onData(mockSnapshot(sub.query));
-  referenceInvalidate();render();
-};
-FB={ref:(_,p='')=>p,push:()=>({key:'note_'+Math.random().toString(36).slice(2)}),get:async p=>({val:()=>mockClone(mockGet(p)??null)}),
-  query:(path,limit)=>({path,limit}),limitToLast:limit=>limit,onValue:(query,onData)=>{const sub={query,onData};mockSubscriptions.add(sub);queueMicrotask(()=>{if(mockSubscriptions.has(sub))onData(mockSnapshot(query));});return ()=>mockSubscriptions.delete(sub);},
-  update:async(p,patch)=>{if(mockControl.fail)throw Error('mock failure');for(const [k,v]of Object.entries(patch))mockSet(p?p+'/'+k:k,v);mockControl.writes++;mockEmit();},
-  set:async(p,v)=>{if(mockControl.fail)throw Error('mock failure');mockSet(p,v);mockControl.writes++;mockEmit();},
-  remove:async p=>{mockSet(p,null);mockControl.writes++;mockEmit();},
-  runTransaction:async(p,fn)=>{if(mockControl.fail)throw Error('mock failure');const next=fn(mockClone(mockGet(p)??null));if(next===undefined)return {committed:false,snapshot:{val:()=>mockClone(mockGet(p))}};mockSet(p,next);mockControl.writes++;mockEmit();return {committed:true,snapshot:{val:()=>mockClone(mockGet(p))}};}
-};
-Object.assign(state,{screen:'landing',aggMonth:'2026-09',aggDay:'2026-09-11',aggWeek:'2026-09-07',aggView:'',index:{BAND:{name:'가을 공연'},OTHER:{name:'다른 공연'}},allSched:mockClone(mockDB.projects),roomBoardData:{},me:'a'});
-window.auditState=state;window.auditDB=mockDB;
-window.auditShow=view=>{
-  document.activeElement?.blur();state.aggEdit=null;state.dayBoard=null;state.showHelp=false;state.previewMember=null;
-  state.activeWeek=0;
-  if(['agenda','month','week','day'].includes(view)){state.screen='landing';state.pid=null;state.aggView=view;}
-  else{state.screen='project';state.pid='BAND';state.tab=view==='assign'?'results':view;state.resultsMode=view==='assign'?'assign':'final';const d=mockClone(mockDB.projects.BAND);Object.assign(state,{config:d.config,avail:d.avail||{},schedule:d.schedule||{},done:d.done||{},ignored:{}});}
-  doRender();window.scrollTo(0,0);
-};
-bindEvents();render();`;
-const source=await readFile(new URL('../index.html',import.meta.url),'utf8');
-assert.match(source,/start\(\);\s*<\/script>/);
-const html=source.replace(/start\(\);\s*<\/script>/,initialization+'\n</script>');
-const require=createRequire(import.meta.url);
-const canvasScript=await readFile(require.resolve('html2canvas/dist/html2canvas.min.js'),'utf8');
-const assets=new Map(await Promise.all(['whiteboard-core.js','whiteboard-ui.js','whiteboard.css'].map(async name=>[name,await readFile(new URL('../'+name,import.meta.url),'utf8')])));
-const artifacts=new URL('../test-results/browser/',import.meta.url);await mkdir(artifacts,{recursive:true});
-const executablePath=process.env.BROWSER_EXECUTABLE_PATH||(existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined);
-const browser=await chromium.launch({headless:true,executablePath});
-const report=[];
-try{
-  for(const width of [390,320,1440]){
-    const page=await browser.newPage({viewport:{width,height:width<600?844:1000},isMobile:width<600,hasTouch:width<600,timezoneId:'Asia/Seoul'});
-    const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    page.on('dialog',d=>d.accept());
-    await page.route('**/*',route=>{
-      const url=route.request().url(),name=new URL(url).pathname.split('/').at(-1);
-      if(route.request().isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
-      if(assets.has(name))return route.fulfill({contentType:name.endsWith('.css')?'text/css':'application/javascript',body:assets.get(name)});
-      return url.includes('/html2canvas@1.4.1/')?route.fulfill({contentType:'application/javascript',body:canvasScript}):route.abort();
+const TODAY = '2026-09-09';   // 수요일. 화면의 시계도 이 날 오후 3시에 멈춰 둔다
+const day = n => new Date(Date.UTC(2026, 8, 7 + n)).toISOString().slice(0, 10);
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const executablePath = process.env.BROWSER_EXECUTABLE_PATH || (existsSync(CHROME) ? CHROME : undefined);
+const canvasScript = await readFile(createRequire(import.meta.url).resolve('html2canvas/dist/html2canvas.min.js'), 'utf8');
+const artifacts = new URL('../test-results/browser/', import.meta.url).pathname;
+await mkdir(artifacts, { recursive: true });
+const safari = process.env.BROWSER === 'webkit';
+const browser = await (safari ? webkit.launch() : chromium.launch({ headless: true, executablePath }));
+
+/* 화면 하나를 새 서버와 새 브라우저 창에서 연다 */
+async function open(width, path = '', userAgent) {
+  const server = await startPreview({ sample: true, badge: false, port: 0, today: TODAY });
+  const phone = width < 600;
+  const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 950 }, isMobile: phone, hasTouch: phone, userAgent, timezoneId: 'Asia/Seoul', locale: 'ko-KR', permissions: safari ? [] : ['clipboard-read', 'clipboard-write'] });
+  const outside = [], errors = [];
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'localhost' || url.protocol === 'blob:') return route.continue();
+    if (url.href.includes('/html2canvas@1.4.1/')) return route.fulfill({ contentType: 'application/javascript', body: canvasScript });
+    outside.push(url.hostname); return route.abort();
+  });
+  const newPage = async () => {
+    const page = await context.newPage(); page.setDefaultTimeout(6000);
+    page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+    await page.clock.setFixedTime(new Date(`${TODAY}T15:00:00+09:00`));
+    return page;
+  };
+  const page = await newPage();
+  const t = {
+    page, data: server.data, url: server.url, width, phone, newPage,
+    until: async (check, message) => { for (let i = 0; i < 100; i++) { if (check()) return; await page.waitForTimeout(30); } assert.fail(message); },
+    remote: updates => fetch(`${server.url}__preview/write`, { method: 'POST', body: JSON.stringify({ updates }) }),   // 다른 기기가 바꾼 것처럼
+    offline: on => (on ? page.route('**/__preview/{write,swap}', r => r.abort()) : page.unroute('**/__preview/{write,swap}')),
+    undo: () => page.keyboard.press('Meta+z'),
+    box: async locator => {   // 다시 그려지는 중이 아닌, 자리를 잡은 뒤의 위치
+      for (let i = 0, last = ''; i < 60; i++) {
+        const box = await locator.boundingBox({ timeout: 6000 }).catch(() => null), now = JSON.stringify(box);
+        if (box && now === last) return box;
+        last = now; await page.waitForTimeout(40);
+      }
+      assert.fail('자리를 잡지 못했다');
+    },
+    toast: () => page.locator('.toast').last().textContent(),
+    point: (date, minutes) => page.evaluate(([date, minutes]) => {   // 시간표 위의 한 시각
+      const col = document.querySelector(`.wk-day[data-date="${date}"]`), tl = col.closest('.tl'), r = col.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + (minutes - tl.dataset.from) * tl.dataset.ppm];
+    }, [date, minutes]),
+    drag: async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(from[0] + 6, from[1] + 6); await page.mouse.move(...to, { steps: 8 }); await page.mouse.up(); },
+    hold: async (from, to, stay = 0, during) => {   // 손가락으로 길게 눌러 끌기. during은 누르고 기다리는 사이에 일어나는 일
+      const cdp = await context.newCDPSession(page), send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
+      await send('touchStart', from); await during?.(); await page.waitForTimeout(420);
+      for (let i = 1; i <= 8; i++) { await send('touchMove', from.map((v, k) => v + (to[k] - v) * i / 8)); await page.waitForTimeout(16); }
+      if (stay) await page.waitForTimeout(stay);
+      await send('touchEnd');
+    },
+    flick: async (from, to) => {   // 손가락으로 빠르게 넘기기. to가 없으면 잠깐 대기만
+      const cdp = await context.newCDPSession(page), send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
+      await send('touchStart', from); await page.waitForTimeout(to ? 0 : 40);
+      if (to) for (let i = 1; i <= 6; i++) { await send('touchMove', from.map((v, k) => v + (to[k] - v) * i / 6)); await page.waitForTimeout(10); }
+      await send('touchEnd');
+    },
+    show: l => l.evaluate(x => x.scrollIntoView({ block: 'nearest' })),   // 화면이 다시 그려지는 중이어도 놓치지 않는다
+    fits: async name => { assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px ${name}: 가로로 넘친다`); },
+    aligned: async name => {   // 머리글이 아래 칸과 어긋나지 않는다
+      const [heads, cols] = await page.evaluate(() => ['.tl-hs > *', '.wk-day'].map(s => [...document.querySelectorAll(s)].map(x => Math.round(x.getBoundingClientRect().left))));
+      assert.ok(cols.length && heads.length === cols.length && heads.every((x, i) => Math.abs(x - cols[i]) <= 1), `${width}px ${name}: 머리글 ${heads} 칸 ${cols}`);
+    },
+    shot: name => page.screenshot({ path: `${artifacts}${width}-${name}.png`, animations: 'disabled' }),
+    close: async () => { await context.close(); server.close(); assert.deepEqual(errors, [], '화면 오류'); },
+  };
+  await page.goto(server.url + path);
+  await page.locator('main .main, main section').first().waitFor();
+  await page.waitForTimeout(250);   // 처음 읽어 온 값들이 다 그려질 때까지
+  return t;
+}
+const starts = (schedule, date) => Object.keys(schedule || {}).filter(k => k.startsWith(date)).sort().map(k => k.slice(11));
+
+const flows = {
+  '모든 화면': { widths: [1440, 390, 320], path: '', async run(t) {
+    const { page } = t;
+    for (const view of ['agenda', 'month', 'week', 'day']) {
+      await page.locator(`[data-act="aggview"][data-v="${view}"]`).click();
+      await page.locator('.wk-ev,.agg-event,.agenda-event,.agg-cell .ch').first().waitFor(); await t.fits(view); await t.shot(`home-${view}`);
+      if (view === 'week' || view === 'day') await t.aligned(view);
+    }
+    if (t.phone) {   // 폰에서 내리고 넘겨도 요일 줄이 따라온다
+      await page.locator('[data-act="aggview"][data-v="week"]').click(); await page.evaluate(() => { window.scrollBy(0, 300); document.querySelector('.tl-sc').scrollLeft = 224; }); await page.waitForTimeout(300); await t.aligned('넘긴 뒤');
+      assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.tl-pin').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom) <= 1), '내려도 요일 줄이 위에 붙어 있다');
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    for (const tab of ['projects', 'board', 'members']) { await page.locator(`[data-act="hometab"][data-tab="${tab}"]`).first().click(); await t.fits(tab); await t.shot(tab); }
+    await page.goto(`${t.url}?p=WINTER#results`); await page.locator('.tile').first().waitFor(); await t.fits('배정'); await t.shot('results');
+    for (const tab of ['participate', 'detail', 'setup']) { await page.locator(`[data-act="tab"][data-tab="${tab}"]`).first().click(); await page.waitForTimeout(60); await t.fits(tab); await t.shot(tab); if (tab === 'detail') { await t.aligned(tab); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.seen .zone')].map(x => x.textContent).filter(x => /됨|\d:\d/.test(x))), [], '가능 현황의 칸에는 안 되는 사람 이름만 있다'); } }
+    await page.locator('[data-act="help"]').filter({ visible: true }).first().click(); await page.locator('#modal-host .modal').waitFor(); await page.goBack(); await page.locator('#modal-host .modal').waitFor({ state: 'detached' }); assert.match(page.url(), /#setup$/, '창이 떠 있으면 뒤로 가기는 창부터 닫는다');
+    await page.goBack(); await page.waitForTimeout(60); assert.match(page.url(), /#detail$/, '뒤로 가기는 앞서 본 탭으로 간다');
+    if (t.phone) return;   // 컴퓨터에서 창만 좁힌 때에는 메뉴가 단추 바로 밑에 뜨고, 다른 단추는 한 번에 눌린다
+    await page.setViewportSize({ width: 850, height: 900 }); await page.goto(`${t.url}#week/${TODAY}`); await page.locator('.wk-ev').first().waitFor(); await page.waitForTimeout(200); const menu = page.locator('details.menu').first(); await menu.locator('summary').click();
+    assert.ok(await menu.evaluate(x => x.querySelector('div').getBoundingClientRect().top - x.querySelector('summary').getBoundingClientRect().bottom) < 12, '메뉴가 단추 밑에 있다'); await page.locator('[data-act="aggview"][data-v="month"]').click(); await page.locator('.agg-cell').first().waitFor({ timeout: 2000 });
+  } },
+
+  '일정 추가': { widths: [1440, 390], async run(t) {
+    const { page } = t, find = title => Object.values(t.data.events).find(e => e.title === title);
+    await page.locator('[data-act="aggadd"]').click();
+    await page.locator('#qTitle').fill('여름 엠티 회의'); await page.keyboard.press('Enter');
+    await page.locator('#pp-q').fill('ㄱㄹ'); assert.equal(await page.locator('#ppl-q .pi b').first().textContent(), '가람', '초성으로 찾는다');
+    await page.keyboard.press('Enter');
+    await page.locator('#pp-q').fill('나래, 다온결 '); await page.waitForTimeout(80);
+    assert.equal(await page.locator('#ppc-q .pc').count(), 3, '여러 이름을 한 번에 넣는다');
+    await page.locator('#pp-q').fill('43'); await page.keyboard.press('Enter'); await page.waitForTimeout(80);
+    assert.equal(await page.locator('#ppc-q .pc').count(), 7, '기수를 치면 그 기수를 모두 넣는다');
+    await page.locator('#qNote').fill('회비 이야기');
+    await page.evaluate(() => { window.kept = document.querySelector('#qTitle'); }); await t.remote({ 'members/m_ga/part': 'k' }); await page.waitForTimeout(120);
+    assert.ok(await page.evaluate(() => window.kept === document.querySelector('#qTitle')), '다른 사람이 무언가 바꿔도 쓰던 창은 그대로다');
+    await t.fits('일정 추가'); await t.shot('quick');
+    await t.offline(true); await page.locator('[data-act="qsave"]').click(); await page.locator('.agg-edit-error').waitFor();
+    assert.equal(await page.locator('#qTitle').inputValue(), '여름 엠티 회의', '저장에 실패해도 적은 것이 남는다'); assert.equal(find('여름 엠티 회의'), undefined);
+    await t.offline(false); await page.locator('[data-act="qsave"]').click(); await t.until(() => find('여름 엠티 회의'), '다시 누르면 저장된다');
+    assert.deepEqual([Object.keys(find('여름 엠티 회의').people).length, find('여름 엠티 회의').note], [7, '회비 이야기']);
+    await page.locator('#modal-host .modal').waitFor({ state: 'detached' });   // 창이 닫힌 뒤에야 ⌘Z가 일정을 되돌린다
+    if (!t.phone) { await t.undo(); await t.until(() => !find('여름 엠티 회의'), '⌘Z로 되돌린다'); }
+  } },
+
+  '합주와 개인 연습 넣기': { widths: [1440, 390], async run(t) {
+    const { page } = t, song = () => t.data.projects.WINTER.schedule.s8;
+    await page.locator('[data-act="aggadd"]').click(); await page.locator('#qTitle').fill('막차'); await page.locator('#qTitleList button').first().click();
+    await page.locator('#qDate').fill(day(4)); await page.locator('#qFrom').selectOption('1380'); await page.waitForTimeout(60);
+    await page.locator('[data-act="qsave"]').click(); await t.until(song, '곡 이름을 고르면 그 프로젝트의 합주로 들어간다');
+    assert.deepEqual(starts(song(), day(4)), ['23:00', '23:30', '24:00', '24:30']);
+    await page.locator('[data-act="aggadd"]').click(); await page.locator('#qTitle').fill('개인 연습'); await page.keyboard.press('Enter');
+    await page.locator('#pp-q').fill('라온'); await page.keyboard.press('Enter');
+    await page.locator('#qDate').fill(day(6)); await page.locator('#qFrom').selectOption('600'); await page.locator('#qTo').selectOption('690');
+    await page.locator('[data-act="qsave"]').click(); await t.until(() => t.data.roomBoard[day(6)]?.d, '개인 연습은 동방 사용표의 자기 세션 칸에 적힌다');
+    assert.deepEqual(Object.keys(t.data.roomBoard[day(6)].d), ['10:00', '10:30', '11:00']);
+    await page.goto(t.url); await page.locator(`[data-act="aggview"][data-v="week"]`).click();
+    const mine = page.locator('.wk-ev.per', { hasText: '보라별' }).first(); await t.show(mine); await mine.click();
+    await page.locator('#aggPFrom').selectOption('1500'); await page.locator('#aggPTo').selectOption('1560');
+    assert.match(await page.locator('#aggPersonalActual').textContent(), /9\/8 \(화\) 01:00~02:00/, '자정을 넘기면 실제 날짜를 알려 준다');
+    await page.locator('[data-act="aggeditsave"]').click(); await t.until(() => t.data.roomBoard[day(0)].v['25:00'], '연습 시간을 고친다');
+    assert.equal(t.data.roomBoard[day(0)].v['19:00'], undefined);
+  } },
+
+  '홈에서 끌기': { widths: [1440], async run(t) {
+    const { page } = t, event = () => t.data.events.e1, block = page.locator('.wk-ev', { hasText: '운영진 회의' });
+    const before = structuredClone(event()), box = await t.box(block), [x, y] = await t.point(day(4), 14 * 60);
+    await t.drag([box.x + 30, box.y + 8], [x, y + 8]); await t.until(() => event().start !== before.start, '일정을 끌어 옮긴다');
+    assert.equal(event().end - event().start, before.end - before.start);
+    await t.undo(); await t.until(() => event().start === before.start, '되돌린다');
+    const b = await t.box(block); await t.drag([b.x + 60, b.y + b.height - 3], [b.x + 60, b.y + b.height + 22]);
+    await t.until(() => event().end > before.end, '아래 끝을 끌면 길어진다'); assert.equal(event().start, before.start);
+    await block.click(); await page.locator('[data-act="popdel"]').click(); await t.until(() => !event(), '지운다');
+    await page.locator('.toast button').last().click(); await t.until(event, '알림에서 되돌린다');
+    await page.keyboard.press('/'); await page.keyboard.type('ㅍㄹ'); await page.waitForTimeout(80);
+    assert.match(await page.locator('#findList button').first().textContent(), /파란 우산/, '어디서든 /로 찾는다');
+  } },
+
+  '배정 보드': { widths: [1440, 390], path: '?p=WINTER#results', async run(t) {
+    const { page } = t, schedule = () => t.data.projects.WINTER.schedule;
+    if (t.phone) {
+      await page.locator('.tile', { hasText: '막차' }).click({ position: { x: 24, y: 20 } }); const zone = page.locator('.zone[data-act="zone"]').first(); await zone.waitFor();
+      await zone.scrollIntoViewIfNeeded(); await zone.click(); await t.until(() => schedule().s8, '곡을 누르고 자리를 누르면 놓인다'); await t.shot('placed'); return;
+    }
+    const tile = page.locator('.tile', { hasText: '막차' }); await tile.scrollIntoViewIfNeeded();
+    const from = await t.box(tile), [x, y] = await t.point(day(4), 23 * 60);
+    await page.mouse.move(from.x + 24, from.y + 30); await page.mouse.down(); await page.mouse.move(from.x + 50, from.y + 20, { steps: 3 });
+    assert.ok(await page.locator('.zone').count() > 0, '집으면 되는 시간이 보인다'); await t.shot('drag');
+    await page.mouse.move(x, y + 4, { steps: 8 }); await page.mouse.up(); await t.until(() => schedule().s8, '곡을 시간표로 끌어 놓는다');
+    await t.undo(); await t.until(() => !schedule().s8, '되돌린다');
+    const last = page.locator('.wk-ev', { hasText: '종이비행기' }), size = await t.box(last);
+    await t.drag([size.x + 60, size.y + size.height - 3], [size.x + 60, size.y + size.height - 29]); await t.until(() => Object.keys(schedule().s5).length === 1, '끝을 끌어 줄인다');
+    const other = await t.newPage(); await other.goto(`${t.url}?p=WINTER#results`); await other.locator('.wk-ev', { hasText: '유성' }).waitFor();
+    await page.locator('.wk-ev', { hasText: '유성' }).click(); await page.locator('[data-act="poplen"]').selectOption('90'); await t.until(() => Object.keys(schedule().s4).length === 3, '길이를 골라 바꾼다');
+    await other.locator('.wk-ev', { hasText: '20:00~21:30' }).first().waitFor();   // 다른 창에도 바로 보인다
+  } },
+
+  '안 되는 시간 적기': { widths: [1440, 390], path: '?p=WINTER#participate', async run(t) {
+    const { page } = t, avail = () => t.data.projects.WINTER.avail.sa || {};
+    await page.locator('#meQ').fill('ㅅㅁ'); await page.locator('#meList .mc:not(.dim)').first().click(); await page.locator('.wk-day').first().waitFor();
+    assert.equal(Object.keys(avail()).length, 0);
+    if (!t.phone) {
+      const a = await t.point(day(1), 18 * 60 + 5), b = await t.point(day(2), 19 * 60 + 20);
+      await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(...b, { steps: 8 }); await page.mouse.up();
+      await t.until(() => Object.keys(avail()).length === 18, '끌어서 이틀치를 남은 3주 모두에 칠한다');
+      await t.drag(await t.point(day(1), 18 * 60 + 5), await t.point(day(1), 20 * 60 + 10)); await t.until(() => Object.keys(avail()).length === 9, '마우스로 칠한 곳에서 끌면 끝을 넘겨도 지운다'); await t.undo(); await t.until(() => Object.keys(avail()).length === 18, '지운 것을 되돌린다');
+      await t.undo(); await t.until(() => Object.keys(avail()).length === 0, '되돌린다');
+    }
+    else {
+      const at = await t.point(day(2), 10 * 60 + 5), n = () => Object.keys(avail()).length; await page.touchscreen.tap(...at); await t.until(() => n() === 6, '한 번 누르면 남은 3주에 한 시간씩');
+      if (!safari) {
+        await t.hold(await t.point(day(2), 10 * 60 + 5), await t.point(day(2), 11 * 60 + 35)); await t.until(() => n() === 12, '칠한 곳에서 시작해도 밖까지 끌면 늘어난다');
+        await page.locator('.toast button', { hasText: '이 주만' }).click(); await t.until(() => n() === 8, '이 주에만 늘린다'); await t.undo(); await t.until(() => n() === 12, '되돌린다');
+        await t.hold(await t.point(day(2), 10 * 60 + 5), await t.point(day(2), 11 * 60 + 35)); await t.until(() => n() === 0, '그 안에서 끌면 지운다');
+      } else { await page.locator('.toast button', { hasText: '되돌리기' }).click(); await t.until(() => n() === 0, '되돌린다'); }
+    }
+    if (t.phone) await page.locator('[data-act="paintall"][data-v="0"]').click();
+    await page.locator('.range-input summary').click(); await page.locator('#availabilityDate').selectOption(day(4));
+    await page.locator('#availabilityFrom').selectOption('28:30'); await page.locator('#availabilityTo').selectOption('33:00');
+    assert.equal(await page.locator('#availabilityFrom option:checked').textContent(), '다음날 04:30');
+    await page.locator('[data-act="availrange"][data-mode="add"]').click(); await t.until(() => Object.keys(avail()).length === (t.phone ? 9 : 27), '시각으로도 넣는다. 칠하기처럼 남은 주 모두나 이 주만');
+    await t.fits('내 시간'); await t.shot('mine');
+  } },
+
+  '명부': { widths: [1440, 390], path: '#members', async run(t) {
+    const { page } = t, who = name => Object.values(t.data.members).find(m => m.name === name);
+    await page.locator('[data-mbadd="train"]').fill('별하, 은가비 도담'); await page.keyboard.press('Enter'); await page.locator('.mc', { hasText: '도담' }).waitFor({ timeout: 1000 }); await t.until(() => who('도담'), '이름 여러 개를 한 번에 넣는다'); assert.equal(await page.evaluate(() => document.activeElement.id), 'mbadd-train', '넣은 이름이 바로 보이고, 이어서 쓸 수 있다');
+    assert.deepEqual(['별하', '은가비', '도담'].map(n => who(n).tier), ['train', 'train', 'train']);
+    await page.locator('.mc', { hasText: '서우빛' }).click(); await page.locator('#mGen').fill('44'); await page.keyboard.press('Enter'); await t.until(() => who('서우빛').gen === 44, '기수를 고친다'); await t.shot('member');
+    await page.keyboard.press('Escape');
+    if (!t.phone) {
+      const a = await t.box(page.locator('.mc', { hasText: '보라별' })), b = await t.box(page.locator('.mb-col[data-tier="ob"]'));
+      await t.drag([a.x + 20, a.y + 12], [b.x + b.width / 2, b.y + 80]); await t.until(() => who('보라별').tier === 'ob', '끌어서 구분을 바꾼다');
+      await t.undo(); await t.until(() => who('보라별').tier === 'main', '되돌린다');
+    }
+    const gen = (tier, n) => page.locator(`.mb-col[data-tier="${tier}"] .mb-gen[data-gen="${n}"]`), mid = b => [b.x + b.width / 2, b.y + b.height / 2];
+    await page.locator('[data-act="gennew"][data-tier="ob"]').click(); await page.locator('#genNum').fill('39'); await page.locator('[data-act="genmake"]').click(); await t.until(() => t.data.gens?.ob_39, 'OB에 기수를 만든다');
+    await t.show(gen('ob', 39)); await t.shot('gens');
+    if (!safari || !t.phone) {
+      const move = t.phone ? t.hold : t.drag, chip = page.locator('.mc', { hasText: '하늘샘' });
+      await move(mid(await t.box(chip)), mid(await t.box(gen('ob', 39)))); await t.until(() => who('하늘샘').gen === 39, '이름을 끌어 다른 기수에 넣는다'); assert.equal(who('하늘샘').tier, 'ob');
+      await page.locator('.toast button').last().click(); await t.until(() => who('하늘샘').gen === 40, '알림에서 되돌린다');
+      const head = page.locator('.gh', { hasText: '42기' }), ob = page.locator('.mb-col[data-tier="ob"] .mb-h'); await t.show(ob); await t.show(head);
+      await move(mid(await t.box(head)), mid(await t.box(ob))); await t.until(() => who('가람').tier === 'ob' && who('마루').tier === 'ob', '기수를 통째로 옮긴다'); assert.equal(who('가람').gen, 42);
+      await page.locator('.toast button').last().click(); await t.until(() => who('가람').tier === 'main', '한 번에 되돌린다');
+    }
+    const people = Object.keys(t.data.members).length, name = page.locator('#mbadd-ob');
+    await name.fill('37기'); await page.keyboard.press('Enter'); await t.until(() => t.data.gens.ob_37, '이름 칸에 기수만 쓰면 기수가 생긴다'); assert.equal(Object.keys(t.data.members).length, people);
+    await name.fill('37하늘샘'); await page.keyboard.press('Enter'); await t.until(() => who('하늘샘').gen === 37, '이미 있는 이름 앞에 기수를 쓰면 그 사람의 기수가 바뀐다'); await page.locator('.toast button').last().click(); await t.until(() => who('하늘샘').gen === 40, '되돌린다');
+    await name.fill('적던 이름'); await page.locator('[data-act="gennew"][data-tier="ob"]').click(); assert.equal(await name.inputValue(), '적던 이름', '적던 이름은 다시 그려도 남는다'); await page.keyboard.press('Escape'); await name.fill('');
+    await page.locator('.mc', { hasText: '별하' }).click(); await page.locator('#mGen').fill('46'); await page.locator('.mc', { hasText: '도담' }).click(); await t.until(() => who('별하').gen === 46, '다른 이름을 누르면 적던 기수가 저장된다'); await page.waitForTimeout(80); assert.equal(await page.locator('#mName').inputValue(), '도담', '누른 사람이 한 번에 열린다'); await page.keyboard.press('Escape');
+    await page.locator('.mc', { hasText: '별하' }).click(); await page.locator('#mGen').fill('45'); await name.click(); await page.keyboard.type('abc'); await t.until(() => who('별하').gen === 45, '이름 칸을 눌러도 적던 기수가 저장된다'); assert.equal(await name.inputValue(), 'abc', '이어서 친 글자가 사라지지 않는다'); assert.equal(await page.locator('.pop').count(), 0); await name.fill('');
+    await page.locator('.mc', { hasText: '별하' }).click(); await page.locator('[data-act="memberdel"]').click(); await t.until(() => !who('별하'), '명부에서 지운다'); await page.locator('.toast button').last().click(); await t.until(() => who('별하')?.gen === 45, '지운 사람을 되돌린다');
+    await t.offline(true); await name.fill('37별하 새얼굴'); await page.keyboard.press('Enter'); await page.waitForTimeout(250); assert.equal(await name.inputValue(), '37별하 새얼굴', '저장하지 못하면 적은 이름이 남는다'); assert.equal(await gen('ob', 37).locator('.mb-chips .mc').count(), 0, '저장되지 않은 것은 화면에도 없다'); await t.offline(false); await name.fill('');
+    if (!t.phone) {   // 창 아래 끝에 걸쳐 보이는 기수에도 바로 놓인다
+      const low = gen('ob', 37), chip = page.locator('.mc', { hasText: '하늘샘' }), size = page.viewportSize(), b = await t.box(low); await page.setViewportSize({ width: t.width, height: Math.round(b.y + b.height) + 12 }); await page.waitForTimeout(250);
+      await t.drag(mid(await t.box(chip)), mid(await t.box(low))); await t.until(() => who('하늘샘').gen === 37, '끝에 대자마자 밀려나지 않는다'); await page.locator('.toast button').last().click(); await t.until(() => who('하늘샘').gen === 40, '되돌린다'); await page.setViewportSize(size); await page.waitForTimeout(250);
+    }
+    await page.locator('[data-gk="ob_37"]').click(); await t.until(() => !t.data.gens.ob_37, '빈 기수를 지운다');
+    await gen('ob', 39).locator('.gh').click(); await page.locator('#gNum').fill('38'); await page.keyboard.press('Enter'); await t.until(() => t.data.gens.ob_38 && !t.data.gens.ob_39, '기수 번호를 눌러 고친다'); await page.keyboard.press('Escape');
+    await page.locator('[data-act="gendel"]').click(); await t.until(() => !t.data.gens, '빈 기수를 지운다');
+    await page.locator('[data-act="promote"]').click(); await t.until(() => who('타래').tier === 'main' && who('가람').tier === 'ob', '기수를 한 번에 올린다');
+    await t.fits('명부');
+  } },
+
+  '곡과 참여 인원': { widths: [1440, 390], path: '?p=WINTER#setup', async run(t) {
+    const { page } = t, config = () => t.data.projects.WINTER.config, song = name => Object.keys(config().songs).find(s => config().songs[s].name === name);
+    const members = sid => Object.keys(config().matrix[sid] || {}).map(u => config().people[u].name).sort();
+    await page.locator('[data-addsong="g1"]').fill('밤 산책'); await page.keyboard.press('Enter'); await t.until(() => song('밤 산책'), '곡을 넣는다');
+    const input = page.locator(`#pp-s-${song('밤 산책')}`); await input.fill('가람 ㅁㄹ'); await page.waitForTimeout(80); await page.keyboard.press('Enter');
+    await t.until(() => members(song('밤 산책')).length === 2, '이름을 치면 참여 인원으로 들어간다'); assert.deepEqual(members(song('밤 산책')), ['가람', '마루']);
+    await page.evaluate(() => {
+      const target = document.querySelector('[data-addsong="g2"]'), clipboardData = new DataTransfer(); target.focus();
+      clipboardData.setData('text/plain', '곡\t보컬\t기타\n작은 불빛\t아라솔\t새미\n겨울 바다\t보라별\t나래'); target.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
     });
-    try{
-      await page.goto('http://talmood.test/');
-      assert.equal(await page.evaluate(()=>auditState.aggView),width<600?'agenda':'week');
-      assert.equal(await page.locator('#screen-content > :first-child').getAttribute('class'),'card calendar-card');
-      await page.screenshot({path:new URL(`${width}-home.png`,artifacts).pathname,animations:'disabled'});
-      await page.locator('.wb-open').click();
-      await page.locator('#wbName').fill('하빈');
-      await page.locator('#wbText').fill('오늘도 합주 잘하고 갑니다 :)');
-      await page.evaluate(()=>{window.originalWhiteboardInput=document.querySelector('#wbText');mockEmit();});
-      assert.equal(await page.evaluate(()=>originalWhiteboardInput===document.querySelector('#wbText')),true);
-      assert.equal(await page.locator('#wbText').inputValue(),'오늘도 합주 잘하고 갑니다 :)');
-      await page.evaluate(()=>mockControl.fail=true);
-      await page.locator('[data-act="wbsave"]').click();
-      await page.waitForFunction(()=>!!auditState.whiteboard.composer?.error&&!auditState.whiteboard.composer.saving);
-      assert.equal(await page.locator('#wbText').inputValue(),'오늘도 합주 잘하고 갑니다 :)');
-      assert.equal(await page.locator('.wb-post').count(),0);
-      await page.evaluate(()=>mockControl.fail=false);
-      await page.locator('[data-act="wbsave"]').click();
-      await page.waitForFunction(()=>auditState.whiteboard.composer===null);
-      assert.equal(await page.locator('.wb-post').count(),1);
-      await page.locator('[data-act="wbcomments"]').click();
-      await page.locator('#wbCommentName').fill('댓글러');
-      await page.locator('#wbCommentText').fill('다음 합주도 기대돼요');
-      await page.evaluate(()=>{window.originalCommentInput=document.querySelector('#wbCommentText');mockEmit();});
-      assert.equal(await page.evaluate(()=>originalCommentInput===document.querySelector('#wbCommentText')),true);
-      assert.equal(await page.locator('#wbCommentText').inputValue(),'다음 합주도 기대돼요');
-      await page.keyboard.press('Escape');
-      await page.locator('[data-act="wbcomments"]').click();
-      assert.equal(await page.locator('#wbCommentText').inputValue(),'다음 합주도 기대돼요');
-      await page.evaluate(()=>mockControl.fail=true);
-      await page.locator('[data-act="wbcommentsave"]').click();
-      await page.waitForFunction(()=>!!auditState.whiteboard.thread?.draft.error&&!auditState.whiteboard.thread.saving);
-      assert.equal(await page.locator('#wbCommentText').inputValue(),'다음 합주도 기대돼요');
-      assert.equal(await page.locator('.wb-comment').count(),0);
-      await page.evaluate(()=>mockControl.fail=false);
-      await page.locator('[data-act="wbcommentsave"]').click();
-      await page.waitForFunction(()=>auditState.whiteboard.thread?.draft.text===''&&!auditState.whiteboard.thread.saving);
-      assert.equal(await page.locator('.wb-comment').count(),1);
-      await page.locator('#wbCommentText').fill('작성 중인 다음 댓글');
-      await page.evaluate(()=>{
-        const id=auditState.whiteboard.thread.id;
-        auditDB.whiteboard.comments[id].remote={name:'다른 사람',text:'저도요!',createdAt:Date.now()+1000};
-        window.originalCommentInput=document.querySelector('#wbCommentText');mockEmit();
-      });
-      assert.equal(await page.locator('.wb-comment').count(),2);
-      assert.equal(await page.evaluate(()=>originalCommentInput===document.querySelector('#wbCommentText')),true);
-      assert.equal(await page.locator('#wbCommentText').inputValue(),'작성 중인 다음 댓글');
-      for(let i=0;i<5;i++){await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>!!document.activeElement.closest('.modal')),true);}
-      await page.screenshot({path:new URL(`${width}-comments.png`,artifacts).pathname,animations:'disabled'});
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'comments fit screen');
-      await page.evaluate(()=>mockControl.fail=true);
-      await page.locator('[data-act="wbcommentdelete"]').first().click();
-      await page.waitForFunction(()=>!auditState.whiteboard.thread.deleting);
-      assert.equal(await page.locator('.wb-comment').count(),2);
-      await page.evaluate(()=>mockControl.fail=false);
-      await page.locator('[data-act="wbcommentdelete"]').first().click();
-      await page.waitForFunction(()=>!auditState.whiteboard.thread.deleting);
-      assert.equal(await page.locator('.wb-comment').count(),1);
-      await page.keyboard.press('Escape');
-      await page.locator('.wb-open').click();
-      const imageData=await page.evaluate(()=>{
-        const canvas=document.createElement('canvas');canvas.width=800;canvas.height=600;
-        const ctx=canvas.getContext('2d'),gradient=ctx.createLinearGradient(0,0,800,600);
-        gradient.addColorStop(0,'#f7c677');gradient.addColorStop(1,'#ad728b');ctx.fillStyle=gradient;ctx.fillRect(0,0,800,600);
-        ctx.fillStyle='#fff4d7';ctx.font='bold 64px sans-serif';ctx.fillText('TALMOOD',80,295);ctx.font='24px sans-serif';ctx.fillText('browser test photo',84,345);
-        return canvas.toDataURL('image/png').split(',')[1];
-      });
-      await page.locator('#wbFile').setInputFiles({name:'band-test.png',mimeType:'image/png',buffer:Buffer.from(imageData,'base64')});
-      await page.waitForFunction(()=>!!auditState.whiteboard.composer?.image&&!auditState.whiteboard.composer.processing);
-      await page.locator('#wbText').fill('오늘의 한 장 🎸');
-      await page.locator('[data-act="wbcolor"][data-color="pink"]').click();
-      await page.locator('[data-act="wbsave"]').click();
-      await page.waitForFunction(()=>auditState.whiteboard.composer===null);
-      assert.equal(await page.locator('.wb-post').count(),2);
-      await page.locator('.wb-wall').scrollIntoViewIfNeeded();
-      await page.evaluate(()=>window.scrollBy(0,document.querySelector('.wb-wall').getBoundingClientRect().top-document.querySelector('header').offsetHeight-12));
-      await page.locator('.wb-wall').screenshot({path:new URL(`${width}-whiteboard.png`,artifacts).pathname,animations:'disabled'});
-      await page.evaluate(()=>{auditState.whiteboard.imageCache={};mockEmit();});
-      await page.locator('[data-act="wbphoto"]').click();
-      await page.locator('.wb-full-photo').waitFor();
-      for(let i=0;i<4;i++){await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>!!document.activeElement.closest('.modal')),true);}
-      await page.locator('.wb-photo-modal [data-act="wbcomments"]').click();
-      await page.locator('#wbCommentText').fill('사진 좋다!');
-      await page.locator('[data-act="wbcommentsave"]').click();
-      await page.waitForFunction(()=>auditState.whiteboard.thread?.draft.text===''&&!auditState.whiteboard.thread.saving);
-      const photoPostId=await page.evaluate(()=>auditState.whiteboard.thread.id);
-      assert.equal(await page.locator('.wb-comment').count(),1);
-      await page.keyboard.press('Escape');
-      await page.locator('[data-act="wbfilter"][data-filter="photo"]').click();
-      assert.equal(await page.locator('.wb-post').count(),1);
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'whiteboard fits screen');
-      await page.locator('[data-act="wbdelete"]').click();
-      await page.waitForFunction(()=>auditState.whiteboard.deleting===null&&Object.keys(auditDB.whiteboard.images).length===0);
-      assert.equal(await page.evaluate(id=>auditDB.whiteboard.comments[id],photoPostId),undefined);
-      assert.equal(await page.locator('.wb-post').count(),0);
-      await page.locator('[data-act="wbfilter"][data-filter="all"]').click();
-      assert.equal(await page.locator('.wb-post').count(),1);
-      const measurements=[];
-      for(const view of ['month','week','day','setup','participate','results','assign','detail']){
-        await page.evaluate(v=>auditShow(v),view);
-        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-        const m=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-innerWidth,header:document.querySelector('header').offsetHeight,gridTop:document.querySelector('.grid-touch')?.getBoundingClientRect().top}));
-        assert.ok(m.overflow<=1,`${width} ${view} overflow ${m.overflow}`);measurements.push({view,...m});
-      }
-      await page.evaluate(()=>auditShow('participate'));
-      await page.locator('.participant-status summary').click();
-      await page.locator('[data-act="pickmember"][data-uid="b"]').click();
-      assert.equal(await page.locator('[data-act="pickme"]').inputValue(),'a');
-      assert.equal(await page.locator('[data-cell]').count(),0);
-      await page.locator('[data-act="previewclose"]').click();
-      await page.locator('.range-input summary').click();
-      await page.locator('#availabilityDate').selectOption('2026-09-11');
-      await page.locator('#availabilityFrom').selectOption('28:30');
-      await page.locator('#availabilityTo').selectOption('33:00');
-      assert.equal(await page.locator('#availabilityFrom option:checked').textContent(),'다음날 04:30');
-      assert.equal(await page.locator('#availabilityTo option:checked').textContent(),'다음날 09:00');
-      await page.locator('[data-act="availrange"][data-mode="add"]').click();
-      await page.waitForFunction(()=>!auditState.projectWriting&&Object.keys(auditDB.projects.BAND.avail.a||{}).length===9);
-      await page.locator('[data-act="projectundo"]').click();
-      await page.waitForFunction(()=>!auditState.projectWriting&&Object.keys(auditDB.projects.BAND.avail.a||{}).length===0);
-      const first=page.locator('[data-cell]').first();await first.focus();
-      const initial=await first.getAttribute('data-slot');await page.keyboard.press('ArrowDown');
-      assert.notEqual(await page.evaluate(()=>document.activeElement.dataset.slot),initial);
-      await page.keyboard.press('Space');
-      await page.waitForFunction(()=>!auditState.projectWriting&&Object.keys(auditDB.projects.BAND.avail.a||{}).length===1);
-      await page.screenshot({path:new URL(`${width}-participate.png`,artifacts).pathname,animations:'disabled'});
+    await t.until(() => song('겨울 바다') && members(song('겨울 바다')).length === 2, '시트에서 복사한 표를 그대로 붙여 넣는다');
+    assert.deepEqual(members(song('작은 불빛')), ['새미', '아라솔']); assert.equal(song('곡'), undefined, '제목 줄은 곡이 아니다'); await t.fits('설정');
+    // 표는 처음부터 펼쳐져 있다. 접으면 다시 그려도, 다시 들어와도 접힌 채다
+    const table = page.locator('.mx-w').first(), fold = page.locator('[data-act="tablefold"]').first(), cell = page.locator('.mx-w td.mx').first(), redraw = async name => { await t.remote({ 'projects/WINTER/config/name': name }); await page.waitForFunction(n => document.querySelector('[data-act="cfgname"]').value === n, name); };
+    await page.evaluate(() => document.activeElement.blur()); assert.ok(await table.isVisible(), '표가 바로 보인다'); const [sid, uid] = await cell.evaluate(x => [x.dataset.sid, x.dataset.uid]), on = () => !!config().matrix[sid]?.[uid], was = on(); await cell.click(); await t.until(() => on() !== was, '표에서 눌러 넣고 뺀다');
+    await fold.click(); assert.ok(!await table.isVisible(), '접힌다'); await redraw('겨울 공연 둘째 날'); assert.ok(!await table.isVisible(), '다시 그려도 접힌 채다'); await page.reload(); await fold.waitFor(); assert.ok(!await table.isVisible(), '다시 들어와도 접힌 채다'); await fold.click(); assert.ok(await table.isVisible(), '다시 펼친다'); await redraw('겨울 공연'); assert.ok(await table.isVisible());
+  } },
 
-      await page.evaluate(()=>auditShow('day'));
-      await page.locator('[data-act="wkslot"][data-min="1710"][data-col="d"]').click();
-      await page.locator('#aggPName').fill('연습자');
-      await page.locator('#aggPTo').selectOption('1980');
-      await page.evaluate(()=>{window.originalInput=document.querySelector('#aggPName');mockEmit();});
-      await page.keyboard.press('Tab');
-      assert.equal(await page.locator('#aggPName').inputValue(),'연습자');
-      assert.equal(await page.evaluate(()=>originalInput===document.querySelector('#aggPName')),true);
-      await page.evaluate(()=>mockControl.fail=true);
-      await page.locator('[data-act="aggeditsave"]').click();
-      await page.waitForFunction(()=>!!auditState.aggEdit?.error&&!auditState.aggEdit.saving);
-      assert.equal(await page.locator('#aggPName').inputValue(),'연습자');
-      assert.equal(await page.evaluate(()=>Object.keys(auditDB.roomBoard).length),0);
-      await page.evaluate(()=>mockControl.fail=false);
-      await page.locator('[data-act="aggeditsave"]').click();
-      await page.waitForFunction(()=>auditState.aggEdit===null);
-      assert.equal(await page.evaluate(()=>Object.keys(auditDB.roomBoard['2026-09-11'].d).length),9);
-      await page.locator('[data-act="personaledit"]').first().click();
-      await page.locator('#aggPFrom').selectOption('1800');await page.locator('#aggPTo').selectOption('1830');
-      await page.locator('[data-act="aggeditsave"]').click();await page.waitForFunction(()=>auditState.aggEdit===null);
-      assert.equal(await page.evaluate(()=>Object.values(auditDB.roomBoard['2026-09-11'].d).filter(v=>v.연습자).length),1);
+  '동방 사용표': { widths: [1440, 390], async run(t) {
+    const { page } = t, guitar = () => t.data.roomBoard[TODAY]?.g || {}, cell = time => page.locator(`[data-act="bdcell"][data-col="g"][data-time="${time}"]`);
+    await page.locator('summary[aria-label="더 보기"]').first().click(); await page.locator('[data-act="dayboard"]').click(); await page.locator('#bdName').fill('가람');
+    await cell('20:00').scrollIntoViewIfNeeded(); const top = await page.locator('.bd-scroll').evaluate(x => x.scrollTop);
+    if (t.phone) await cell('20:00').click();
+    else { const a = await t.box(cell('20:00')), b = await t.box(cell('21:30')); await t.drag([a.x + 20, a.y + 10], [b.x + 20, b.y + 10]); }
+    await t.until(() => guitar()[t.phone ? '20:00' : '21:30']?.['가람'], '누르거나 훑어서 적는다'); await page.waitForTimeout(350);
+    assert.equal(await page.locator('.bd-scroll').evaluate(x => x.scrollTop), top, '저장한 뒤에도 보던 자리에 있다'); await t.shot('board');
+    await page.locator('[data-act="bderase"]').click(); await cell('20:00').click(); await t.until(() => !guitar()['20:00'], '지우개로 칸을 비운다');
+    await page.locator('[data-act="bdundo"]').click(); await t.until(() => guitar()['20:00'], '되돌린다'); await t.fits('동방 사용표');
+  } },
 
-      await page.locator('[data-act="wkslot"][data-min="1200"][data-col="reh"]').click();
-      assert.equal(await page.locator('#aggEditDate').inputValue(),'2026-09-11');
-      await page.locator('#aggEditProject').selectOption('OTHER');
-      assert.equal(await page.locator('#aggEditDate').inputValue(),'2026-09-11');assert.equal(await page.locator('#aggEditFrom').inputValue(),'1200');
-      for(let i=0;i<20;i++){await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>!!document.activeElement.closest('.modal')),true);}
-      await page.screenshot({path:new URL(`${width}-edit.png`,artifacts).pathname,animations:'disabled'});
-      await page.keyboard.press('Escape');
-      await page.locator('.wk-ev[data-act="aggedit"]').first().click();
-      await page.locator('[data-act="agggotoday"]').click();
-      await page.waitForFunction(()=>auditState.aggEdit===null&&auditState.aggView==='day');
-      await page.locator('.wk-head.reh').click();
-      await page.locator('#bdName').fill('다른연습자');
-      await page.locator('[data-act="bdcell"][data-col="g"][data-time="32:30"]').click();
-      await page.waitForFunction(()=>!auditState.bdBusy&&!!auditDB.roomBoard['2026-09-11']?.g?.['32:30']);
-      await page.locator('[data-act="bdundo"]').click();
-      await page.waitForFunction(()=>!auditState.bdBusy&&!auditDB.roomBoard['2026-09-11']?.g?.['32:30']?.다른연습자);
-      await page.screenshot({path:new URL(`${width}-board.png`,artifacts).pathname,animations:'disabled'});
-      await page.keyboard.press('Escape');
-      for(const view of ['agenda','month']){
-        await page.evaluate(v=>auditShow(v),view);
-        await page.locator('[data-act="wkslot"]').first().focus();
-        await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowRight');
-      }
-      await page.evaluate(()=>auditShow('day'));
-      await page.locator('[data-act="aggdate"]').fill('2026-09-12');
-      await page.locator('[data-act="aggadd"]').click();
-      assert.equal(await page.locator('#aggPDate, #aggEditDate').inputValue(),'2026-09-12');
-      await page.keyboard.press('Escape');
-      // A personal-only calendar must stay usable and export the whole 24-hour timeline.
-      await page.evaluate(()=>{auditDB.projects={};auditState.index={};auditState.aggDay='2026-09-11';auditState.aggMember='';auditState.aggProject='';mockEmit();});
-      assert.equal(await page.locator('[data-act="personaledit"]').count(),1);
-      await page.locator('.agg-share summary').click();
-      assert.equal(await page.locator('[data-act="aggpng"]').isEnabled(),true);
-      const downloadPromise=page.waitForEvent('download');
-      await page.locator('[data-act="aggpng"]').click();
-      const download=await downloadPromise;
-      const pngPath=new URL(`${width}-personal-calendar.png`,artifacts).pathname;
-      await download.saveAs(pngPath);
-      const png=await readFile(pngPath);
-      assert.equal(png.subarray(1,4).toString(),'PNG');
-      assert.ok(png.readUInt32BE(20)>2000,'PNG includes the full timeline, including early morning');
-      assert.deepEqual(errors,[]);
-      report.push({width,measurements,flows:'calendar-first, whiteboard post + photo + retry + live draft + filter + delete + viewer, preview, range + undo, keyboard, personal move, project switch, modal focus, board + undo, focused date, personal-only calendar + PNG'});
-      console.log(`PASS ${width}px: all eight views and interaction flows`);
-    }catch(error){if(errors.length)console.error(errors);await page.screenshot({path:new URL(`${width}-failure.png`,artifacts).pathname,fullPage:true});throw error;}
-    finally{await page.close();}
+  '화이트보드': { widths: [1440, 390], path: '#board', async run(t) {
+    const { page } = t, posts = () => Object.entries(t.data.whiteboard.posts), n = posts().length;
+    await page.locator('.wb-open').click(); await page.locator('#wbName').fill('하늘'); await page.locator('#wbText').fill('오늘도 합주 잘하고 갑니다 :)');
+    await page.evaluate(() => { window.kept = document.querySelector('#wbText'); }); await t.remote({ 'whiteboard/posts/later': { name: '새미', text: '저도요', color: 'mint', createdAt: 1 } }); await page.waitForTimeout(120);
+    assert.ok(await page.evaluate(() => window.kept === document.querySelector('#wbText')), '새 글이 올라와도 쓰던 글은 그대로다');
+    await t.offline(true); await page.locator('[data-act="wbsave"]').click(); await page.locator('#wb-composer [role="alert"]').waitFor();
+    assert.equal(await page.locator('#wbText').inputValue(), '오늘도 합주 잘하고 갑니다 :)'); assert.equal(posts().length, n + 1);
+    await t.offline(false); await page.locator('[data-act="wbsave"]').click(); await t.until(() => posts().length === n + 2, '다시 누르면 올라간다');
+    const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#ad728b'; x.fillRect(0, 0, 800, 600); return c.toDataURL('image/png').split(',')[1]; });
+    await page.locator('.wb-open').click(); await page.locator('#wbFile').setInputFiles({ name: 'band.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await page.locator('#wb-composer img').first().waitFor(); await page.locator('#wbText').fill('오늘의 한 장'); await page.locator('[data-act="wbcolor"][data-color="pink"]').click(); await page.locator('[data-act="wbsave"]').click();
+    await t.until(() => posts().length === n + 3, '사진을 올린다'); const [photo] = posts().find(([, p]) => p.text === '오늘의 한 장'); assert.ok(t.data.whiteboard.images[photo]);
+    await page.locator('[data-act="wbfilter"][data-filter="photo"]').click(); assert.equal(await page.locator('.wb-post').count(), 1); await t.fits('화이트보드'); await t.shot('whiteboard');
+    await page.locator('[data-act="wbphoto"]').click(); await page.locator('.wb-full-photo').waitFor(); await page.locator('.wb-photo-modal [data-act="wbcomments"]').click();
+    await page.locator('#wbCommentText').fill('사진 좋다!'); await page.locator('[data-act="wbcommentsave"]').click(); await t.until(() => Object.keys(t.data.whiteboard.comments?.[photo] || {}).length === 1, '댓글을 단다');
+    for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); assert.ok(await page.evaluate(() => !!document.activeElement.closest('.modal')), '창 안에서만 Tab이 돈다'); }
+    await page.keyboard.press('Escape'); await page.locator('[data-act="wbdelete"]').first().click();
+    await t.until(() => !t.data.whiteboard.posts[photo] && !t.data.whiteboard.images?.[photo] && !t.data.whiteboard.comments?.[photo], '글을 지우면 사진과 댓글도 함께 지워진다');
+  } },
+
+  '폰의 뒤로 가기': { widths: [390], async run(t) {
+    const { page } = t, modal = page.locator('#modal-host .modal'), pop = page.locator('.pop'), gone = l => l.waitFor({ state: 'detached' });
+    const inApp = message => assert.ok(page.url().startsWith(t.url), message);
+    await page.goto('about:blank'); await page.goto(t.url); await page.locator('.agenda-event').first().waitFor();   // 단체방에서 링크를 막 연 상태
+    await page.locator('[data-act="aggadd"]').click(); await modal.waitFor(); await page.goBack(); await gone(modal); inApp('창이 떠 있으면 앱을 나가지 않고 창만 닫는다');
+    await page.locator('.agenda-event').first().click(); await pop.waitFor(); await page.goBack(); await gone(pop); inApp('아래에서 올라온 작은 창도 같다');
+    await page.locator('.agenda-event').first().click(); await pop.locator('[data-act="popedit"]').click(); await modal.waitFor(); await gone(pop); await page.goBack(); await gone(modal); inApp('작은 창에서 연 큰 창도 한 번에 닫힌다');
+    await page.locator('[data-act="aggadd"]').click(); await modal.locator('.modal-x').click(); await gone(modal); await page.waitForTimeout(200);
+    await page.locator('[data-act="hometab"][data-tab="projects"]').click(); await page.locator('.project-open').first().waitFor(); await page.goBack(); await page.locator('.agenda-event').first().waitFor(); inApp('탭은 앞서 본 곳으로');
+    const view = v => page.locator(`[data-act="aggview"][data-v="${v}"]`).click(), at = async (hash, message) => { await page.waitForURL(u => u.hash.startsWith(hash), { timeout: 3000 }).catch(() => {}); assert.ok(new URL(page.url()).hash.startsWith(hash), `${message}: ${page.url()}`); };
+    await view('week'); await page.locator('.tl-pin [data-act="agggotoday"]').first().click(); await at('#day', '요일을 누르면 그날로 간다'); await page.goBack(); await at('#week', '하루에서 뒤로 가면 보던 주로'); await page.goBack(); await at('#agenda', '보기를 바꾼 것도 뒤로 가기로 돌아온다');
+    await page.locator('.agenda-event').first().click(); await pop.locator('[data-act="agggotoday"]').click(); await gone(pop); await at('#day', '작은 창에서 시간표로'); await page.waitForTimeout(150); await page.reload(); await page.locator('.tl .wk-day').first().waitFor(); await page.waitForTimeout(200); await at('#day', '새로고침해도 보던 하루가 나온다'); await page.goBack(); await at('#agenda', '작은 창을 거쳐 가도 한 번에 돌아온다'); assert.equal(await pop.count(), 0);
+    await page.goBack(); await page.waitForURL('about:blank');   // 직접 닫은 창은 기록에 남지 않아서 한 번에 나간다
+    await page.goto(t.url); await page.locator('.agenda-event').first().waitFor(); await page.locator('[data-act="aggadd"]').click(); await page.locator('#qTitle').fill('회식'); await page.goBack(); await gone(modal);
+    await page.locator('.toast button', { hasText: '다시 열기' }).click(); await modal.waitFor(); assert.equal(await page.locator('#qTitle').inputValue(), '회식', '적던 창을 실수로 닫아도 되살린다');
+    await page.reload(); await page.locator('.agenda-event').first().waitFor(); await page.waitForTimeout(200); await page.goBack(); await page.waitForURL('about:blank');   // 창을 연 채 새로 고쳐도 남는 칸이 없다
+    // 창을 닫으며 기록을 걷는 사이에 다른 것을 누른다. 이름을 고치다 바로 다른 이름을 누르면 그렇게 된다
+    const chip = page.locator('.mc[data-act="memberedit"]:not(.gh)').first(), edit = page.locator('#mName'), num = page.locator('#genNum'), meanwhile = sel => page.evaluate(q => { history.back = () => { delete history.back; history.back(); document.querySelector(q).click(); }; }, sel);
+    await page.goto(`${t.url}#members`); await chip.click(); await edit.waitFor(); await meanwhile('[data-act="gennew"]'); await page.keyboard.press('Escape'); await num.waitFor(); await page.waitForTimeout(250);
+    await page.keyboard.press('Escape'); await gone(num); await page.waitForTimeout(250); inApp('닫는 사이에 연 창을 닫아도 앱을 나가지 않는다'); await page.goBack(); await page.waitForURL('about:blank');
+    await page.goto(`${t.url}#members`); await chip.click(); await edit.waitFor(); await meanwhile('[data-act="hometab"][data-tab="projects"]'); await page.keyboard.press('Escape'); await page.locator('.project-open').first().waitFor(); await page.waitForTimeout(250); await at('#projects', '닫는 사이에 누른 탭'); await page.goBack(); await chip.waitFor(); await at('#members', '닫는 사이에 탭을 눌러도 뒤로 가면 보던 곳으로');
+  } },
+
+  '폰에서 길게 누르기': { widths: [390], path: '#week/' + TODAY, async run(t) {
+    const { page } = t, event = () => t.data.events.e1, block = page.locator('.wk-ev', { hasText: '운영진 회의' }), was = event().start, last = day(6);
+    const look = (left, top) => page.evaluate(([l, y]) => { document.querySelector('.tl-sc').scrollLeft = l; scrollTo(0, y); }, [left, top]).then(() => page.waitForTimeout(250)), y = () => page.evaluate(() => scrollY);
+    await block.waitFor(); if (safari) return;
+    const hour = new Date(was).getHours() * 60; await t.remote({ 'events/e1/start': new Date(`${last}T20:00`).getTime(), 'events/e1/end': new Date(`${last}T21:00`).getTime() }); await page.locator(`.wk-day[data-date="${last}"] .wk-ev`, { hasText: '운영진 회의' }).waitFor(); assert.ok(hour);
+    await look(9999, 220); const top = await y(), from = await t.box(block), c = [from.x + 20, from.y + 12];
+    await t.hold(c, [c[0] + 2, c[1] + 2]); await page.waitForTimeout(150); assert.equal(event().start, new Date(`${last}T20:00`).getTime(), '꾹 누르기만 하면 그 자리에 있다'); assert.equal(await y(), top, '누르는 동안 화면이 튀지 않는다');
+    await t.remote({ 'events/later': { title: '새로 생긴 일정', start: new Date(`${day(1)}T10:00`).getTime(), end: new Date(`${day(1)}T11:00`).getTime(), place: 'ext', people: {} } }); await page.waitForTimeout(150); assert.equal(await y(), top, '다른 사람이 바꿔도 화면이 튀지 않는다');
+    // 끝 요일에 놓은 일정은 놓은 뒤에도 보인다
+    await t.remote({ 'events/e1/start': new Date(`${day(4)}T20:00`).getTime(), 'events/e1/end': new Date(`${day(4)}T21:00`).getTime() }); await page.locator(`.wk-day[data-date="${day(4)}"] .wk-ev`, { hasText: '운영진 회의' }).waitFor();
+    await look(await page.evaluate(d => document.querySelector(`.wk-day[data-date="${d}"]`).offsetLeft - 60, day(4)), 220); const b = await t.box(block); await t.hold([b.x + 20, b.y + 12], [384, b.y + 12], 1300);
+    await t.until(() => new Date(event().start).getDate() === new Date(`${last}T00:00`).getDate(), '오른쪽 끝에 대고 있으면 끝 요일까지 넘어가 놓인다'); await page.waitForTimeout(250);
+    const seen = await block.boundingBox(); assert.ok(seen.x > 40 && seen.x + seen.width <= 391, `놓은 일정이 화면 안에 있다 ${JSON.stringify(seen)}`);
+    // 넘기는 도중에 다른 사람이 바꿔도 넘기던 것이 끊기지 않는다
+    const swipe = async change => {
+      await look(0, 220); const cdp = await page.context().newCDPSession(page), send = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y: 400 }] });
+      await send('touchStart', 340); for (let i = 1; i <= 12; i++) { await send('touchMove', 340 - i * 20); await page.waitForTimeout(16); if (i === 4 && change) await t.remote({ 'events/later/title': '바뀐 이름' }); }
+      await send('touchEnd'); await page.waitForTimeout(600); return page.evaluate(() => Math.round(document.querySelector('.tl-sc').scrollLeft));
+    };
+    const quiet = await swipe(false); assert.ok(quiet > 150, `넘어간다 ${quiet}`); assert.equal(await swipe(true), quiet, '넘기던 만큼 넘어간다'); await page.locator('.wk-ev', { hasText: '바뀐 이름' }).waitFor({ timeout: 2000 });
+  } },
+
+  '폰의 프로젝트': { widths: [390, 320], path: '?p=WINTER#results', async run(t) {
+    const { page } = t, rect = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }, sel), avail = () => JSON.stringify(t.data.projects.WINTER.avail);
+    await page.locator('.tile').first().waitFor(); assert.ok(await page.evaluate(() => Math.max(...[...document.querySelectorAll('.tiles>*')].map(x => x.getBoundingClientRect().height))) < 140, '곡 줄이 한 줄 높이다');
+    const board = '[data-act="resultsmode"][data-v="assign"]', was = await rect(board); await page.locator('[data-act="resultsmode"][data-v="final"]').click(); await page.locator('.fs-row').first().waitFor(); assert.deepEqual(await rect(board), was, '보드와 곡별 단추는 바꿔도 제자리에 있다');
+    await page.goto(`${t.url}?p=WINTER#detail`); await page.locator('.dt .bars').waitFor(); await page.evaluate(() => { document.querySelector('.tl-sc').scrollLeft = 9999; });
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.dtl-mbar')].every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), '표를 옆으로 넘겨도 이름과 비율이 보인다');
+    // 곡을 넣은 뒤에도 커서는 넣던 그룹에 있다
+    await page.goto(`${t.url}?p=WINTER#setup`); const add = page.locator('[data-addsong]').first(), group = await add.getAttribute('data-addsong'); await add.click(); await page.keyboard.type('봄비'); await page.keyboard.press('Enter');
+    await t.until(() => Object.values(t.data.projects.WINTER.config.songs).some(s => (s.name || s) === '봄비'), '곡이 들어간다'); await page.waitForTimeout(200); assert.equal(await page.evaluate(() => document.activeElement?.dataset?.addsong), group, '넣던 그룹에 커서가 남는다');
+    // 미끄러지는 화면을 멈추려고 댄 손가락은 안 되는 시간을 적거나 지우지 않는다
+    await page.goto(`${t.url}?p=WINTER#participate`); await page.locator('#meList .mc').first().click(); await page.locator('.wk-day').first().waitFor(); if (safari) return;
+    await page.setViewportSize({ width: t.width, height: 460 }); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(250); const before = avail(), stops = [];
+    for (let i = 0; i < 3; i++) { await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(250); await t.flick([200, 400], [200, 160]); await page.waitForTimeout(40); await t.flick([200, 300]); stops.push(await page.evaluate(() => scrollY)); await page.waitForTimeout(300); }
+    const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight); assert.ok(stops.every(y => y > 100 && y < end - 20), `미끄러지는 도중에 멈춘다 ${stops} / ${end}`);
+    assert.equal(avail(), before, `멈추기만 했는데 적혔다 ${stops}`);
+    // 칠하고 바로 또 칠한다. 누르는 사이에 앞의 저장이 끝나거나 다른 사람이 바꿔도 끊기지 않는다
+    await page.setViewportSize({ width: t.width, height: 640 }); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); const uid = await page.evaluate(() => localStorage.getItem('me_WINTER')), mine = () => JSON.stringify(t.data.projects.WINTER.avail[uid] || {});
+    const cols = await page.evaluate(() => [...document.querySelectorAll('.my .wk-day:not(.out):not(.ro)')].map(x => x.getBoundingClientRect()).filter(r => r.left > 40 && r.right < innerWidth).map(r => [r.left + r.width / 2, r.top + 30])), top = await page.evaluate(() => scrollY);
+    for (const [i, [x, y]] of [...cols, ...cols].slice(0, 4).entries()) { const last = mine(); await t.hold([x, y], [x, y + 60], 0, () => t.remote({ 'projects/WINTER/config/name': `겨울 공연 ${i}` })); await t.until(() => mine() !== last, `이어서 칠한 ${i + 1}번째가 적힌다`); }
+    assert.equal(await page.evaluate(() => scrollY), top, '칠하는 동안 화면이 넘어가지 않는다'); await page.locator('header', { hasText: '겨울 공연 3' }).waitFor({ timeout: 2000 });
+    // 눕힌 폰에서는 시간표가 화면 아래에 있다. 곡을 집어 아래 끝에 대면 거기까지 내려간다
+    await page.setViewportSize({ width: 704, height: 330 }); await page.goto(`${t.url}?p=WINTER&land=1#results`); const tile = page.locator('.tile', { hasText: '막차' }); await tile.waitFor(); await page.waitForTimeout(500);   // 처음에는 자료가 들어오는 대로 여러 번 다시 그린다
+    await tile.evaluate(x => x.scrollIntoView({ block: 'nearest', inline: 'center' })); await page.waitForTimeout(150);
+    const from = await t.box(tile); await t.hold([from.x + 24, from.y + 20], [300, 322], 900); assert.ok(await page.evaluate(() => scrollY) > 200, '집은 채 아래 끝에 대면 시간표로 내려간다');
+  } },
+
+  '폰의 동방 사용표': { widths: [390, 320], path: '#day/' + TODAY, async run(t) {
+    const { page } = t, drums = () => Object.keys(t.data.roomBoard[TODAY]?.d || {}).filter(time => t.data.roomBoard[TODAY].d[time]['가람']).sort(), cell = time => page.locator(`[data-act="bdcell"][data-col="d"][data-time="${time}"]`), mid = b => [b.x + b.width / 2, b.y + b.height / 2];
+    await page.locator('summary[aria-label="더 보기"]').first().click(); await page.locator('.menu[open] [data-act="dayboard"]').click(); await page.locator('#bdName').fill('가람'); await page.evaluate(() => document.activeElement.blur());
+    await cell('21:00').scrollIntoViewIfNeeded(); await page.waitForTimeout(150);
+    if (safari) await cell('16:00').click(); else await t.hold(mid(await t.box(cell('15:00'))), mid(await t.box(cell('20:00'))));
+    await t.until(() => drums().length, '적힌다'); if (!safari) assert.equal(drums().length, 11, `빠르게 훑어도 사이 칸이 빠지지 않는다 ${drums()}`);
+    const title = await page.locator('.dayboard-modal h2').textContent(), got = drums(), next = await t.box(page.locator('.dayboard-nav button').last()); await page.locator('.toast').waitFor(); assert.ok((await page.locator('.toast').boundingBox()).y > 420, '알림이 창 머리를 가리지 않는다'); await page.mouse.click(...mid(next)); await page.waitForTimeout(300);
+    assert.notEqual(await page.locator('.dayboard-modal h2').textContent(), title, '알림이 떠 있어도 다음 날로 넘어간다'); assert.deepEqual(drums(), got, '적고 바로 다음 날을 눌러도 적은 것이 남는다');
+    await page.setViewportSize({ width: 667, height: 320 }); await page.waitForTimeout(200); const x = await page.locator('.dayboard-modal .modal-x').boundingBox(); assert.ok(x.y >= 0 && x.y + x.height <= 320, '폰을 눕혀도 닫기 단추가 보인다');
+    const seen = () => page.evaluate(() => { const top = document.querySelector('.bd-th').getBoundingClientRect().bottom; return [Math.round(document.querySelector('.dayboard-modal').scrollTop), [...document.querySelectorAll('.bd-table tbody tr')].filter(r => { const q = r.getBoundingClientRect(); return q.top >= top - 1 && q.bottom <= innerHeight; }).length]; });
+    const spot = await seen(), rooms = JSON.stringify(t.data.roomBoard); assert.ok(spot[1] >= 5, `폰을 눕혀도 시간 줄이 여러 줄 보인다 ${spot}`); await cell('18:00').click(); await t.until(() => JSON.stringify(t.data.roomBoard) !== rooms, '눕혀서도 적힌다'); await page.waitForTimeout(150); assert.deepEqual(await seen(), spot, '칸을 눌러도 보던 자리에 있다');
+  } },
+
+  '폰에서 적던 것': { widths: [390, 320], path: '#members', async run(t) {
+    const { page } = t, who = name => Object.values(t.data.members).find(m => m.name === name), tab = k => page.locator(`.m-tabs [data-tab="${k}"]`).click(), q = page.locator('#memberQ'), put = id => page.locator(`[data-for="${id}"]`);
+    await q.click(); await page.keyboard.type('하늘샘'); const chips = page.locator('.mb .mc:not(.gh)').filter({ visible: true }); await page.waitForTimeout(80);
+    assert.deepEqual([await chips.count(), await chips.first().locator('b').textContent()], [1, '하늘샘'], '맞는 사람만 남는다'); assert.ok((await t.box(chips.first())).y < 400, '자판 위에 보인다'); await t.fits('이름 찾기'); await t.shot('finding');
+    await page.keyboard.press('Enter'); assert.notEqual(await page.evaluate(() => document.activeElement.id), 'memberQ', '자판의 찾기를 누르면 자판이 닫힌다');
+    await q.fill('없는이름'); await page.locator('#memberNone').waitFor(); await q.fill('');
+    await page.locator('#mbadd-train').click(); await page.keyboard.type('김하나, 김두리'); await page.evaluate(() => document.activeElement.blur()); await put('mbadd-train').waitFor(); await t.fits('넣기 단추'); await t.shot('typed');
+    await tab('projects'); await tab('members'); assert.equal(await page.locator('#mbadd-train').inputValue(), '김하나, 김두리', '다른 탭에 다녀와도 적던 이름이 남는다');
+    await put('mbadd-train').click(); await t.until(() => who('김하나') && who('김두리'), '넣기를 누르면 들어간다'); await put('mbadd-train').waitFor({ state: 'hidden' });
+    await page.locator('[data-act="gennew"]').first().click(); await page.locator('#genNum').waitFor(); await page.goBack(); await page.locator('#genNum').waitFor({ state: 'detached' }); assert.match(page.url(), /#members$/);
+    await tab('board'); await page.locator('.wb-open').click(); await page.locator('#wbText').fill('합주실 열쇠는 서랍에'); await page.reload(); await page.locator('#wbText').waitFor(); assert.equal(await page.locator('#wbText').inputValue(), '합주실 열쇠는 서랍에', '쓰던 글은 새로 불러와도 남는다');
+    await page.locator('[data-act="wbclose"]').click(); await page.reload(); await page.locator('.wb-open').waitFor(); assert.equal(await page.locator('#wbText').count(), 0, '그만둔 글은 다시 나오지 않는다');
+    await page.goto(`${t.url}?p=WINTER#setup`); const song = page.locator('[data-addsong]').first(); await song.fill('적다 만 곡'); await page.evaluate(() => document.activeElement.blur()); await t.remote({ 'members/m_ga/part': 'k' }); await page.waitForTimeout(150);
+    assert.equal(await song.inputValue(), '적다 만 곡', '곡 이름도 남는다'); await t.fits('곡 넣기'); await t.shot('song'); await put(await song.getAttribute('id')).click(); await t.until(() => Object.values(t.data.projects.WINTER.config.songs).some(x => x.name === '적다 만 곡'), '넣기를 누르면 곡이 들어간다');
+  } },
+
+  '폰의 메뉴와 긴 창': { widths: [320, 360, 390], path: '#week/' + TODAY, async run(t) {
+    const { page } = t, shown = page.locator('details.menu[open] > div'), gone = l => l.waitFor({ state: 'detached' });
+    const inside = async (l, name) => { const b = await t.box(l), v = page.viewportSize(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, `${t.width}px ${name}: 화면 밖 ${JSON.stringify(b)}`); };
+    const menus = async where => { const l = page.locator('.main details.menu > summary'); for (let i = 0; i < await l.count(); i++) { const name = `${where} ${await l.nth(i).textContent()}`; await l.nth(i).click(); await shown.waitFor(); await inside(shown, name); await page.goBack(); await gone(shown); } };
+    await page.locator('.wk-day').first().waitFor(); await menus('홈');
+    await page.locator('.main details.menu > summary').first().click(); await shown.waitFor(); await t.shot('menu'); const b = await t.box(shown); await page.touchscreen.tap(t.width / 2, b.y - 12); await gone(shown); assert.equal(await page.locator('.modal').count(), 0, '바깥을 누르면 메뉴만 닫힌다');
+    const x = page.locator('.modal .modal-x'), end = () => page.evaluate(() => { const b = document.querySelector('.modal-backdrop'); b.scrollTop = b.scrollHeight; });
+    await page.locator('[data-act="help"]').first().click(); await inside(x, '도움말 닫기'); await end(); await inside(x, '끝까지 내린 도움말 닫기'); await x.click(); await gone(page.locator('.modal'));
+    await page.locator('[data-act="aggadd"]').click(); for (const g of ['연습기수', '실기수', 'OB']) await page.locator('.q-groups button', { hasText: g }).click(); await page.evaluate(() => document.querySelector('.modal-backdrop').scrollTo(0, 0)); await inside(x, '사람이 많은 일정 창'); await page.goBack();
+    for (const tab of ['results', 'participate', 'detail', 'setup']) {
+      await page.goto(`${t.url}?p=WINTER#${tab}`); await page.locator('.main').first().waitFor(); const me = page.locator('#meList .mc').first(); if (await me.count()) { await me.click(); await page.locator('.tl.my').waitFor(); }
+      await menus(tab); await t.fits(tab);
+    }
+  } },
+
+  '폰의 하루': { widths: [390, 320], path: '#day/' + TODAY, async run(t) {
+    const { page } = t; await page.locator('.wk-day').first().waitFor(); await t.aligned('하루'); await t.fits('하루'); await t.shot('day');
+    assert.ok(await page.evaluate(() => { const l = [...document.querySelectorAll('.wk-day')]; return l.length === 6 && l.every(x => x.getBoundingClientRect().right <= innerWidth + 1); }), '합주와 다섯 연습 칸이 한 화면에 들어온다');
+  } },
+
+  '카톡 안에서': { widths: [390], userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S911N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36;KAKAOTALK 2410530', path: '?p=WINTER#results', async run(t) {
+    const { page } = t, modal = page.locator('.modal'), more = async act => { await page.locator('summary[aria-label="더 보기"]').first().click(); await page.locator(`[data-act="${act}"]`).click(); await modal.waitFor({ timeout: 15000 }); };
+    await page.locator('.tile').first().waitFor(); await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined }); Object.defineProperty(navigator, 'canShare', { value: undefined }); Object.defineProperty(navigator, 'clipboard', { value: undefined }); document.execCommand = () => false; });
+    const outside = modal.locator('a[href^="kakaotalk://web/openExternal?url="]');
+    await more('exportics'); assert.equal(decodeURIComponent((await outside.getAttribute('href')).split('url=')[1]), page.url(), '받았다고 하지 않고 이 화면을 바깥 브라우저로 넘긴다'); await page.goBack();
+    await more('exportpng'); await page.locator('.pic[src^="data:image/png"]').waitFor(); assert.equal(await modal.locator('[data-act="picsave"]').count(), 0); assert.equal(await outside.count(), 1); await page.goBack();
+    await more('projtext'); assert.match(await page.locator('#handText').inputValue(), /새벽 세 시/, '복사가 막히면 글을 보여 준다'); await t.fits('카톡');
+  } },
+
+  '폰의 한 달': { widths: [390, 320], path: '#month/2026-09', async run(t) {
+    const { page } = t, cells = page.locator('.agg-cell');
+    await cells.first().waitFor(); await t.fits('월'); await t.shot('month');
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.agg-cell')].slice(0, 7).every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; })), '일곱 요일이 한 화면에 들어온다');
+    await page.locator(`.agg-cell[data-date="${day(4)}"]`).click(); await page.locator('.agenda-day').first().waitFor();
+    assert.match(await page.locator('.agenda-day-head').first().textContent(), /9\/11/, '날짜를 누르면 그날 목록이 열린다');
+    await page.goBack(); await cells.first().waitFor(); assert.match(page.url(), /#month\/2026-09$/, '뒤로 가면 다시 달력');
+  } },
+
+  '폰에서 그림 보내기': { widths: [390], async run(t) {
+    const { page } = t, pic = page.locator('.pic');
+    for (const [path, act, wide] of [['#month/2026-09', 'aggpng', 2000], ['?p=WINTER#results', 'exportpng', 1000]]) {
+      await page.goto(t.url + path); await page.locator('.agg-cell,.tile').first().waitFor();
+      await page.evaluate(() => { navigator.canShare = x => x.files?.[0]?.type === 'image/png'; navigator.share = async x => { window.sent = [x.files[0].name, x.files[0].size]; }; });
+      await page.locator('summary[aria-label="더 보기"]').first().click(); await page.locator(`[data-act="${act}"]`).click(); await pic.waitFor({ timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('.pic')?.naturalWidth > 0); const w = await pic.evaluate(x => x.naturalWidth); assert.ok(w >= wide, `${act}: 폰에서도 넓은 그림이다 ${w}`);
+      await page.locator('[data-act="picshare"]').click(); const [name, size] = await page.waitForFunction(() => window.sent).then(x => x.jsonValue()); assert.match(name, /\.png$/); assert.ok(size > 10000, '그림 파일을 그대로 넘긴다');
+      const wait = page.waitForEvent('download', { timeout: 8000 }); await page.locator('[data-act="picsave"]').click(); assert.match((await wait).suggestedFilename(), /\.png$/);
+      await t.fits('그림 창'); if (act === 'aggpng') await t.shot('picture'); await page.goBack(); await pic.waitFor({ state: 'detached' });
+    }
+  } },
+
+  '글과 그림으로 내보내기': { widths: [1440], async run(t) {
+    const { page } = t, more = () => page.locator('summary[aria-label="더 보기"]').first().click();
+    const download = async act => { await more(); const wait = page.waitForEvent('download', { timeout: 15000 }); await page.locator(`[data-act="${act}"]`).click(); const path = `${artifacts}${act}.png`; await (await wait).saveAs(path); const png = await readFile(path); assert.equal(png.subarray(1, 4).toString(), 'PNG'); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
+    await page.locator('.wk-ev').first().waitFor(); await more(); await page.locator('[data-act="aggtext"]').click(); await page.waitForTimeout(100);
+    if (safari) assert.match(await t.toast(), /복사했습니다/); else assert.match(await page.evaluate(() => navigator.clipboard.readText()), /모닥불/);   // 사파리는 테스트가 클립보드를 읽게 두지 않는다
+    const [w, h] = await download('aggpng'); assert.ok(w > 1500 && h > 1000, `시간표 전체가 들어간다 ${w}x${h}`);
+    await page.goto(`${t.url}?p=WINTER#results`); await page.locator('.tile').first().waitFor(); await download('exportpng');
+  } },
+};
+
+const only = process.argv[2], jobs = Object.entries(flows).filter(([name]) => !only || name.includes(only)).flatMap(([name, flow]) => flow.widths.map(width => ({ name, width, ...flow })));
+let failed = 0;
+async function worker() {
+  for (let job; (job = jobs.shift());) {
+    const started = Date.now(); let t;
+    try { t = await open(job.width, job.path, job.userAgent); await job.run(t); await t.close(); console.log(`PASS ${job.name} ${job.width}px (${((Date.now() - started) / 1000).toFixed(1)}s)`); }
+    catch (error) { failed++; console.error(`FAIL ${job.name} ${job.width}px\n  ${String(error.stack || error).split('\n').slice(0, 24).join('\n  ')}`); await t?.shot(`실패-${job.name.replaceAll(' ', '-')}`).catch(() => {}); await t?.close().catch(() => {}); }
   }
-  await writeFile(new URL('report.json',artifacts),JSON.stringify(report,null,2));
-}finally{await browser.close();}
+}
+await Promise.all(Array.from({ length: 4 }, worker));
+await browser.close();
+if (failed) { console.error(`${failed}개 실패`); process.exit(1); }

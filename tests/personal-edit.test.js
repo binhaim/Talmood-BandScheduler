@@ -16,7 +16,7 @@ function createApp(board={}){
   const writes=[],transactions=[],messages=[],elements={},storage=new Map(),control={fail:false,gate:null,beforeWrite:null,beforeTransaction:null};
   const database={roomBoard:clone(board)};
   const context=vm.createContext({
-    document:{getElementById:id=>elements[id]||null},console:{error(){}},
+    document:{getElementById:id=>elements[id]||null},window:{matchMedia:()=>({matches:true})},console:{error(){}},
     localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
     confirm:()=>true,mockToast:message=>messages.push(message),mockFirebase:{
       ref:(_db,path='')=>path,get:async path=>({val:()=>{
@@ -41,8 +41,8 @@ function createApp(board={}){
       },
     },
   });
-  vm.runInContext(`${source}\nFB=mockFirebase;render=()=>{};doRender=()=>{};toast=mockToast;globalThis.app={
-    state,openAggregateCreate,changeAggregateCreateProject,viewAggregateEdit,syncAggregateEditDraft,
+  vm.runInContext(`${source}\nFB=mockFirebase;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=mockToast;globalThis.app={
+    state,openQuickAdd,rosterChanged,viewAggregateEdit,syncAggregateEditDraft,
     openPersonalEdit,handlePersonalChange,saveAggregateEdit,deleteAggregateEdit,bdCommitActions,bdUndo,bdMonthPersonal
   };`,context);
   const app=context.app;
@@ -56,27 +56,15 @@ function project(app,pid,overrides={}){
   app.database.projects=app.database.projects||{};app.database.projects[pid]=clone(app.state.allSched[pid]);
 }
 function personalDraft(app,{date='2026-09-11',from=1200,to=1290,name='가람',col='d'}={}){
-  app.openAggregateCreate({date,min:from,col});Object.assign(app.state.aggEdit,{pName:name,pTo:to});
+  app.state.members={m1:{name,tier:'main',part:col}};app.rosterChanged();
+  app.openQuickAdd({date,min:from,col});Object.assign(app.state.aggEdit,{people:['m1'],to});
 }
 function editEvent(app,col='d',from=1200,to=1260){
   app.openPersonalEdit({dataset:{srcDate:'2026-09-11',col,startMin:String(from),endMin:String(to)}});
 }
 
-test('changing rehearsal project keeps supported date, overnight start, duration and room',()=>{
-  const app=createApp();project(app,'A');project(app,'B');
-  app.openAggregateCreate({date:'2026-09-11',min:1710,col:'reh'});
-  Object.assign(app.state.aggEdit,{end:'2026-09-12T06:30',ext:true});
-  app.changeAggregateCreateProject('B');
-  assert.equal(app.state.aggEdit.start,'2026-09-12T04:30');assert.equal(app.state.aggEdit.end,'2026-09-12T06:30');
-  assert.equal(app.state.aggEdit.ext,true);assert.equal(app.state.aggEdit.notice,'');
-  project(app,'SHORT',{startDate:'2026-09-20',endDate:'2026-09-20'});
-  app.changeAggregateCreateProject('SHORT');
-  assert.match(app.state.aggEdit.notice,/조정/);assert.equal(app.state.aggEdit.start,'2026-09-20T09:00');
-  assert.equal(app.state.aggEdit.end,'2026-09-20T11:00');
-});
-
 test('every personal input including a cleared date is captured without replacing the draft',()=>{
-  const app=createApp();personalDraft(app);const draft=app.state.aggEdit;
+  const app=createApp({'2026-09-11':{d:{'20:00':{가람:1}}}});editEvent(app,'d',1200,1230);const draft=app.state.aggEdit;
   Object.assign(app.elements,{aggPName:{value:'한글 작성 중'},aggPCol:{value:'g'},aggPDate:{value:''},aggPFrom:{value:'1710'},aggPTo:{value:'1800'}});
   app.syncAggregateEditDraft();
   assert.equal(app.state.aggEdit,draft);
@@ -87,8 +75,8 @@ test('failed personal range save is one atomic write, retains form, and retries 
   const app=createApp({'2026-09-11':{d:{'20:00':{동료:7}}}});personalDraft(app);const draft=app.state.aggEdit;
   app.control.fail=true;await app.saveAggregateEdit();
   assert.equal(app.writes.length,1);assert.equal(Object.keys(app.writes[0].updates).length,3);
-  assert.equal(app.state.aggEdit,draft);assert.equal(draft.pName,'가람');assert.equal(draft.saving,false);
-  assert.match(draft.error,/입력 내용/);assert.deepEqual(plain(app.state.roomBoardData),{'2026-09-11':{d:{'20:00':{동료:7}}}});
+  assert.equal(app.state.aggEdit,draft);assert.deepEqual(plain(draft.people),['m1']);assert.equal(draft.saving,false);
+  assert.match(draft.error,/저장하지 못했습니다/);assert.deepEqual(plain(app.state.roomBoardData),{'2026-09-11':{d:{'20:00':{동료:7}}}});
   assert.ok(app.messages.every(message=>!/적었습니다/.test(message)));
   app.control.fail=false;await app.saveAggregateEdit();
   assert.equal(app.state.aggEdit,null);assert.equal(app.state.roomBoardData['2026-09-11'].d['20:00'].동료,7);
@@ -151,7 +139,7 @@ test('eraser range is atomic and undo refuses to overwrite a later edit of a tou
 
 test('rehearsal save and delete failures keep the editable draft and server success is required',async()=>{
   const app=createApp();project(app,'A');
-  app.openAggregateCreate({date:'2026-09-11',min:1200,col:'reh'});const draft=app.state.aggEdit;
+  const draft=app.state.aggEdit={isNew:true,pid:'A',sid:'song',start:'2026-09-11T20:00',end:'2026-09-11T20:30',ext:false};
   app.control.fail=true;await app.saveAggregateEdit();
   assert.equal(app.state.aggEdit,draft);assert.equal(draft.saving,false);assert.match(draft.error,/저장하지/);
   assert.ok(app.messages.every(message=>!/추가했습니다/.test(message)));

@@ -7,6 +7,7 @@
   },
   "scripts": {
     "check": "node --check calendar/calendar.js && node --check calendar/generate.js && node --check whiteboard-core.js && node --check whiteboard-ui.js",
+    "preview": "node tests/preview-server.mjs",
     "generate:feeds": "node calendar/generate.js",
     "test": "node --test calendar/*.test.js tests/*.test.js",
     "test:browser": "node tests/browser-smoke.mjs",

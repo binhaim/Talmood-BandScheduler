@@ -32,10 +32,10 @@ function renderComposer(composer) {
       </div>
       ${imageUrl ? `<div class="wb-attachment"><img src="${imageUrl}" alt="첨부할 사진 미리보기"><button type="button" class="wb-text-button" data-act="wbremoveimage">사진 삭제</button></div>` : ''}
       <div class="wb-composer-tools">
-        <div class="wb-file-field"><label for="wbFile" class="wb-file-label"><span aria-hidden="true">＋</span> ${imageUrl ? '사진 변경' : '사진 추가'}</label><input id="wbFile" name="wbFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-describedby="wbFileHint"><span id="wbFileHint" class="wb-file-hint">최대 10MB · 자동 압축 · GIF 첫 프레임</span></div>
+        <div class="wb-file-field"><label for="wbFile" class="wb-file-label">${imageUrl ? '사진 변경' : '사진 추가'}</label><input id="wbFile" name="wbFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-describedby="wbFileHint"><span id="wbFileHint" class="wb-file-hint">최대 10MB, 자동으로 줄입니다. GIF는 첫 장면만</span></div>
         <div class="wb-colors" role="group" aria-label="메모 색">${COLORS.map(([value, label]) => `<button type="button" class="wb-swatch wb-color-${value}" data-act="wbcolor" data-color="${value}" aria-label="${label}" title="${label}" aria-pressed="${color === value}"><span aria-hidden="true">${color === value ? '✓' : ''}</span></button>`).join('')}</div>
       </div>
-      <div class="wb-composer-bottom"><span class="wb-shared-hint">공용 게시판 · 누구나 삭제 가능</span><button type="button" class="btn wb-save" data-act="wbsave"${!hasContent || busy ? ' disabled' : ''}>${composer.saving ? '저장 중…' : '등록'}</button></div>
+      <div class="wb-composer-bottom"><span class="wb-shared-hint">누구나 보고 지울 수 있습니다</span><button type="button" class="btn wb-save" data-act="wbsave"${!hasContent || busy ? ' disabled' : ''}>${composer.saving ? '저장 중…' : '등록'}</button></div>
     </fieldset>
     ${composer.processing ? '<p class="wb-status" role="status">사진 처리 중…</p>' : ''}
     ${composer.error ? `<p class="wb-error" role="alert">${escape(composer.error)}</p>` : ''}
@@ -61,14 +61,14 @@ export function renderWhiteboard({posts = [], loading = false, error = '', compo
   return `<section class="wb-wall" aria-labelledby="wb-title">
     <div class="wb-header">
       <div><h2 id="wb-title">동방 화이트보드</h2></div>
-      <button type="button" class="btn wb-open" data-act="wbopen" aria-expanded="${!!composer}" aria-controls="wb-composer">＋ 작성</button>
+      <button type="button" class="btn wb-open" data-act="wbopen" aria-expanded="${!!composer}" aria-controls="wb-composer">글 남기기</button>
     </div>
     <div class="wb-board">
       ${composer ? renderComposer(composer) : ''}
       <div class="wb-toolbar"><div class="wb-filter" role="group" aria-label="화이트보드 보기"><button type="button" data-act="wbfilter" data-filter="all" aria-pressed="${filter !== 'photo'}">모두</button><button type="button" data-act="wbfilter" data-filter="photo" aria-pressed="${filter === 'photo'}">사진만</button></div></div>
       ${error ? `<div class="wb-error" role="alert">${escape(error)} <button type="button" class="wb-text-button" data-act="wbretry">재시도</button></div>` : ''}
       ${loading && !posts.length ? '<div class="wb-empty wb-loading" role="status"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><p>불러오는 중…</p></div>' : visible.length ? `<div class="wb-grid">${visible.map((post, index) => renderPost(post, index, imageCache, deleting)).join('')}</div>` : error ? '' : `<div class="wb-empty"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><h3>${filter === 'photo' ? '사진이 없습니다.' : '게시물이 없습니다.'}</h3></div>`}
-      ${loadMore || filtered.length > visible.length ? '<div class="wb-more"><button type="button" class="btn ghost" data-act="wbmore">더 보기 <span aria-hidden="true">↓</span></button></div>' : ''}
+      ${loadMore || filtered.length > visible.length ? '<div class="wb-more"><button type="button" class="btn ghost" data-act="wbmore">더 보기</button></div>' : ''}
     </div>
   </section>`;
 }
@@ -112,7 +112,7 @@ export function renderWhiteboardComments(thread, comments = [], imageUrl = '') {
       <fieldset${busy ? ' disabled' : ''}>
         <div class="wb-comment-name"><label for="wbCommentName">이름 <span>(선택)</span></label><input id="wbCommentName" name="wbCommentName" type="text" maxlength="24" autocomplete="nickname" placeholder="익명" value="${escape(draft.name || '')}"></div>
         <div class="wb-comment-input"><label for="wbCommentText">댓글</label><textarea id="wbCommentText" name="wbCommentText" rows="2" maxlength="500" placeholder="댓글 입력" aria-describedby="wbCommentCount">${escape(text)}</textarea><span id="wbCommentCount" class="wb-count">${text.length} / 500</span></div>
-        <div class="wb-comment-submit"><span class="wb-shared-hint">누구나 삭제 가능</span><button type="button" class="btn" data-act="wbcommentsave"${busy || !text.trim() ? ' disabled' : ''}>${thread.saving ? '등록 중…' : '등록'}</button></div>
+        <div class="wb-comment-submit"><span class="wb-shared-hint">누구나 지울 수 있습니다</span><button type="button" class="btn" data-act="wbcommentsave"${busy || !text.trim() ? ' disabled' : ''}>${thread.saving ? '등록 중…' : '등록'}</button></div>
       </fieldset>
       ${draft.error ? `<p class="wb-error" role="alert">${escape(draft.error)}</p>` : ''}
     </div>

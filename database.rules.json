@@ -44,6 +44,74 @@
           }
         }
       }
+    },
+    "members": {
+      ".read": true,
+      "$memberId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['name', 'tier'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+        },
+        "tier": {
+          ".validate": "newData.val() === 'train' || newData.val() === 'main' || newData.val() === 'ob'"
+        },
+        "gen": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
+        },
+        "part": {
+          ".validate": "newData.isString() && newData.val().matches(/^[dgbkv]$/)"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "gens": {
+      ".read": true,
+      "$gen": {
+        ".write": true,
+        ".validate": "$gen.matches(/^(train|main|ob)_[1-9][0-9]?[0-9]?$/) && newData.isNumber()"
+      }
+    },
+    "events": {
+      ".read": true,
+      "$eventId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['title', 'start', 'end', 'place'])",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "people": {
+          "$memberId": {
+            ".validate": "newData.val() === true"
+          }
+        },
+        "start": {
+          ".validate": "newData.isNumber()"
+        },
+        "end": {
+          ".validate": "newData.isNumber() && newData.val() > newData.parent().child('start').val()"
+        },
+        "place": {
+          ".validate": "newData.val() === 'room' || newData.val() === 'ext'"
+        },
+        "where": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

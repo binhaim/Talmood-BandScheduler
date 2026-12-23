@@ -20,6 +20,8 @@ function createApp({ avail = {}, allowUnavailable = false } = {}) {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
     },
+    window: { matchMedia: q => ({ matches: /min-width/.test(q) }) },
+    setTimeout: () => 0,
     confirm: (message) => {
       confirmations.push(message);
       return allowUnavailable;
@@ -53,9 +55,10 @@ function createApp({ avail = {}, allowUnavailable = false } = {}) {
   vm.runInContext(`${source}\n
     FB = mockFirebase;
     render = () => {};
+    paintQuick = () => {};
     toast = mockToast;
     globalThis.app = {
-      state, openAggregateCreate, saveAggregateEdit, bdMonthPersonal,
+      state, openQuickAdd, viewQuick, rosterChanged, saveAggregateEdit, bdMonthPersonal,
       viewDayBoard, viewAggSchedule, viewPersonalEdit, bdRehearsalRows,
       aggregateSelection, renderAggTimeline, buildScheduleIntervals
     };
@@ -90,6 +93,10 @@ test("empty day and week views offer every half-hour through next-day 08:30", ()
   for (const view of ["day", "week"]) {
     const app = createApp();
     app.state.aggView = view;
+    const evening = timeline(app);   // 처음에는 저녁만 보이고 나머지는 접혀 있다
+    assert.match(evening, /data-act="tlfold" data-w="from">09:00부터 보기/);
+    assert.match(evening, /data-act="tlfold" data-w="to">다음날 09:00까지 보기/);
+    app.state.tlOpen = { from: true, to: true };
     const cells = [...timeline(app).matchAll(/data-act="wkslot" data-date="([^"]+)" data-min="(\d+)"(?: data-col="([^"]+)")?/g)];
     const columns = new Map();
     for (const [, date, min, col = ""] of cells) {
@@ -104,31 +111,28 @@ test("empty day and week views offer every half-hour through next-day 08:30", ()
   }
 });
 
-test("late timeline clicks prefill personal and rehearsal dates without clamping to earlier hours", () => {
+test("late timeline clicks prefill practice and event times without clamping to earlier hours", () => {
   const app = createApp();
   addProject(app);
   for (const time of lateTimes) {
     const [hours, minutes] = time.split(":").map(Number);
     const min = hours * 60 + minutes;
-    app.openAggregateCreate({ date: "2026-09-30", min, col: "d" });
-    assert.equal(app.state.aggEdit.kind, "personal");
-    assert.equal(app.state.aggEdit.pDate, "2026-09-30");
-    assert.equal(app.state.aggEdit.pFrom, min);
-    assert.equal(app.state.aggEdit.pTo, Math.min(min + 60, 33 * 60));
-    assert.match(app.viewPersonalEdit(app.state.aggEdit), new RegExp(`<option value="${min}" selected>`));
-
-    app.openAggregateCreate({ date: "2026-09-30", min, col: "reh" });
-    assert.equal(app.state.aggEdit.kind, "reh");
-    assert.equal(app.state.aggEdit.start, `2026-10-01T${String(hours - 24).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`);
+    for (const [col, kind, length] of [["d", "personal", 60], ["reh", "event", 120]]) {
+      app.openQuickAdd({ date: "2026-09-30", min, col });
+      const { kind: opened, date, from, to } = app.state.aggEdit;
+      assert.deepEqual([opened, date, from, to], [kind, "2026-09-30", min, Math.min(min + length, 33 * 60)]);
+      assert.match(app.viewQuick(app.state.aggEdit), new RegExp(`<option value="${min}" selected>`));
+    }
   }
-  assert.equal(app.state.aggEdit.end, "2026-10-01T09:00");
 });
 
 test("personal practice saves 04:30–09:00 and appears on its board and actual calendar date", async () => {
   const app = createApp();
   addProject(app);
-  app.openAggregateCreate({ date: "2026-09-30", min: 28 * 60 + 30, col: "d" });
-  Object.assign(app.state.aggEdit, { pName: "새벽연습", pTo: 33 * 60 });
+  app.state.members = { m1: { name: "새벽연습", tier: "main", part: "d" } };
+  app.rosterChanged();
+  app.openQuickAdd({ date: "2026-09-30", min: 28 * 60 + 30, col: "d" });
+  Object.assign(app.state.aggEdit, { people: ["m1"], to: 33 * 60 });
   await app.saveAggregateEdit();
   assert.equal(app.state.aggEdit, null);
   assert.deepEqual(app.writes.map(({ path }) => path), lateTimes.map((time) => `roomBoard/2026-09-30/d/${time}/새벽연습`));
@@ -150,13 +154,12 @@ test("personal practice saves 04:30–09:00 and appears on its board and actual 
   assert.doesNotMatch(board, /data-time="33:00"/);
   app.state.aggView = "month";
   app.state.aggMonth = "2026-10";
-  assert.match(app.viewAggSchedule(), /04:30~09:00<\/i><\/span><em>새벽연습/);
+  assert.match(app.viewAggSchedule(), /04:30~09:00<\/span><span class="agg-event-song-row"><span class="agg-event-song">새벽연습/);
 });
 
 function prepareRehearsal(app) {
   addProject(app);
-  app.openAggregateCreate({ date: "2026-09-30", min: 28 * 60 + 30, col: "reh" });
-  app.state.aggEdit.end = "2026-10-01T09:00";
+  app.state.aggEdit = { isNew: true, pid: "BAND", sid: "song", start: "2026-10-01T04:30", end: "2026-10-01T09:00", ext: false };
 }
 
 test("rehearsal saves every overnight slot through 09:00 and occupies the matching board rows", async () => {

@@ -41,10 +41,10 @@ function harness(initial=fixture()){
     }
   });
   vm.runInContext(`${source}\nFB=mockFirebase;render=()=>{};toast=mockToast;globalThis.app={
-    state,openAggregateCreate,openAggregateEdit,saveAggregateEdit,deleteAggregateEdit};`,context);
+    state,openAggregateEdit,saveAggregateEdit,deleteAggregateEdit};`,context);
   const app=context.app;
   Object.assign(app.state,{screen:'landing',aggDay:'2026-09-11',aggView:'day',allSched:{TEST:clone(initial)},index:{TEST:{name:'TEST'}}});
-  const fresh=()=>{app.openAggregateCreate({date:'2026-09-11',min:600,col:'reh'});app.state.aggEdit.end='2026-09-11T11:00';return app.state.aggEdit;};
+  const fresh=()=>app.state.aggEdit={isNew:true,pid:'TEST',sid:'s',start:'2026-09-11T10:00',end:'2026-09-11T11:00',ext:false};
   const edit=()=>{app.openAggregateEdit({dataset:{pid:'TEST',sid:'s',start:String(ms('10:00')),end:String(ms('11:00')),ext:'0'}});return app.state.aggEdit;};
   return {...app,controls,messages,confirmations,commits,reads,attempts,fresh,edit,server:()=>clone(server),mutate:fn=>fn(server),removeProject:()=>{server=null;}};
 }
@@ -151,8 +151,7 @@ test('a date-extended project saves September 15 at 22–24 after an initial nul
   // The settings save extends the same project before opening the new rehearsal.
   app.mutate(project=>{project.config.endDate='2026-09-30';});
   app.state.allSched.TEST.config.endDate='2026-09-30';
-  app.openAggregateCreate({date:'2026-09-15',min:1320,col:'reh'});
-  const draft=app.state.aggEdit;Object.assign(draft,{start:'2026-09-15T22:00',end:'2026-09-16T00:00'});
+  const draft=app.state.aggEdit={isNew:true,pid:'TEST',sid:'s',start:'2026-09-15T22:00',end:'2026-09-16T00:00',ext:false};
   app.controls.coldCache=true;
   app.controls.beforeTransaction=project=>{project.note.concurrent='preserved';};
   await app.saveAggregateEdit();

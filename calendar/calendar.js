@@ -75,13 +75,30 @@ function projectUrl(pid) {
   return url.toString();
 }
 
+/* 명부(members)에 있는 사람은 명부 id로, 아니면 이름으로 가린다. index.html의 personKey와 같은 규칙:
+   명부에 직접 연결된 사람, 또는 명부에 그 이름이 한 명뿐인 사람만 명부 id로 본다. */
+function personIdentity(members) {
+  const idsByName = new Map();
+  for (const [mid, person] of Object.entries(members || {})) {
+    const key = normalizeMemberName(itemName(person));
+    if (key) idsByName.set(key, [...(idsByName.get(key) || []), mid]);
+  }
+  return (person) => {
+    const linked = typeof person === "object" && person?.mid;
+    if (linked && members?.[linked]) return `#${linked}`;
+    const key = normalizeMemberName(itemName(person));
+    const same = idsByName.get(key) || [];
+    return same.length === 1 ? `#${same[0]}` : key;
+  };
+}
+
 export function activeProjectIds(index) {
   return Object.keys(index || {})
     .filter((pid) => index[pid] && !index[pid].trashedAt)
     .sort();
 }
 
-export function listLinkedMembers({ index, projects }) {
+export function listLinkedMembers({ index, projects, members: roster }) {
   const members = new Map();
   for (const pid of activeProjectIds(index)) {
     const config = projects?.[pid]?.config;
@@ -93,14 +110,31 @@ export function listLinkedMembers({ index, projects }) {
       if (key && !members.has(key)) members.set(key, displayName);
     }
   }
+  // 명부에 있으면 아직 곡이 없어도 미리 연동해 둘 수 있다
+  for (const person of Object.values(roster || {})) {
+    const displayName = itemName(person).trim();
+    const key = normalizeMemberName(displayName);
+    if (key && !members.has(key)) members.set(key, displayName);
+  }
   return [...members.entries()]
     .map(([key, displayName]) => ({ key, displayName }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName, "ko") || a.key.localeCompare(b.key));
 }
 
-export function buildMemberIntervals({ index, projects, member }) {
+export function buildMemberIntervals({ index, projects, members, events, member }) {
   const memberKey = normalizeMemberName(member);
-  if (!memberKey) return { displayName: "", intervals: [], memberFound: false };
+  if (!memberKey) return { displayName: "", intervals: [], events: [], memberFound: false };
+
+  const identify = personIdentity(members);
+  const sameName = (person) => normalizeMemberName(itemName(person)) === memberKey;
+  // 이 이름으로 불리는 사람. 프로젝트마다 다르게 적혔어도 명부에서 같은 사람이면 한 피드에 모은다
+  const identities = new Set([identify(member)]);
+  for (const pid of activeProjectIds(index)) {
+    for (const person of Object.values(projects?.[pid]?.config?.people || {})) {
+      if (sameName(person)) identities.add(identify(person));
+    }
+  }
+  const isMember = (person) => sameName(person) || identities.has(identify(person));
 
   let displayName = "";
   const raw = [];
@@ -122,9 +156,9 @@ export function buildMemberIntervals({ index, projects, member }) {
 
     for (const [sid, slots] of Object.entries(schedule)) {
       if (!config.songs?.[sid] || !slots || typeof slots !== "object") continue;
-      const members = config.matrix?.[sid] || {};
-      const includesMember = Object.keys(members).some(
-        (uid) => members[uid] && normalizeMemberName(itemName(people[uid])) === memberKey,
+      const attending = config.matrix?.[sid] || {};
+      const includesMember = Object.keys(attending).some(
+        (uid) => attending[uid] && isMember(people[uid]),
       );
       if (!includesMember) continue;
 
@@ -161,18 +195,44 @@ export function buildMemberIntervals({ index, projects, member }) {
     lastByActivity.set(key, interval);
   }
 
-  return { displayName, intervals, memberFound: Boolean(displayName) };
+  if (!displayName) displayName = itemName(Object.values(members || {}).find(sameName)).trim();
+  return {
+    displayName,
+    intervals,
+    events: memberEvents({ members, events, isMember, identities }),
+    memberFound: Boolean(displayName),
+  };
+}
+
+/* 프로젝트와 상관없이 이름과 참여 인원만으로 잡은 일정 */
+function memberEvents({ members, events, isMember, identities }) {
+  const mine = (mid) => identities.has(`#${mid}`) || (members?.[mid] && isMember(members[mid]));
+  return Object.entries(events || {})
+    .filter(([, event]) => Number(event?.end) > Number(event?.start))
+    .filter(([, event]) => Object.keys(event.people || {}).some((mid) => event.people[mid] && mine(mid)))
+    .map(([eid, event]) => ({
+      eid,
+      start: Number(event.start),
+      end: Number(event.end),
+      ext: event.place !== "room",
+      title: String(event.title || "").trim() || "일정",
+      where: String(event.where || "").trim(),
+      note: String(event.note || "").trim(),
+    }))
+    .sort((a, b) => a.start - b.start || a.eid.localeCompare(b.eid));
 }
 
 export function buildMemberCalendar({
   index,
   projects,
+  members,
+  events,
   member,
   feedUrl,
   generatedAt = Date.now(),
   fallbackDisplayName = "",
 }) {
-  const selection = buildMemberIntervals({ index, projects, member });
+  const selection = buildMemberIntervals({ index, projects, members, events, member });
   const displayName = selection.displayName || String(fallbackDisplayName || "").trim();
   if (!displayName) return null;
 
@@ -208,10 +268,28 @@ export function buildMemberCalendar({
     });
   }
 
+  for (const event of selection.events) {
+    const place = event.where || (event.ext ? "외부" : "동방");
+    calendar.createEvent({
+      id: `event-${event.eid}@talmood.app`,   // 시각을 옮겨도 같은 일정으로 갱신된다
+      start: new Date(event.start),
+      end: new Date(event.end),
+      stamp: generatedDate,
+      lastModified: generatedDate,
+      sequence,
+      summary: event.title,
+      description: [`장소: ${place}`, event.note && `메모: ${event.note}`, `일정 페이지: ${SITE_URL}`].filter(Boolean).join("\n"),
+      location: place,
+      url: SITE_URL,
+      status: ICalEventStatus.CONFIRMED,
+      busystatus: ICalEventBusyStatus.BUSY,
+    });
+  }
+
   return {
     body: calendar.toString(),
     calendarName,
     displayName,
-    eventCount: selection.intervals.length,
+    eventCount: selection.intervals.length + selection.events.length,
   };
 }

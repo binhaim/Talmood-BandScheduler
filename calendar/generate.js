@@ -16,15 +16,35 @@ const DEFAULT_DATABASE_URL = "https://talmood-timetable-default-rtdb.firebaseio.
 async function fetchJson(databaseUrl, path, fetchImpl) {
   const url = `${databaseUrl.replace(/\/$/, "")}/${path}.json`;
   const response = await fetchImpl(url, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`Firebase read failed (${response.status}): ${path}`);
+  if (!response.ok) {
+    const error = new Error(`Firebase read failed (${response.status}): ${path}`);
+    error.status = response.status;
+    throw error;
+  }
   return response.json();
+}
+
+/* 명부와 일정은 database.rules.json을 올린 뒤에야 읽힌다. 권한이 없을 때만 비어 있는 것으로 보고,
+   일시적인 장애는 그대로 실패시켜 이미 배포한 피드에서 일정이 사라지지 않게 한다. */
+async function fetchOptional(databaseUrl, path, fetchImpl) {
+  try {
+    return (await fetchJson(databaseUrl, path, fetchImpl)) || {};
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) return {};
+    throw error;
+  }
 }
 
 export async function loadScheduleData({
   databaseUrl = DEFAULT_DATABASE_URL,
   fetchImpl = fetch,
 } = {}) {
-  const index = (await fetchJson(databaseUrl, "projectIndex", fetchImpl)) || {};
+  const [indexData, members, events] = await Promise.all([
+    fetchJson(databaseUrl, "projectIndex", fetchImpl),
+    fetchOptional(databaseUrl, "members", fetchImpl),
+    fetchOptional(databaseUrl, "events", fetchImpl),
+  ]);
+  const index = indexData || {};
   const entries = await Promise.all(
     activeProjectIds(index).map(async (pid) => {
       const [config, schedule] = await Promise.all([
@@ -34,11 +54,11 @@ export async function loadScheduleData({
       return [pid, { config, schedule: schedule || {} }];
     }),
   );
-  return { index, projects: Object.fromEntries(entries) };
+  return { index, projects: Object.fromEntries(entries), members, events };
 }
 
-function memberFingerprint({ index, projects, member, fallbackDisplayName = "" }) {
-  const selection = buildMemberIntervals({ index, projects, member });
+function memberFingerprint({ index, projects, members, events, member, fallbackDisplayName = "" }) {
+  const selection = buildMemberIntervals({ index, projects, members, events, member });
   const payload = {
     displayName: selection.displayName || fallbackDisplayName,
     intervals: selection.intervals.map(({ pid, sid, start, end, ext, projectName, songName }) => ({
@@ -50,6 +70,7 @@ function memberFingerprint({ index, projects, member, fallbackDisplayName = "" }
       projectName,
       songName,
     })),
+    ...(selection.events.length ? { events: selection.events } : {}),
   };
   return createHash("sha256").update(JSON.stringify(payload)).digest("base64url");
 }
@@ -62,9 +83,9 @@ function retainedUpdatedAt(previousManifest, feedKey, fingerprint, now) {
   return Math.floor(now / 60000) * 60000;
 }
 
-function calendarMembers({ index, projects, previousManifest }) {
+function calendarMembers({ index, projects, members: roster, previousManifest }) {
   const members = new Map(
-    listLinkedMembers({ index, projects }).map(({ displayName }) => [
+    listLinkedMembers({ index, projects, members: roster }).map(({ displayName }) => [
       memberFeedKey(displayName),
       displayName,
     ]),
@@ -92,6 +113,8 @@ export function feedsChanged(previousManifest, manifest) {
 export async function generateCalendarFeeds({
   index,
   projects,
+  members,
+  events,
   outputDir,
   previousManifest = {},
   now = Date.now(),
@@ -106,10 +129,12 @@ export async function generateCalendarFeeds({
     feeds: {},
   };
 
-  for (const [feedKey, displayName] of calendarMembers({ index, projects, previousManifest })) {
+  for (const [feedKey, displayName] of calendarMembers({ index, projects, members, previousManifest })) {
     const fingerprint = memberFingerprint({
       index,
       projects,
+      members,
+      events,
       member: displayName,
       fallbackDisplayName: displayName,
     });
@@ -118,6 +143,8 @@ export async function generateCalendarFeeds({
     const calendar = buildMemberCalendar({
       index,
       projects,
+      members,
+      events,
       member: displayName,
       feedUrl,
       generatedAt: updatedAt,

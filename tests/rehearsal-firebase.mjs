@@ -61,7 +61,7 @@ try {
       };
       const api = new Function('sdk','database','messages',source+`\n
         FB=sdk;DB=database;render=()=>{};toast=message=>messages.push(message);
-        return {state,openAggregateCreate,openAggregateEdit,saveAggregateEdit,deleteAggregateEdit,
+        return {state,openAggregateEdit,saveAggregateEdit,deleteAggregateEdit,
           saveProjectCells,undoProjectCells,addExistingMemberToGroup,changeSlotMinutes,mergePerson};
       `)(sdk,db,messages);
       Object.assign(api.state,{screen:'landing',aggDay:'2026-09-15',aggView:'day',allSched:{TEST:data},index:{TEST:{name:'TEST'}}});
@@ -80,7 +80,7 @@ try {
         off.forEach(unsubscribe=>unsubscribe());await a.deleteApp(firebaseApp);
         return {saved,attempts,messages};
       }
-      if(mode==='add'||mode==='missing-add')api.openAggregateCreate({date:'2026-09-15',min:1320,col:'reh'});
+      if(mode==='add'||mode==='missing-add')api.state.aggEdit={isNew:true,pid:'TEST',sid:'s',ext:false};
       else api.openAggregateEdit({dataset:{pid:'TEST',sid:'s',start:String(new Date('2026-09-15T22:00').getTime()),end:String(new Date('2026-09-16T00:00').getTime()),ext:'0'}});
       const draft=api.state.aggEdit;
       Object.assign(draft,{sid:'s',start:mode==='edit'?'2026-09-15T20:00':'2026-09-15T22:00',end:mode==='edit'?'2026-09-15T22:00':'2026-09-16T00:00'});
@@ -123,4 +123,69 @@ try {
     }
     await page.close();console.log(`PASS Firebase ${version}: ${mode}`);
   }
+
+  // 명부와 일정은 database.rules.json이 있어야 읽고 쓸 수 있다. 실제 SDK와 규칙으로 처음부터 끝까지 확인한다.
+  const at = path => `http://${host}/${path}.json?ns=${projectId}-default-rtdb`;
+  const put = (path,value) => fetch(at(path),{method:'PUT',body:JSON.stringify(value)}).then(r=>r.status);
+  await put('members',null);await put('events',null);await put('gens',null);
+  const page = await browser.newPage({timezoneId:'Asia/Seoul'});
+  await page.route('**/*',route=>{
+    const url = new URL(route.request().url());
+    return url.origin === `http://${host}` || url.origin === 'https://www.gstatic.com' ? route.continue() : route.abort();
+  });
+  const club = await page.evaluate(async ({source,version,hostname,port,projectId})=>{
+    const a = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`);
+    const d = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`);
+    const firebaseApp = a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`});
+    const db = d.getDatabase(firebaseApp);d.connectDatabaseEmulator(db,hostname,Number(port));
+    const messages=[],steps={},read=async path=>(await d.get(d.ref(db,path))).val();
+    const api = new Function('sdk','database','messages',source+`\n
+      FB=sdk;DB=database;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=message=>messages.push(message);
+      return {state,subscribeClub,addMembers,updateMembers,makeGens,moveGen,runUndo,saveEvent,moveEvent,deleteEvent,deleteMember};
+    `)(d,db,messages);
+    Object.assign(api.state,{screen:'landing',allSched:{},index:{}});
+    api.subscribeClub();
+    const mids=[...await api.addMembers(['가람','나래'],'main',{gen:42}),...await api.addMembers(['다온'],'train')];
+    steps.members=await read('members');
+    await api.updateMembers({[mids[1]]:{tier:'ob',part:'g',gen:41}});
+    await api.makeGens('ob','39 38');await api.moveGen('ob_39','main');
+    steps.gens=Object.keys(await read('gens')).sort();
+    await api.moveGen('ob_41','main','42');steps.moved41=(await read('members'))[mids[1]];await api.runUndo();
+    const start=new Date('2026-09-15T00:00').getTime();
+    const edit={quick:true,isNew:true,title:'운영진 회의',people:mids.slice(0,2),date:'2026-09-15',from:19*60,to:20*60,place:'ext',where:'학생회관',note:''};
+    api.state.aggEdit=edit;
+    steps.saved=await api.saveEvent(edit);
+    const eid=Object.keys(await read('events')||{})[0];
+    steps.event=(await read('events'))[eid];
+    steps.moved=await api.moveEvent(eid,start+21*3600000,start+22*3600000,'room');
+    await api.deleteMember(mids[0]);
+    steps.after={members:await read('members'),event:(await read('events'))[eid]};
+    await api.deleteEvent(eid);
+    steps.gone=await read('events');
+    // 다른 기기가 지운 일정에 뒤늦게 저장해도 반쪽짜리 일정이 생기지 않는다
+    steps.partial=await d.update(d.ref(db),{['events/'+eid+'/title']:'유령'}).then(()=>'저장됨',()=>'거절');
+    await a.deleteApp(firebaseApp);
+    return {mids,messages,steps};
+  },{source,version,hostname,port,projectId});
+  const [garam,narae,daon]=club.mids,{steps}=club;
+  assert.deepEqual([steps.members[garam].name,steps.members[garam].tier,steps.members[garam].gen],['가람','main',42]);
+  assert.equal(steps.members[daon].tier,'train');
+  assert.deepEqual(steps.gens,['main_39','ob_38']);assert.deepEqual([steps.moved41.tier,steps.moved41.gen],['main',42]);
+  assert.equal(steps.saved,true);
+  assert.deepEqual(steps.event.people,{[garam]:true,[narae]:true});
+  assert.deepEqual([steps.event.title,steps.event.place,steps.event.where,steps.event.end-steps.event.start],['운영진 회의','ext','학생회관',3600000]);
+  assert.equal(steps.moved,true);
+  assert.equal(steps.after.members[garam],undefined);
+  assert.deepEqual([steps.after.members[narae].tier,steps.after.members[narae].part,steps.after.members[narae].gen],['ob','g',41]);
+  assert.deepEqual(steps.after.event.people,{[narae]:true});assert.equal(steps.after.event.place,'room');
+  assert.equal(steps.gone,null);assert.equal(steps.partial,'거절');
+  const good={title:'회의',start:1,end:2,place:'room'};
+  assert.equal(await put('events/ok',good),200);assert.equal(await put('members/ok',{name:'가람',tier:'main'}),200);assert.equal(await put('gens/ob_7',1),200);assert.equal(await put('gens/train_120',1),200);
+  for(const [path,value] of [
+    ['events/bad',{...good,end:1}],['events/bad',{...good,title:''}],['events/bad',{...good,place:'어디'}],['events/bad',{...good,people:{m:'x'}}],['events/bad',{...good,extra:1}],
+    ['members/bad',{name:'가람'}],['members/bad',{name:'',tier:'main'}],['members/bad',{name:'가람',tier:'boss'}],['members/bad',{name:'가람',tier:'ob',part:'z'}],['members/bad',{name:'가람',tier:'ob',gen:'42'}],
+    ['gens/ob_0',1],['gens/ob_1234',1],['gens/boss_41',1],['gens/ob_41','기수'],['gens/ob_41x',1],
+    ['members','전부 덮어쓰기'],['events','전부 덮어쓰기'],['gens','전부 덮어쓰기'],
+  ]) assert.equal(await put(path,value),401,`${path} ${JSON.stringify(value)}`);
+  await page.close();console.log(`PASS Firebase ${version}: members, gens, events and rules`);
 } finally { await browser.close(); }

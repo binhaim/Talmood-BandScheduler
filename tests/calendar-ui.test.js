@@ -9,11 +9,11 @@ function createApp({ mobile = false, storedView = '' } = {}) {
   const storage = new Map(storedView ? [['aggView', storedView]] : []);
   const context = vm.createContext({
     document: { getElementById: () => null, querySelector: () => null },
-    window: { matchMedia: () => ({ matches: mobile }) },
+    window: { matchMedia: q => ({ matches: /min-width/.test(q) ? !mobile : mobile }) },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
     setTimeout: fn => fn(),
   });
-  vm.runInContext(`${source}\nrender=()=>{}; globalThis.app={state,aggregateSelection,viewAggSchedule,viewLanding,aggBoardAnchor,aggProjectColor,aggLayoutOverlaps,renderAggTimeline,renderAggAgenda,handleCalendarAction,handleCalendarChange,aggCurrentFocus,aggRelativeTime,wkMonday};`, context);
+  vm.runInContext(`${source}\nrender=()=>{}; globalThis.app={state,openPersonalEdit,viewAggregateEdit,viewPop,aggregateSelection,viewAggSchedule,viewLanding,aggBoardAnchor,weekLanes,hueVars,projectHue,HUES,renderAggTimeline,renderAggAgenda,handleCalendarAction,handleCalendarChange,aggCurrentFocus,aggRelativeTime,wkMonday};`, context);
   const app = context.app;
   Object.assign(app.state, { index: {}, allSched: {}, roomBoardData: {}, aggMonth: '2026-09', aggDay: '2026-09-11', aggWeek: '2026-09-07' });
   return { ...app, storage };
@@ -45,7 +45,7 @@ test('personal-only calendars remain visible without projects and enable PNG in 
     const app = createApp(); app.state.aggView = view;
     personal(app, '2026-09-11', '12:00');
     const result = app.viewAggSchedule();
-    assert.match(result, /전체 일정 <span class="count">1개/);
+    assert.match(result, /id="agg-calendar-export" data-count="1"/);
     assert.match(result, /data-act="aggpng" >PNG 저장/);
     assert.match(result, /data-act="personaledit"/);
   }
@@ -68,22 +68,32 @@ test('name filters include personal practice and project filters leave personal 
 
 test('overlap lane width resets for independent clusters and adjacent events', () => {
   const app = createApp();
-  const blocks = [{ relS: 600, relE: 660 }, { relS: 630, relE: 690 }, { relS: 1200, relE: 1260 }, { relS: 1260, relE: 1320 }];
-  app.aggLayoutOverlaps(blocks);
-  assert.deepEqual(blocks.map(b => b._cols), [2, 2, 1, 1]);
-  assert.deepEqual(blocks.map(b => b._col), [0, 1, 0, 0]);
+  const blocks = app.weekLanes([{ a: 600, b: 660 }, { a: 630, b: 690 }, { a: 1200, b: 1260 }, { a: 1260, b: 1320 }]);
+  assert.deepEqual(Array.from(blocks, b => b.w), [50, 50, 100, 100]);
+  assert.deepEqual(Array.from(blocks, b => b.left), [0, 50, 0, 0]);
 });
 
-test('stable project palette maintains at least 4.5:1 contrast with white', () => {
+test('rehearsals always take the left side of a day even when practice starts earlier', () => {
   const app = createApp();
-  const color = app.aggProjectColor('BAND');
-  project(app, 'AAA'); project(app, 'ZZZ'); app.state.aggProject = 'ZZZ';
-  assert.equal(app.aggProjectColor('BAND'), color);
-  for (let i = 0; i < 300; i++) {
-    const rgb = app.aggProjectColor(`project-${i}`).slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255)
-      .map(s => s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
-    const luminance = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-    assert.ok(1.05 / (luminance + 0.05) >= 4.5);
+  const [practice, rehearsal] = app.weekLanes([{ a: 600, b: 780, side: true }, { a: 660, b: 720 }]);
+  assert.equal(rehearsal.left, 0);
+  assert.ok(practice.left >= rehearsal.left + rehearsal.w - 0.01);
+  assert.ok(rehearsal.w > practice.w);
+});
+
+test('project colors stay put when others are added or trashed, and every block color is readable', () => {
+  const app = createApp();
+  app.state.index = { B: { name: 'B', createdAt: 2 }, A: { name: 'A', createdAt: 1 } };
+  const hue = app.projectHue('B');
+  app.state.index.C = { name: 'C', createdAt: 3 }; app.state.index.A.trashedAt = 9;
+  assert.equal(app.projectHue('B'), hue);
+  assert.equal(new Set(Array.from('ABC', p => app.projectHue(p))).size, 3);
+  const luminance = hex => { const [r, g, b] = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255).map(s => s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4); return r * 0.2126 + g * 0.7152 + b * 0.0722; };
+  const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const h of app.HUES) {
+    const c = Object.fromEntries([...app.hueVars(h).matchAll(/--(\w+):(#[0-9a-f]{6})/g)].map(m => [m[1], m[2]]));   // html2canvas는 hex만 읽는다
+    assert.ok(contrast(c.pc, c.pcb) >= 7, `${h} 옅은 블록 ${contrast(c.pc, c.pcb)}`);
+    assert.ok(contrast(c.pct, c.pcd) >= 4, `${h} 진한 블록 ${contrast(c.pct, c.pcd)}`);
   }
 });
 
@@ -91,9 +101,15 @@ test('actual-date early morning agenda links to the previous board date and corr
   const app = createApp();
   personal(app, '2026-09-11', '28:30');
   Object.assign(app.state, { aggView: 'agenda', aggDay: '2026-09-12' });
-  const result = app.viewAggSchedule();
-  assert.match(result, /data-act="agggotoday" data-date="2026-09-11" data-min="1710"/);
-  assert.match(result, /data-src-date="2026-09-11" data-col="d" data-start-min="1710" data-end-min="1740"/);
+  assert.match(app.viewAggSchedule(), /data-src-date="2026-09-11" data-col="d" data-start-min="1710" data-end-min="1740"/);
+  app.openPersonalEdit({ dataset: { srcDate: '2026-09-11', col: 'd', startMin: '1710', endMin: '1740' } });
+  assert.match(app.viewAggregateEdit(), /data-act="agggotoday" data-date="2026-09-11" data-min="1710"/);
+  app.state.aggEdit = null;
+  // 합주는 눌렀을 때 뜨는 상세에서 그날 시간표로 간다
+  project(app); app.state.allSched.BAND.schedule.s = { '2026-09-11|28:30': true };
+  const id = /data-b="(BAND~s~[^"]+)"/.exec(app.viewAggSchedule())[1];
+  app.state.pop = { id };
+  assert.match(app.viewPop(), /data-act="agggotoday" data-date="2026-09-11" data-min="1710"/);
   app.handleCalendarAction('agggotoday', { dataset: { date: '2026-09-11', min: '1710' } });
   assert.equal(app.state.aggDay, '2026-09-11');
   assert.equal(app.state.aggView, 'day');
@@ -122,13 +138,15 @@ test('timeline includes the portion of an event crossing the 09:00 board boundar
   assert.match(result.html, /top:0px;height:58px/);
 });
 
-test('the full calendar is first, followed by the whiteboard and project entry', () => {
-  const app = createApp(); project(app); app.storage.set('recentProjects', JSON.stringify(['BAND']));
-  const result = app.viewLanding();
-  assert.ok(result.indexOf('calendar-card') < result.indexOf('wb-wall'));
-  assert.ok(result.indexOf('wb-wall') < result.indexOf('projects-card'));
-  assert.match(result, /최근 연 프로젝트/);
-  assert.doesNotMatch(result, /codeIn|copycode|6자리|class="pc"/);
-  assert.match(result, /1명 · 확정 1개/);
-  assert.doesNotMatch(result, /입력 완료/);
+test('home opens on the calendar and each area has its own screen', () => {
+  const app = createApp(); project(app);
+  assert.match(app.viewLanding(), /calendar-card/);
+  assert.doesNotMatch(app.viewLanding(), /projects-card|wb-wall/);
+  app.state.homeTab = 'projects';
+  const list = app.viewLanding();
+  assert.match(list, /projects-card/);
+  assert.match(list, /data-act="open" data-pid="BAND"/);
+  assert.match(list, /시간 낸 사람 0\/1, 합주 1번/);
+  app.state.homeTab = 'members';
+  assert.match(app.viewLanding(), /연습기수[\s\S]*실기수[\s\S]*OB/);
 });

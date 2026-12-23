@@ -11,7 +11,7 @@ import {
   memberFeedKey,
   normalizeMemberName,
 } from "./calendar.js";
-import { feedsChanged, generateCalendarFeeds } from "./generate.js";
+import { feedsChanged, generateCalendarFeeds, loadScheduleData } from "./generate.js";
 
 const index = {
   ACTIVE1: { name: "첫 프로젝트", createdAt: 1 },
@@ -25,7 +25,7 @@ const projects = {
       name: "첫 프로젝트",
       slotMinutes: 60,
       people: {
-        u1: { name: "김혜원" },
+        u1: { name: "김가람" },
         u2: { name: "다른 멤버" },
         idle: { name: "미연결 멤버" },
       },
@@ -46,7 +46,7 @@ const projects = {
     config: {
       name: "둘째 프로젝트",
       slotMinutes: 30,
-      people: { another: { name: "김혜원" } },
+      people: { another: { name: "김가람" } },
       groups: { g2: { members: { another: true } } },
       songs: { late: { name: "심야 곡" } },
       matrix: { late: { another: true } },
@@ -56,7 +56,7 @@ const projects = {
   TRASHED: {
     config: {
       name: "휴지통 프로젝트",
-      people: { u1: { name: "김혜원" } },
+      people: { u1: { name: "김가람" } },
       songs: { gone: { name: "삭제된 곡" } },
       matrix: { gone: { u1: true } },
     },
@@ -65,23 +65,23 @@ const projects = {
 };
 
 test("normalizes member names without exposing case differences", () => {
-  assert.equal(normalizeMemberName("  김혜원  "), "김혜원");
+  assert.equal(normalizeMemberName("  김가람  "), "김가람");
   assert.equal(normalizeMemberName("ALICE"), "alice");
   assert.equal(memberFeedKey(" ALICE "), "YWxpY2U");
-  assert.match(memberFeedKey("김혜원"), /^[A-Za-z0-9_-]+$/);
+  assert.match(memberFeedKey("김가람"), /^[A-Za-z0-9_-]+$/);
 });
 
 test("lists only linked members from active projects", () => {
   assert.deepEqual(
     listLinkedMembers({ index, projects }).map((member) => member.displayName),
-    ["김혜원", "다른 멤버"],
+    ["김가람", "다른 멤버"],
   );
 });
 
 test("collects only the selected member's active-project intervals", () => {
-  const result = buildMemberIntervals({ index, projects, member: "김혜원" });
+  const result = buildMemberIntervals({ index, projects, member: "김가람" });
   assert.equal(result.memberFound, true);
-  assert.equal(result.displayName, "김혜원");
+  assert.equal(result.displayName, "김가람");
   assert.equal(result.intervals.length, 3);
   assert.deepEqual(
     result.intervals.map((event) => [event.songName, event.ext, event.end - event.start]),
@@ -99,7 +99,7 @@ test("generates a parseable UTC subscription calendar", () => {
   const result = buildMemberCalendar({
     index,
     projects,
-    member: "김혜원",
+    member: "김가람",
     feedUrl: "https://example.com/memberCalendar?member=%EA%B9%80%ED%98%9C%EC%9B%90",
     generatedAt: Date.UTC(2026, 7, 12, 0, 0),
   });
@@ -108,7 +108,7 @@ test("generates a parseable UTC subscription calendar", () => {
   assert.doesNotMatch(result.body, /다른 멤버|미연결 멤버|삭제된 곡/);
 
   const calendar = new ICAL.Component(ICAL.parse(result.body));
-  assert.equal(calendar.getFirstPropertyValue("x-wr-calname"), "김혜원 전체 합주 시간표");
+  assert.equal(calendar.getFirstPropertyValue("x-wr-calname"), "김가람 전체 합주 시간표");
   const events = calendar.getAllSubcomponents("vevent").map((component) => new ICAL.Event(component));
   assert.equal(events.length, 3);
   assert.equal(events[0].summary, "첫 곡 · 첫 프로젝트");
@@ -127,7 +127,7 @@ test("SEQUENCE grows when the feed content changes", () => {
     const { body } = buildMemberCalendar({
       index,
       projects,
-      member: "김혜원",
+      member: "김가람",
       feedUrl: "https://example.com/feed",
       generatedAt,
     });
@@ -182,7 +182,7 @@ test("keeps unchanged feed metadata stable and advances it after schedule change
   const secondNow = Date.UTC(2026, 7, 12, 2, 3, 10);
 
   const first = await generateCalendarFeeds({ index, projects, outputDir: firstDir, now: firstNow });
-  const key = memberFeedKey("김혜원");
+  const key = memberFeedKey("김가람");
   const firstBody = await readFile(join(firstDir, `${key}.ics`), "utf8");
   assert.equal(Object.keys(first.feeds).length, 2);
   assert.equal(first.feeds[key].eventCount, 3);
@@ -221,8 +221,90 @@ test("keeps unchanged feed metadata stable and advances it after schedule change
   });
   const emptyBody = await readFile(join(emptyDir, `${key}.ics`), "utf8");
   const emptyCalendar = new ICAL.Component(ICAL.parse(emptyBody));
-  assert.equal(emptied.feeds[key].displayName, "김혜원");
+  assert.equal(emptied.feeds[key].displayName, "김가람");
   assert.equal(emptied.feeds[key].eventCount, 0);
-  assert.equal(emptyCalendar.getFirstPropertyValue("x-wr-calname"), "김혜원 전체 합주 시간표");
+  assert.equal(emptyCalendar.getFirstPropertyValue("x-wr-calname"), "김가람 전체 합주 시간표");
   assert.equal(emptyCalendar.getAllSubcomponents("vevent").length, 0);
+});
+
+const roster = {
+  m1: { name: "김가람", tier: "main", gen: 42 },
+  m2: { name: "다른 멤버", tier: "ob" },
+  m3: { name: "새내기", tier: "train" },
+};
+const kst = (text) => Date.parse(`${text}:00+09:00`);
+const events = {
+  e1: { title: "운영진 회의", people: { m1: true, m2: true }, start: kst("2026-08-14T19:00"), end: kst("2026-08-14T20:30"), place: "ext", where: "학생회관 2층", note: "회비 결산" },
+  e2: { title: "신입 환영회", people: { m3: true }, start: kst("2026-08-15T18:00"), end: kst("2026-08-15T20:00"), place: "room" },
+  broken: { title: "시간이 없는 일정", people: { m1: true } },
+};
+
+test("adds named events only to the feeds of people who take part", () => {
+  const build = (member) =>
+    buildMemberCalendar({ index, projects, members: roster, events, member, feedUrl: "https://example.com/feed", generatedAt: Date.UTC(2026, 7, 12) });
+  const mine = build("김가람");
+  assert.equal(mine.eventCount, 4);
+  assert.doesNotMatch(mine.body, /다른 멤버|신입 환영회|시간이 없는 일정/);
+  const found = new ICAL.Component(ICAL.parse(mine.body))
+    .getAllSubcomponents("vevent")
+    .map((component) => new ICAL.Event(component))
+    .find((event) => event.summary === "운영진 회의");
+  assert.equal(found.uid, "event-e1@talmood.app");
+  assert.equal(found.location, "학생회관 2층");
+  assert.match(found.description, /회비 결산/);
+  assert.equal(found.startDate.toJSDate().toISOString(), "2026-08-14T10:00:00.000Z");
+  assert.equal(found.endDate.toJSDate().toISOString(), "2026-08-14T11:30:00.000Z");
+
+  const newcomer = build("새내기");
+  assert.equal(newcomer.displayName, "새내기", "a roster member needs no project to subscribe");
+  assert.equal(newcomer.eventCount, 1);
+  assert.match(newcomer.body, /LOCATION:동방/);
+  assert.deepEqual(
+    listLinkedMembers({ index, projects, members: roster }).map((member) => member.displayName),
+    ["김가람", "다른 멤버", "새내기"],
+  );
+});
+
+test("gathers one person who is written differently in each project", () => {
+  const linked = structuredClone(projects);
+  linked.ACTIVE2.config.people.another = { name: "42가람", mid: "m1" };
+  const plain = buildMemberIntervals({ index, projects: linked, member: "김가람" });
+  assert.deepEqual(plain.intervals.map((event) => event.songName), ["첫 곡", "첫 곡"], "names alone never merge people");
+  for (const member of ["김가람", "42가람"]) {
+    const result = buildMemberIntervals({ index, projects: linked, members: roster, events, member });
+    assert.deepEqual(result.intervals.map((event) => event.songName), ["첫 곡", "첫 곡", "심야 곡"], member);
+    assert.deepEqual(result.events.map((event) => event.title), ["운영진 회의"], member);
+  }
+});
+
+test("a roster without events leaves every existing feed fingerprint unchanged", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "talmood-feeds-roster-"));
+  const now = Date.UTC(2026, 7, 12);
+  const before = await generateCalendarFeeds({ index, projects, outputDir: dir, now });
+  const after = await generateCalendarFeeds({ index, projects, members: { m1: roster.m1, m2: roster.m2 }, events: {}, outputDir: dir, previousManifest: before, now: now + 600000 });
+  assert.equal(feedsChanged(before, after), false);
+  const added = await generateCalendarFeeds({ index, projects, members: roster, events, outputDir: dir, previousManifest: after, now: now + 1200000 });
+  assert.equal(feedsChanged(after, added), true);
+  const key = memberFeedKey("김가람");
+  assert.notEqual(added.feeds[key].fingerprint, after.feeds[key].fingerprint);
+});
+
+test("reads the roster and events when allowed and fails loudly on outages", async () => {
+  const load = (status) =>
+    loadScheduleData({
+      databaseUrl: "https://db.example",
+      fetchImpl: async (url) => {
+        const path = new URL(url).pathname;
+        if (/^\/(members|events)\.json$/.test(path)) {
+          return { ok: status === 200, status, json: async () => (path === "/members.json" ? roster : events) };
+        }
+        return { ok: true, status: 200, json: async () => (path === "/projectIndex.json" ? { ACTIVE1: index.ACTIVE1 } : null) };
+      },
+    });
+  const loaded = await load(200);
+  assert.deepEqual(loaded.members, roster);
+  assert.deepEqual(loaded.events, events);
+  const denied = await load(401);
+  assert.deepEqual([denied.members, denied.events, Object.keys(denied.projects)], [{}, {}, ["ACTIVE1"]]);
+  await assert.rejects(load(503), /503/);
 });
