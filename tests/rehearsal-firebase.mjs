@@ -127,7 +127,7 @@ try {
   // 명부와 일정은 database.rules.json이 있어야 읽고 쓸 수 있다. 실제 SDK와 규칙으로 처음부터 끝까지 확인한다.
   const at = path => `http://${host}/${path}.json?ns=${projectId}-default-rtdb`;
   const put = (path,value) => fetch(at(path),{method:'PUT',body:JSON.stringify(value)}).then(r=>r.status);
-  await put('members',null);await put('events',null);await put('gens',null);
+  await put('members',null);await put('events',null);await put('gens',null);await put('away',null);
   const page = await browser.newPage({timezoneId:'Asia/Seoul'});
   await page.route('**/*',route=>{
     const url = new URL(route.request().url());
@@ -141,7 +141,7 @@ try {
     const messages=[],steps={},read=async path=>(await d.get(d.ref(db,path))).val();
     const api = new Function('sdk','database','messages',source+`\n
       FB=sdk;DB=database;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=message=>messages.push(message);
-      return {state,subscribeClub,addMembers,updateMembers,makeGens,moveGen,runUndo,saveEvent,moveEvent,deleteEvent,deleteMember};
+      return {state,subscribeClub,addMembers,updateMembers,makeGens,moveGen,runUndo,saveEvent,moveEvent,deleteEvent,deleteMember,watchAway,myBoard,writeAvail};
     `)(d,db,messages);
     Object.assign(api.state,{screen:'landing',allSched:{},index:{}});
     api.subscribeClub();
@@ -151,6 +151,17 @@ try {
     await api.makeGens('ob','39 38');await api.moveGen('ob_39','main');
     steps.gens=Object.keys(await read('gens')).sort();
     await api.moveGen('ob_41','main','42');steps.moved41=(await read('members'))[mids[1]];await api.runUndo();
+    // 안 되는 시간은 사람마다 한 벌. 매주 적고, 되돌리고, 명부에서 지우고 되살린다
+    const own=()=>read('away/'+mids[0]),paint=async()=>{const n=messages.length;api.writeAvail(api.myBoard(),['2026-09-15'],22*60,25*60,true,'화');for(let i=0;i<100&&messages.length===n;i++)await new Promise(r=>setTimeout(r,30));return own();};
+    Object.assign(api.state,{who:{key:'#'+mids[0],name:'가람'},homeTab:'mine',myWeek:'2026-09-14'});api.watchAway();await new Promise(r=>setTimeout(r,300));
+    steps.away=await paint();await api.runUndo();steps.awayUndone=await own();await paint();
+    await api.deleteMember(mids[0]);steps.awayDeleted=[await own(),(await read('members'))[mids[0]]??null];
+    await api.runUndo();steps.awayRestored=[await own(),(await read('members'))[mids[0]]?.name];
+    // 같은 사람이 폰과 컴퓨터에서 같은 날을 적으면 둘 다 남는다. 동시에 적을 때도, 끊겼다가 다시 이어질 때도
+    const phoneApp=a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`},'phone'),phone=d.getDatabase(phoneApp);d.connectDatabaseEmulator(phone,hostname,Number(port));
+    const day='away/'+mids[0]+'/2026-09-17',also=h=>d.set(d.ref(phone,day),h),thu=(from,to)=>{const n=messages.length;api.writeAvail(api.myBoard(),['2026-09-17'],from*60,to*60,true,'목');return new Promise(async r=>{for(let i=0;i<150&&messages.length===n;i++)await new Promise(x=>setTimeout(x,30));r();});};
+    await also('000000000ff0');await Promise.all([thu(10,11),new Promise(r=>setTimeout(r,120))]);steps.bothNow=await read(day);
+    d.goOffline(db);await also('0000000f0ff0');const late=thu(12,13);await new Promise(r=>setTimeout(r,200));d.goOnline(db);await late;steps.bothLate=await read(day);await api.runUndo();steps.bothUndone=await read(day);await a.deleteApp(phoneApp);
     const start=new Date('2026-09-15T00:00').getTime();
     const edit={quick:true,isNew:true,title:'운영진 회의',people:mids.slice(0,2),date:'2026-09-15',from:19*60,to:20*60,place:'ext',where:'학생회관',note:''};
     api.state.aggEdit=edit;
@@ -171,6 +182,9 @@ try {
   assert.deepEqual([steps.members[garam].name,steps.members[garam].tier,steps.members[garam].gen],['가람','main',42]);
   assert.equal(steps.members[daon].tier,'train');
   assert.deepEqual(steps.gens,['main_39','ob_38']);assert.deepEqual([steps.moved41.tier,steps.moved41.gen],['main',42]);
+  assert.ok(steps.away,club.messages.join('\n'));assert.equal(Object.keys(steps.away).length,52);assert.equal(steps.away['2026-09-15'],'00000000000f');assert.equal(steps.away['2026-09-16'],'c00000000000');assert.equal(steps.away['2027-03-09'],'00000000000f');
+  assert.equal(steps.awayUndone,null);assert.deepEqual(steps.awayDeleted,[null,null]);assert.deepEqual(steps.awayRestored,[steps.away,'가람']);
+  assert.deepEqual([steps.bothNow,steps.bothLate,steps.bothUndone],['00000c000ff0','000000cf0ff0','0000000f0ff0'],club.messages.join('\n'));
   assert.equal(steps.saved,true);
   assert.deepEqual(steps.event.people,{[garam]:true,[narae]:true});
   assert.deepEqual([steps.event.title,steps.event.place,steps.event.where,steps.event.end-steps.event.start],['운영진 회의','ext','학생회관',3600000]);
@@ -181,11 +195,13 @@ try {
   assert.equal(steps.gone,null);assert.equal(steps.partial,'거절');
   const good={title:'회의',start:1,end:2,place:'room'};
   assert.equal(await put('events/ok',good),200);assert.equal(await put('members/ok',{name:'가람',tier:'main'}),200);assert.equal(await put('gens/ob_7',1),200);assert.equal(await put('gens/train_120',1),200);
+  const half='0000000000ff';assert.equal(await put('away/ok/2026-09-15',half),200);assert.equal(await put('away/ok',{'2026-09-15':half,'2026-09-16':half}),200);assert.equal(await put('away/ok',null),200);assert.equal(await put('away/ok/2026-09-15',half),200);assert.equal(await put('away/ok/2026-09-15',null),200);assert.equal(await put('away/nobody/2026-09-15',null),200);
   for(const [path,value] of [
     ['events/bad',{...good,end:1}],['events/bad',{...good,title:''}],['events/bad',{...good,place:'어디'}],['events/bad',{...good,people:{m:'x'}}],['events/bad',{...good,extra:1}],
     ['members/bad',{name:'가람'}],['members/bad',{name:'',tier:'main'}],['members/bad',{name:'가람',tier:'boss'}],['members/bad',{name:'가람',tier:'ob',part:'z'}],['members/bad',{name:'가람',tier:'ob',gen:'42'}],
     ['gens/ob_0',1],['gens/ob_1234',1],['gens/boss_41',1],['gens/ob_41','기수'],['gens/ob_41x',1],
     ['members','전부 덮어쓰기'],['events','전부 덮어쓰기'],['gens','전부 덮어쓰기'],
+    ['away/nobody/2026-09-15',half],['away/ok/2026-9-15',half],['away/ok/언젠가',half],['away/ok/2026-09-15',half+'0'],['away/ok/2026-09-15',half.slice(1)],['away/ok/2026-09-15',half.toUpperCase()],['away/ok/2026-09-15',true],['away/ok/2026-09-15/x',half],['away/ok','글자'],['away/ok',{'언젠가':half}],['away/ok',{'2026-09-15':half,'2026-09-16':'x'}],['away/nobody',{'2026-09-15':half}],['away','전부 덮어쓰기'],
   ]) assert.equal(await put(path,value),401,`${path} ${JSON.stringify(value)}`);
-  await page.close();console.log(`PASS Firebase ${version}: members, gens, events and rules`);
+  await page.close();console.log(`PASS Firebase ${version}: members, gens, events, away and rules`);
 } finally { await browser.close(); }

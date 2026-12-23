@@ -30,6 +30,16 @@ function availability(uid, config) {
   }
   return out;
 }
+/* 사람마다 한 벌인 안 되는 시간. 날짜마다 30분 48칸을 16진수 12글자로 */
+function awayDays(uid, from, to) {
+  const out = {}, open = ['ra', 'id', 'jh', 'ga'].includes(uid), weekday = d => new Date(`${d}T00:00:00`).getDay();
+  for (const date of range(from, to)) {
+    const busy = [...(BUSY[uid]?.[weekday(date)] || []), ...(open ? [] : [[NIGHT[0] - 1440, NIGHT[1] - 1440]])];
+    const bits = Array.from({ length: 48 }, (_, i) => (busy.some(([a, b]) => i * 30 >= a && i * 30 < b) ? 1 : 0));
+    if (bits.includes(1)) out[date] = Array.from({ length: 12 }, (_, j) => parseInt(bits.slice(j * 4, j * 4 + 4).join(''), 2).toString(16)).join('');
+  }
+  return out;
+}
 function project(name, startDate, endDate, startHour, endHour, groups, songs, locked = false) {
   const people = {}, g = {}, s = {}, matrix = {}; let ts = 1;
   for (const [gid, [label, members]] of Object.entries(groups)) {
@@ -60,10 +70,10 @@ export function sampleData(today = iso(new Date())) {
   const street = project('연말 버스킹', w, day(8), 0, 24, { g1: ['그룹 1', ['bo', 'na', 'da', 'id']] }, {
     b1: ['모닥불', 'g1', ['bo', 'na', 'da', 'id']], b2: ['눈 오는 거리', 'g1', ['bo', 'na', 'id']],
   }, true);
-  const avail = config => Object.fromEntries(Object.keys(config.people).map(u => [u, availability(u, config)]));
+  const listed = Object.keys(PEOPLE).filter(id => id !== 'jh');   // 지호담은 명부에 없어 프로젝트 안에 적는다
+  const avail = config => (config.people.jh ? { jh: availability('jh', config) } : {});
   const winterAvail = avail(winter), rookieAvail = avail(rookie);
-  delete winterAvail.sa;
-  Object.assign(rookieAvail.ga, slots([day(3), 1080, 1260], [day(5), 840, 1020]));   // 신입 발표회에만 적은 시간
+  rookieAvail.ga = slots([day(3), 1080, 1260], [day(5), 840, 1020]);   // 예전에 신입 발표회에만 적은 시간
   const done = (...ids) => Object.fromEntries(ids.map(u => [u, true]));
   return {
     projectIndex: { WINTER: { name: winter.name, createdAt: 3 }, ROOKIE: { name: rookie.name, createdAt: 2 }, STREET: { name: street.name, createdAt: 1 }, OLD: { name: '지난 봄 공연', createdAt: 0, trashedAt: 5 } },
@@ -79,7 +89,8 @@ export function sampleData(today = iso(new Date())) {
       [day(0)]: { d: practice('라온', 960, 1050), v: practice('보라별', 1140, 1200) }, [day(2)]: { g: practice('나래', 780, 900), k: practice('유나래', 1380, 1440) },
       [day(4)]: { d: practice('이든찬', 1200, 1320), b: practice('서우빛', 1230, 1320), g: practice('바람결', 1260, 1320) },
     },
-    members: Object.fromEntries(Object.entries(PEOPLE).filter(([id]) => id !== 'jh').map(([id, [name, tier, gen, part]], i) => [`m_${id}`, { name, tier, gen, part, ts: i + 1 }])),
+    members: Object.fromEntries(listed.map((id, i) => { const [name, tier, gen, part] = PEOPLE[id]; return [`m_${id}`, { name, tier, gen, part, ts: i + 1 }]; })),
+    away: Object.fromEntries(listed.filter(id => !['sa', 'ta', 'ch'].includes(id)).map(id => [`m_${id}`, awayDays(id, day(-7), day(41))])),
     events: { e1: { title: '운영진 회의', people: { m_ga: true, m_bo: true, m_id: true }, start: at(3, 1140), end: at(3, 1200), place: 'ext', where: '학생회관 2층', ts: 1 }, e2: { title: '43기 오리엔테이션', people: { m_sw: true, m_yn: true, m_ch: true, m_ta: true }, start: at(4, 1080), end: at(4, 1200), place: 'room', ts: 2 } },
     whiteboard: { posts: { p1: { name: '마루', text: '키보드 페달은 앰프 뒤에 있어요', color: 'butter', createdAt: at(0, 700) }, p2: { name: '라온', text: '드럼 스틱 두고 가신 분 찾아가세요', color: 'mint', createdAt: at(1, 900) }, p3: { name: '', text: '수요일 저녁에 베이스 줄 교체합니다. 앰프 쓰실 분은 그 전에 써 주세요.', color: 'lilac', createdAt: at(1, 1300) } } },
   };

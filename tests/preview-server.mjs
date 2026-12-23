@@ -39,7 +39,7 @@ async function liveCopy(databaseURL) {
     const res = await fetch(`${databaseURL}/${path}.json`, { method: 'GET' });
     return res.ok ? res.json() : null;   // 아직 규칙이 없는 자리는 비어 있는 것으로 본다
   };
-  const paths = ['projectIndex', 'projects', 'roomBoard', 'members', 'events', 'gens', 'whiteboard/posts'], data = {};
+  const paths = ['projectIndex', 'projects', 'roomBoard', 'members', 'events', 'gens', 'away', 'whiteboard/posts'], data = {};
   await Promise.all(paths.map(async path => { const value = await get(path); if (value) writeAt(data, path, value); }));
   if (!data.projectIndex) throw new Error('실제 데이터를 읽지 못했습니다. 인터넷 연결을 확인하거나 npm run preview -- --sample 로 열어 주세요.');
   return { data, lazy: path => (/^whiteboard\/(images|comments)\//.test(path) ? get(path) : null) };

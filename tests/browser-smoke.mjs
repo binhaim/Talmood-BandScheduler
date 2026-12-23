@@ -87,6 +87,7 @@ async function open(width, path = '', userAgent) {
   return t;
 }
 const starts = (schedule, date) => Object.keys(schedule || {}).filter(k => k.startsWith(date)).sort().map(k => k.slice(11));
+const halves = (away, only = '') => Object.entries(away || {}).filter(([d]) => d.startsWith(only)).reduce((n, [, h]) => n + [...h].reduce((s, x) => s + parseInt(x, 16).toString(2).replaceAll('0', '').length, 0), 0);   // 적어 둔 30분 칸의 수
 
 const flows = {
   '모든 화면': { widths: [1440, 390, 320], path: '', async run(t) {
@@ -101,7 +102,7 @@ const flows = {
       assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.tl-pin').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom) <= 1), '내려도 요일 줄이 위에 붙어 있다');
       await page.evaluate(() => window.scrollTo(0, 0));
     }
-    for (const tab of ['projects', 'board', 'members']) { await page.locator(`[data-act="hometab"][data-tab="${tab}"]`).first().click(); await t.fits(tab); await t.shot(tab); }
+    for (const tab of ['mine', 'projects', 'board', 'members']) { await page.locator(`[data-act="hometab"][data-tab="${tab}"]`).first().click(); await t.fits(tab); await t.shot(tab); }
     await page.goto(`${t.url}?p=WINTER#results`); await page.locator('.tile').first().waitFor(); await t.fits('배정'); await t.shot('results');
     for (const tab of ['participate', 'detail', 'setup']) { await page.locator(`[data-act="tab"][data-tab="${tab}"]`).first().click(); await page.waitForTimeout(60); await t.fits(tab); await t.shot(tab); if (tab === 'detail') { await t.aligned(tab); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.seen .zone')].map(x => x.textContent).filter(x => /됨|\d:\d/.test(x))), [], '가능 현황의 칸에는 안 되는 사람 이름만 있다'); } }
     await page.locator('[data-act="help"]').filter({ visible: true }).first().click(); await page.locator('#modal-host .modal').waitFor(); await page.goBack(); await page.locator('#modal-host .modal').waitFor({ state: 'detached' }); assert.match(page.url(), /#setup$/, '창이 떠 있으면 뒤로 가기는 창부터 닫는다');
@@ -187,36 +188,99 @@ const flows = {
     await other.locator('.wk-ev', { hasText: '20:00~21:30' }).first().waitFor();   // 다른 창에도 바로 보인다
   } },
 
+  '모든 곡 한눈에': { widths: [1440, 390, 320], path: '?p=WINTER#results', async run(t) {
+    const { page } = t, schedule = () => t.data.projects.WINTER.schedule, menu = async act => { await page.locator('details.menu summary', { hasText: '보기' }).click(); await page.locator(`.menu[open] [data-act="${act}"]`).click(); await page.keyboard.press('Escape'); };
+    const minutes = () => page.evaluate(() => [...document.querySelectorAll('.strip')].reduce((n, x) => n + (x.dataset.b - x.dataset.a), 0)), modes = v => page.locator(`[data-act="resultsmode"][data-v="${v}"]`);
+    const spot = (sid, date, min) => page.evaluate(([sid, date, min]) => { const el = [...document.querySelectorAll(`.wk-day[data-date="${date}"] .strip[data-sid="${sid}"]`)].find(x => +x.dataset.a <= min && +x.dataset.b > min), tl = el.closest('.tl'), r = el.getBoundingClientRect(); return [r.left + r.width / 2, el.closest('.wk-day').getBoundingClientRect().top + (min - tl.dataset.from) * tl.dataset.ppm + 4]; }, [sid, date, min]);
+    const look = (date, top) => t.phone && page.evaluate(([d, y]) => { const sc = document.querySelector('.tl-sc'); sc.scrollLeft = document.querySelector(`.wk-day[data-date="${d}"]`).offsetLeft - 60; scrollTo(0, y); }, [date, top]).then(() => page.waitForTimeout(300));
+    await page.locator('.strip').first().waitFor(); assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.strip')].map(x => x.dataset.sid)).size), 8, '여덟 곡의 되는 시간이 모두 보인다'); await t.aligned('모든 곡'); await t.fits('모든 곡'); await t.shot('every');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.wk-day')].flatMap(d => { const l = [...d.querySelectorAll('.strip,.wk-ev')].map(x => [x, x.getBoundingClientRect()]); return l.flatMap(([a, p], i) => l.slice(i + 1).filter(([, q]) => p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1).map(([b]) => `${d.dataset.date} ${a.textContent} / ${b.textContent}`)); })), [], '띠와 합주가 서로 덮지 않는다');
+    if (!t.phone) {
+      assert.ok(await page.evaluate(() => { const x = document.querySelector('.tl-sc'); return x.scrollWidth <= x.clientWidth + 1; }), '한 주가 옆으로 넘기지 않고 다 보인다');
+      const at = await spot('s8', day(1), 19 * 60); await page.mouse.move(...at); assert.equal(await page.locator('#tip').textContent(), '막차19:00~21:00', '대면 곡 이름과 놓일 시각이 보인다'); assert.equal(await page.locator('.strip .band').count(), 1); await t.shot('every-hover');
+      await page.mouse.click(...at); await t.until(() => schedule().s8, '누르면 거기부터 곡 길이만큼 잡힌다'); assert.deepEqual(starts(schedule().s8, day(1)), ['19:00', '19:30', '20:00', '20:30']); await page.locator('.wk-ev', { hasText: '막차' }).waitFor(); assert.match(await t.toast(), /‘막차’/);
+      assert.equal(await page.locator('#tip').count(), 0); assert.ok(await page.evaluate(d => [...document.querySelectorAll(`.wk-day[data-date="${d}"] .strip`)].every(x => x.dataset.b <= 1140 || x.dataset.a >= 1260), day(1)), '잡힌 시간에는 다른 곡의 띠도 없다');
+      await t.undo(); await t.until(() => !schedule().s8, '되돌린다'); await page.locator('.wk-ev', { hasText: '막차' }).waitFor({ state: 'detached' });
+      const a = await spot('s8', day(1), 18 * 60), b = await spot('s8', day(1), 19 * 60); await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(b[0], b[1], { steps: 6 }); await page.locator('#tip', { hasText: '막차18:00~19:30' }).waitFor(); await page.mouse.up();
+      await t.until(() => schedule().s8, '끌면 끈 만큼 잡힌다'); assert.deepEqual(starts(schedule().s8, day(1)), ['18:00', '18:30', '19:00']); assert.equal(await page.locator('.modal').count(), 0); await t.undo(); await t.until(() => !schedule().s8, '되돌린다');
+      const nine = page.locator('.wk-ev', { hasText: 'Highway 9' }), keys9 = () => Object.keys(schedule().s3).sort().join(), was9 = keys9(), box9 = await t.box(nine), day9 = await t.box(page.locator(`.wk-day[data-date="${day(4)}"]`)); await t.drag([box9.x + 30, box9.y + 40], [day9.x + 50, box9.y + 40]); await t.until(() => keys9() !== was9, '잡힌 합주를 다른 날로 옮긴다');
+      assert.deepEqual(starts(schedule().s3, day(4)), ['21:30', '22:00', '22:30', '23:00'], '옆으로만 끌면 시각은 그대로다. 집을 때 표가 움직이지 않는다'); await t.undo(); await t.until(() => keys9() === was9, '되돌린다');
+      const long = () => page.locator('.tile', { hasText: '막차' }).locator('select').inputValue(), usual = await long(), tiny = await spot('s8', day(5), 17 * 60 + 30); await page.mouse.click(...tiny); await t.until(() => schedule().s8, '짧은 띠를 누른다'); assert.deepEqual(starts(schedule().s8, day(5)), ['17:30']); await page.locator('.wk-ev', { hasText: '막차' }).waitFor(); assert.equal(await long(), usual, '짧은 띠에 한 번 놓아도 그 곡의 길이는 그대로다'); await t.undo(); await t.until(() => !schedule().s8, '되돌린다'); await page.locator('.wk-ev', { hasText: '막차' }).waitFor({ state: 'detached' });
+      await page.locator('.fold').first().click(); await page.waitForTimeout(200); const seen = await spot('s8', day(1), 19 * 60); await page.mouse.move(...seen); await page.locator('#tip').waitFor(); await page.mouse.wheel(0, 60); await page.waitForTimeout(300); const tip = (await page.locator('#tip').textContent()).slice(2); await page.mouse.click(...seen); await t.until(() => schedule().s8, '바퀴를 굴린 뒤 누른다'); assert.equal(starts(schedule().s8, day(1))[0], tip.slice(0, 5), '보이던 시각에 놓인다'); await t.undo(); await t.until(() => !schedule().s8, '되돌린다'); await page.locator('.wk-ev', { hasText: '막차' }).waitFor({ state: 'detached' });
+      const top = await spot('s7', day(0), 17 * 60), floor = await page.evaluate(() => document.querySelector('.tl-sc').getBoundingClientRect().bottom - 6); await page.mouse.move(...top); await page.mouse.down(); await page.mouse.move(top[0], floor, { steps: 8 }); await page.waitForTimeout(700); assert.match(await page.locator('#tip').textContent(), /17:00~/, '화면이 저절로 넘어가도 끌기 시작한 시각은 그대로다'); await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(150); assert.ok(!starts(schedule().s7 || {}, day(0)).length); await page.reload(); await page.locator('.strip').first().waitFor();
+      await page.setViewportSize({ width: 1024, height: 768 }); await page.waitForTimeout(250); await page.locator('details.menu summary', { hasText: '보기' }).click(); assert.ok(await page.evaluate(() => [...document.querySelectorAll('.menu[open] button')].every(b => { const r = b.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(x); })), '좁은 창에서도 메뉴가 다른 것에 가리지 않는다'); await page.keyboard.press('Escape'); await page.setViewportSize({ width: t.width, height: 900 }); await page.waitForTimeout(250);
+      await page.locator('.tile', { hasText: '막차' }).hover(); assert.deepEqual(await page.evaluate(() => [...new Set([...document.querySelectorAll('.strip:not(.dim)')].map(x => x.dataset.sid))]), ['s8'], '곡에 대면 그 곡의 띠만 남는다'); await page.mouse.move(700, 20); assert.equal(await page.locator('.strip.dim').count(), 0);
+      await t.drag(await spot('s8', day(1), 22 * 60), [at[0], 5]); await t.until(() => schedule().s8, '띠 밖까지 끌면'); assert.equal(starts(schedule().s8, day(1))[0], '18:00', '띠의 끝까지만 잡힌다'); await t.undo(); await t.until(() => !schedule().s8, '되돌린다');
+    } else {
+      assert.ok(await page.evaluate(() => Math.min(...[...document.querySelectorAll('.strip')].map(x => x.getBoundingClientRect().width))) >= 16, '폰에서도 줄이 누를 만큼 넓다'); assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wk-day')].every(x => x.getBoundingClientRect().width <= innerWidth - 50)), '하루가 한 화면에 들어온다'); await look(day(1), 260);
+      const place = () => page.evaluate(() => Math.round(document.querySelector('.tl-sc').scrollLeft)), before = await place(), line = () => page.evaluate(() => Math.round(document.querySelector('.wk-day').getBoundingClientRect().top)), high = await line();
+      const at = await spot('s8', day(1), 20 * 60); await page.touchscreen.tap(...at); await page.locator('.picking .zone[data-act="zone"]').first().waitFor(); assert.equal(await line(), high, '곡을 집어도 표가 위아래로 움직이지 않는다');
+      assert.ok(await page.evaluate(d => { const l = [...document.querySelectorAll('.wk-day')].filter(x => { const r = x.getBoundingClientRect(); return r.right > 70 && r.left < innerWidth - 30; }); return l.length >= 2 && l.some(x => x.dataset.date === d); }, day(1)), '집은 뒤에는 누른 날과 그 옆날이 함께 보인다'); await page.locator('[data-act="unpick"]').click(); await page.locator('.strip').first().waitFor(); assert.ok(Math.abs(await place() - before) < 3, '그만두면 보던 자리로 돌아간다'); await page.waitForTimeout(400); await page.touchscreen.tap(...at); await page.locator('.picking .zone[data-act="zone"]').first().waitFor(); assert.match(await page.locator('.tb .info,.info').first().textContent(), /막차/, '누르면 그 곡을 집은 것이다'); assert.equal(await page.locator('.strip').count(), 0); assert.equal(schedule().s8, undefined);
+      await page.goBack(); await page.locator('.strip').first().waitFor();
+      if (!safari) {
+        await look(day(1), 260); const a = await spot('s8', day(1), 19 * 60), b = await spot('s8', day(1), 20 * 60); await t.hold(a, b); await t.until(() => schedule().s8, '길게 눌러 끌면 끈 만큼 잡힌다'); assert.deepEqual(starts(schedule().s8, day(1)), ['19:00', '19:30', '20:00']);
+        await page.locator('.toast button', { hasText: '되돌리기' }).click(); await t.until(() => !schedule().s8, '되돌린다'); await page.waitForTimeout(900); await look(day(1), 200); const c = await spot('s8', day(1), 20 * 60), was = await page.evaluate(() => scrollY); await t.flick(c, [c[0], c[1] - 160]); await page.waitForTimeout(500); assert.ok(await page.evaluate(() => scrollY) > was + 60, '띠 위에서 밀어도 화면이 넘어간다'); assert.equal(schedule().s8, undefined); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
+      }
+    }
+    await page.locator('.wk-ev', { hasText: '막차' }).waitFor({ state: 'detached' });   // 되돌린 것이 화면에도 닿은 뒤에 잰다
+    const full = await minutes(); await menu('seeone'); await page.locator('.strip.one').first().waitFor(); assert.ok(await minutes() > full); assert.match(await page.locator('.strip.one').first().getAttribute('aria-label'), /빠짐$/); await t.fits('한 명 빠지는 시간'); await t.shot('every-one'); await page.reload(); await page.locator('.strip.one').first().waitFor(); await menu('seeone'); await page.locator('.strip.one').first().waitFor({ state: 'detached' });
+    await page.locator('[data-act="roommode"][data-v="ext"]').click(); assert.ok(await minutes() > full, '외부에서 하면 동방이 찬 시간에도 된다'); await page.locator('[data-act="roommode"][data-v="in"]').click(); assert.equal(await minutes(), full);
+    await t.remote({ [`away/m_ar/${day(1)}`]: 'ffffffffffff' }); await page.waitForFunction(d => !document.querySelector(`.wk-day[data-date="${d}"] .strip[data-sid="s8"]`), day(1)); await modes('final').click(); await page.locator('.fs-row').first().waitFor();
+    await modes('assign').click(); assert.equal(await page.locator('.strip').count(), 0); await page.locator('.tile', { hasText: '유성' }).click({ position: { x: 24, y: 20 } }); await page.locator('.picking .zone').first().waitFor(); if (t.phone) await page.goBack(); else await page.keyboard.press('Escape'); await page.locator('.picking').waitFor({ state: 'detached' }); await page.reload(); await page.locator('.wk-ev').first().waitFor(); assert.equal(await page.locator('.strip').count(), 0, '마지막에 쓴 보기로 열린다'); await modes('all').click(); await page.locator('.strip').first().waitFor(); await page.reload(); await page.locator('.strip').first().waitFor();
+  } },
+
+  '내 시간 한 번에': { widths: [1440, 390, 320], path: '#mine', async run(t) {
+    const { page } = t, n = only => halves(t.data.away.m_sa, only), nav = d => page.locator(`[data-act="myweek"][data-d="${d}"]`).click();
+    await page.locator('#meQ').fill('ㅅㅁ'); await page.locator('#meList .mc:not(.dim)').first().click(); await page.locator('.my .wk-day').first().waitFor(); assert.equal(await page.locator('.my .wk-day').count(), 7); await t.fits('내 시간'); await t.aligned('내 시간');
+    if (t.phone) assert.ok(await page.evaluate(() => { const l = [...document.querySelectorAll('.m-tabs .tab')].map(x => x.getBoundingClientRect()); return l.length === 5 && l.every(r => r.left >= 0 && r.right <= innerWidth + 1 && r.top === l[0].top); }), '다섯 탭이 한 줄에 다 보인다');
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.tab')].every(x => x.scrollWidth <= x.clientWidth + 1 && x.getBoundingClientRect().height < 50)), '탭 글자가 잘리거나 접히지 않는다');
+    if (t.phone) { const at = await t.point(day(2), 12 * 60 + 5); await page.touchscreen.tap(...at); await t.until(() => n() === 52, '한 번 누르면 매주 한 시간'); }
+    else { await t.drag(await t.point(day(2), 12 * 60 + 5), await t.point(day(2), 12 * 60 + 50)); await t.until(() => n() === 52, '끌면 매주'); }
+    assert.match(await t.toast(), /앞으로 반년 동안 매주/); await page.locator('.my .run').first().waitFor(); assert.match(await page.locator('.my .run').first().textContent(), t.phone ? /12:00~13:00/ : /12:00~13:00매주/); await t.shot('mine-home');
+    await nav(1); await page.locator(`.my .wk-day[data-date="${day(9)}"] .run`).waitFor(); await page.locator('[data-act="paintall"][data-v="0"]').click();
+    if (t.phone) { await page.evaluate(d => { document.querySelector('.tl-sc').scrollLeft = document.querySelector(`.wk-day[data-date="${d}"]`).offsetLeft - 60; }, day(9)); await page.waitForTimeout(900); await page.touchscreen.tap(...await t.point(day(9), 12 * 60 + 5)); } else await t.drag(await t.point(day(9), 12 * 60 + 5), await t.point(day(9), 12 * 60 + 50));
+    await t.until(() => n() === 50, '이 주만 지운다'); assert.equal(n(day(9)), 0); await nav(0); await page.locator(`.my .wk-day[data-date="${day(2)}"] .run`).waitFor(); assert.equal(await page.locator('[data-act="myweek"][data-d="0"]').count(), 0, '이번 주에서는 이번 주 단추가 없다');
+    const done = () => t.data.projects.WINTER.done.sa; assert.ok(await page.locator('.tab-dot').count() > 0, '아직 다 적었다고 알리지 않았다'); await page.locator('[data-act="alldone"]').click(); await t.until(() => done() === true, '들어 있는 프로젝트에 다 적었다고 알린다'); await page.locator('[data-act="alldone"]').waitFor({ state: 'detached' }); assert.equal(await page.locator('.tab-dot').count(), 0);
+    await page.locator('.toast button', { hasText: '되돌리기' }).click(); await t.until(() => !done(), '되돌린다'); await page.locator('[data-act="alldone"]').waitFor();
+    await page.goto(`${t.url}?p=WINTER#participate`); await page.locator(`.my .wk-day[data-date="${day(2)}"] .run`).waitFor(); assert.match(await page.locator(`.my .wk-day[data-date="${day(2)}"] .run`).first().textContent(), /12:00~13:00/, '프로젝트에서도 그대로 보인다');
+    await page.goto(`${t.url}?p=WINTER#detail`); await page.locator('.dt .bars').waitFor(); await page.goto(`${t.url}#mine`); await page.locator('.my .run').first().waitFor();   // 한 번 고른 이름은 묻지 않는다
+    await t.offline(true); if (t.phone) { await page.evaluate(d => { document.querySelector('.tl-sc').scrollLeft = document.querySelector(`.wk-day[data-date="${d}"]`).offsetLeft - 60; }, day(3)); await page.waitForTimeout(900); await page.touchscreen.tap(...await t.point(day(3), 15 * 60 + 5)); } else await t.drag(await t.point(day(3), 15 * 60 + 5), await t.point(day(3), 15 * 60 + 50)); await page.locator('.toast', { hasText: '저장하지 못했습니다' }).waitFor(); await page.locator(`.my .wk-day[data-date="${day(3)}"] .run`).waitFor({ state: 'detached' }); await t.offline(false); assert.equal(n(), 50, '저장에 실패하면 화면에서도 지운다');
+    await page.goto(`${t.url}?p=WINTER#participate`); await page.locator('select[data-act="pickme"]').selectOption('na'); await page.locator('.notice', { hasText: '나래 님' }).waitFor(); await page.goto(`${t.url}#mine`); await page.locator('.notice', { hasText: '나래 님' }).waitFor(); assert.equal(await page.locator('select[data-act="setwho"]').inputValue(), '#m_na', '프로젝트에서 바꾼 이름이 홈에서도 나다');
+    await page.locator('select[data-act="setwho"]').selectOption('#m_sa'); await page.locator('.notice', { hasText: '새미 님' }).waitFor(); await page.goto(`${t.url}?p=WINTER#participate`); await page.locator('.notice', { hasText: '새미 님' }).waitFor(); await page.goto(`${t.url}#mine`); await page.locator('.my .run').first().waitFor();
+    const other = await t.newPage(); await other.goto(`${t.url}#mine`); await other.locator('.my .run').first().waitFor(); await t.remote({ [`away/m_sa/${day(4)}`]: '000000000fff' }); await other.locator(`.my .wk-day[data-date="${day(4)}"] .run`).waitFor(); await page.locator(`.my .wk-day[data-date="${day(4)}"] .run`).waitFor();
+  } },
+
   '안 되는 시간 적기': { widths: [1440, 390], path: '?p=WINTER#participate', async run(t) {
-    const { page } = t, avail = () => t.data.projects.WINTER.avail.sa || {};
+    const { page } = t, away = () => t.data.away.m_sa || {}, n = () => halves(away()), before = JSON.stringify(t.data.projects.WINTER.avail);   // 명부에 있는 사람은 한곳에 적고, 매주면 26주다
     await page.locator('#meQ').fill('ㅅㅁ'); await page.locator('#meList .mc:not(.dim)').first().click(); await page.locator('.wk-day').first().waitFor();
-    assert.equal(Object.keys(avail()).length, 0);
+    assert.equal(n(), 0);
     if (!t.phone) {
       const a = await t.point(day(1), 18 * 60 + 5), b = await t.point(day(2), 19 * 60 + 20);
       await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(...b, { steps: 8 }); await page.mouse.up();
-      await t.until(() => Object.keys(avail()).length === 18, '끌어서 이틀치를 남은 3주 모두에 칠한다');
-      await t.drag(await t.point(day(1), 18 * 60 + 5), await t.point(day(1), 20 * 60 + 10)); await t.until(() => Object.keys(avail()).length === 9, '마우스로 칠한 곳에서 끌면 끝을 넘겨도 지운다'); await t.undo(); await t.until(() => Object.keys(avail()).length === 18, '지운 것을 되돌린다');
-      await t.undo(); await t.until(() => Object.keys(avail()).length === 0, '되돌린다');
+      await t.until(() => n() === 156, '끌어서 이틀치를 매주 칠한다');
+      await t.drag(await t.point(day(1), 18 * 60 + 5), await t.point(day(1), 20 * 60 + 10)); await t.until(() => n() === 78, '마우스로 칠한 곳에서 끌면 끝을 넘겨도 지운다'); await t.undo(); await t.until(() => n() === 156, '지운 것을 되돌린다');
+      await t.undo(); await t.until(() => n() === 0, '되돌린다');
     }
     else {
-      const at = await t.point(day(2), 10 * 60 + 5), n = () => Object.keys(avail()).length, top = () => page.evaluate(() => Math.round(document.querySelector('.my .wk-day').getBoundingClientRect().top)), was = await top(); await page.touchscreen.tap(...at); await t.until(() => n() === 6, '한 번 누르면 남은 3주에 한 시간씩');
-      await page.waitForTimeout(300); assert.equal(await top(), was, '처음 적어도 표가 움직이지 않는다'); await page.touchscreen.tap(...at); await t.until(() => n() === 0, '같은 자리를 다시 누르면 적은 것이 그대로 지워진다'); await page.waitForTimeout(300); await page.touchscreen.tap(...at); await t.until(() => n() === 6, '또 누르면 다시 적힌다');
+      const at = await t.point(day(2), 10 * 60 + 5), top = () => page.evaluate(() => Math.round(document.querySelector('.my .wk-day').getBoundingClientRect().top)), was = await top(); await page.touchscreen.tap(...at); await t.until(() => n() === 52, '한 번 누르면 매주 한 시간씩');
+      await page.waitForTimeout(300); assert.equal(await top(), was, '처음 적어도 표가 움직이지 않는다'); await page.touchscreen.tap(...at); await t.until(() => n() === 0, '같은 자리를 다시 누르면 적은 것이 그대로 지워진다'); await page.waitForTimeout(300); await page.touchscreen.tap(...at); await t.until(() => n() === 52, '또 누르면 다시 적힌다');
       if (!safari) {
-        await t.hold(await t.point(day(2), 10 * 60 + 5), await t.point(day(2), 11 * 60 + 35)); await t.until(() => n() === 12, '칠한 곳에서 시작해도 밖까지 끌면 늘어난다');
-        await page.locator('.toast button', { hasText: '이 주만' }).click(); await t.until(() => n() === 8, '이 주에만 늘린다'); await t.undo(); await t.until(() => n() === 12, '되돌린다');
+        await t.hold(await t.point(day(2), 10 * 60 + 5), await t.point(day(2), 11 * 60 + 35)); await t.until(() => n() === 104, '칠한 곳에서 시작해도 밖까지 끌면 늘어난다');
+        await page.locator('.toast button', { hasText: '이 주만' }).click(); await t.until(() => n() === 54, '이 주에만 늘린다'); await t.undo(); await t.until(() => n() === 104, '되돌린다');
         await t.hold(await t.point(day(2), 10 * 60 + 5), await t.point(day(2), 11 * 60 + 35)); await t.until(() => n() === 0, '그 안에서 끌면 지운다');
         const cdp = await page.context().newCDPSession(page), fingers = (type, ...l) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: l.map(([x, y, id]) => ({ x, y, id })) });
         await fingers('touchStart', [...at, 1]); await page.waitForTimeout(420); await fingers('touchMove', [at[0], at[1] + 20, 1]); await fingers('touchStart', [at[0], at[1] + 20, 1], [300, 650, 2]); await page.waitForTimeout(60); await fingers('touchEnd', [300, 650, 2]); await page.waitForTimeout(40); await fingers('touchEnd'); await page.waitForTimeout(900);
-        assert.equal(n(), 0, '두 번째 손가락이 닿으면 그만둔다'); await page.touchscreen.tap(...at); await t.until(() => n() === 6, '두 손가락으로 만진 뒤에도 첫 누름부터 적힌다'); await page.waitForTimeout(300); await page.touchscreen.tap(...at); await t.until(() => n() === 0, '지운다');
+        assert.equal(n(), 0, '두 번째 손가락이 닿으면 그만둔다'); await page.touchscreen.tap(...at); await t.until(() => n() === 52, '두 손가락으로 만진 뒤에도 첫 누름부터 적힌다'); await page.waitForTimeout(300); await page.touchscreen.tap(...at); await t.until(() => n() === 0, '지운다');
         await page.locator('.tl-sc').evaluate(x => { x.scrollLeft = 130; }); await page.waitForTimeout(900); const edge = await page.evaluate(() => document.querySelector('.my .wk-time-col').getBoundingClientRect().right), under = await page.evaluate(x => [...document.querySelectorAll('.my .wk-day')].filter(c => c.getBoundingClientRect().right <= x).map(c => c.dataset.date), edge), from = await t.point(day(3), 10 * 60 + 5);
-        assert.ok(under.length, '옆으로 넘기면 가려진 요일이 있다'); await t.hold(from, [edge / 2, from[1]]); await t.until(() => n() > 0, '왼쪽 끝까지 끌어 칠한다'); await page.waitForTimeout(200); assert.deepEqual(under.filter(d => Object.keys(avail()).some(k => k.startsWith(d))), [], '시각 줄에 가려진 요일은 칠하지 않는다'); await t.undo(); await t.until(() => n() === 0, '되돌린다');
+        assert.ok(under.length, '옆으로 넘기면 가려진 요일이 있다'); await t.hold(from, [edge / 2, from[1]]); await t.until(() => n() > 0, '왼쪽 끝까지 끌어 칠한다'); await page.waitForTimeout(200); assert.deepEqual(under.filter(d => halves(away(), d)), [], '시각 줄에 가려진 요일은 칠하지 않는다'); await t.undo(); await t.until(() => n() === 0, '되돌린다');
       } else { await page.locator('.toast button', { hasText: '되돌리기' }).click(); await t.until(() => n() === 0, '되돌린다'); }
     }
     if (t.phone) await page.locator('[data-act="paintall"][data-v="0"]').click();
     await page.locator('.range-input summary').click(); await page.locator('#availabilityDate').selectOption(day(4));
     await page.locator('#availabilityFrom').selectOption('28:30'); await page.locator('#availabilityTo').selectOption('33:00');
     assert.equal(await page.locator('#availabilityFrom option:checked').textContent(), '다음날 04:30');
-    await page.locator('[data-act="availrange"][data-mode="add"]').click(); await t.until(() => Object.keys(avail()).length === (t.phone ? 9 : 27), '시각으로도 넣는다. 칠하기처럼 남은 주 모두나 이 주만');
+    await page.locator('[data-act="availrange"][data-mode="add"]').click(); await t.until(() => n() === (t.phone ? 9 : 234), '시각으로도 넣는다. 칠하기처럼 매주나 이 주만'); assert.equal(halves(away(), day(5)), 9, '다음날 새벽은 다음 날짜에 적는다');
+    assert.equal(JSON.stringify(t.data.projects.WINTER.avail), before, '프로젝트 안에는 따로 적지 않는다');
     await t.fits('내 시간'); await t.shot('mine');
   } },
 
@@ -367,9 +431,9 @@ const flows = {
   } },
 
   '폰의 프로젝트': { widths: [390, 320], path: '?p=WINTER#results', async run(t) {
-    const { page } = t, rect = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }, sel), avail = () => JSON.stringify(t.data.projects.WINTER.avail);
+    const { page } = t, rect = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, sel), avail = () => JSON.stringify(t.data.away);
     await page.locator('.tile').first().waitFor(); assert.ok(await page.evaluate(() => Math.max(...[...document.querySelectorAll('.tiles>*')].map(x => x.getBoundingClientRect().height))) < 140, '곡 줄이 한 줄 높이다');
-    const board = '[data-act="resultsmode"][data-v="assign"]', was = await rect(board); await page.locator('[data-act="resultsmode"][data-v="final"]').click(); await page.locator('.fs-row').first().waitFor(); assert.deepEqual(await rect(board), was, '보드와 곡별 단추는 바꿔도 제자리에 있다');
+    const board = '[data-act="resultsmode"][data-v="assign"]', was = await rect(board); await page.locator('[data-act="resultsmode"][data-v="final"]').click(); await page.locator('.fs-row').first().waitFor(); const now = await rect(board); assert.ok(now.every((v, i) => Math.abs(v - was[i]) < 1), `한 곡씩 단추는 바꿔도 제자리에 있다 ${was} / ${now}`);
     await page.goto(`${t.url}?p=WINTER#detail`); await page.locator('.dt .bars').waitFor(); await page.evaluate(() => { document.querySelector('.tl-sc').scrollLeft = 9999; });
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.dtl-mbar')].every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), '표를 옆으로 넘겨도 이름과 비율이 보인다');
     // 곡을 넣은 뒤에도 커서는 넣던 그룹에 있다
@@ -382,7 +446,7 @@ const flows = {
     const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight); assert.ok(stops.every(y => y > 100 && y < end - 20), `미끄러지는 도중에 멈춘다 ${stops} / ${end}`);
     assert.equal(avail(), before, `멈추기만 했는데 적혔다 ${stops}`);
     // 칠하고 바로 또 칠한다. 누르는 사이에 앞의 저장이 끝나거나 다른 사람이 바꿔도 끊기지 않는다
-    await page.setViewportSize({ width: t.width, height: 640 }); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); const uid = await page.evaluate(() => localStorage.getItem('me_WINTER')), mine = () => JSON.stringify(t.data.projects.WINTER.avail[uid] || {});
+    await page.setViewportSize({ width: t.width, height: 640 }); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); const uid = await page.evaluate(() => localStorage.getItem('me_WINTER')), mine = () => JSON.stringify(t.data.away['m_' + uid] || {});
     const cols = await page.evaluate(() => [...document.querySelectorAll('.my .wk-day:not(.out):not(.ro)')].map(x => x.getBoundingClientRect()).filter(r => r.left > 40 && r.right < innerWidth).map(r => [r.left + r.width / 2, r.top + 30])), top = await page.evaluate(() => scrollY);
     for (const [i, [x, y]] of [...cols, ...cols].slice(0, 4).entries()) { const last = mine(); await t.hold([x, y], [x, y + 60], 0, () => t.remote({ 'projects/WINTER/config/name': `겨울 공연 ${i}` })); await t.until(() => mine() !== last, `이어서 칠한 ${i + 1}번째가 적힌다`); }
     assert.equal(await page.evaluate(() => scrollY), top, '칠하는 동안 화면이 넘어가지 않는다'); await page.locator('header', { hasText: '겨울 공연 3' }).waitFor({ timeout: 2000 });

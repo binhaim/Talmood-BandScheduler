@@ -79,6 +79,7 @@ header{background:var(--desk)}
 .tb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:62px;padding:13px 16px 9px 20px}
 .ttl{margin-right:4px;font-size:22px;font-weight:750;letter-spacing:-.04em;line-height:1.3;white-space:nowrap}.tb .sub{font-size:14.5px;color:var(--mut)}
 .tb .sq+.sq{margin-left:-6px}.tb .sq:first-child{margin-left:-8px}
+.tbe{display:flex;gap:inherit;margin-left:auto}
 .menu{position:relative}.menu>summary{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;font-size:14.5px;font-weight:600;white-space:nowrap}.menu[open]>summary{background:var(--fill)}@media(hover:hover){.menu>summary:hover{background:var(--fill)}}
 .menu>summary.on::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--hot)}
 .menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:grid;gap:2px;width:max-content;min-width:200px;max-width:min(320px,88vw);padding:8px;border-radius:14px;background:#fff;box-shadow:var(--sh2)}
@@ -126,6 +127,16 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .zone{position:absolute;z-index:2;left:2px;right:3px;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;padding:4px 9px;border-radius:8px;background:var(--ok-s);color:var(--ok);font-size:13px;font-weight:650;line-height:17px;font-variant-numeric:tabular-nums}
 @media(hover:hover){.zone:hover{box-shadow:inset 0 0 0 2px var(--ok)}}.zone.one{background:var(--warn-s);color:var(--warn)}@media(hover:hover){.zone.one:hover{box-shadow:inset 0 0 0 2px var(--warn)}}
 .run.thin,.zone.thin{flex-direction:row;display:flex;align-items:center;padding:0 8px;border-radius:5px;font-size:11px;line-height:1.15}.thin span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important}.zone.no{background:none;color:var(--mut);font-weight:500;pointer-events:none}.seen .zone span{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.zone.ro{cursor:default}@media(hover:hover){.zone.ro:hover{box-shadow:none}}.zone span{white-space:nowrap}
+.strip{position:absolute;z-index:2;overflow:hidden;border-radius:6px;background:var(--pcb);color:var(--pc);cursor:pointer;container-type:inline-size;touch-action:pan-x pan-y;-webkit-touch-callout:none;transition:opacity .12s}
+.strip>span{position:absolute;inset:5px 0 4px;display:flex;align-items:center;gap:5px;overflow:hidden;writing-mode:vertical-rl;font-size:12.5px;letter-spacing:-.01em;line-height:1.1;white-space:nowrap;transform:translateY(clamp(0px,calc(var(--vy,0px) - var(--st)),calc(var(--sh) - 60px)))}.strip b{flex:none;max-height:100%;overflow:hidden;font-weight:640;text-overflow:clip}.strip small{overflow:hidden;font-size:12px;opacity:.85}
+.lanes .wk-ev{container-type:inline-size}.lanes .wk-ev em{white-space:normal;overflow-wrap:anywhere}@container(max-width:44px){.wk-ev .wk-ev-t{display:none}}@container(max-width:26px){.wk-ev.per em{position:absolute;inset:3px 0 1px;display:flex;align-items:center;writing-mode:vertical-rl;font-size:11.5px;white-space:nowrap}}
+@container(max-width:13px){.strip>span{font-size:10.5px}}@container(max-width:9px){.strip>span{display:none}}
+@container(min-width:52px){.strip>span{inset:4px 6px 3px 8px;display:block;writing-mode:horizontal-tb;font-size:13px;line-height:17px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.strip small{display:block}}
+.strip.tiny>span{top:1px;bottom:0}.strip.one{background:#fff;box-shadow:inset 0 0 0 1px var(--pcd)}.strip.dim{opacity:.18}.band{position:absolute;left:0;right:0;border-radius:6px;background:var(--pcd);pointer-events:none}
+#tip{position:fixed;left:0;top:0;z-index:91;padding:5px 11px 6px;border-radius:9px;background:var(--ink);color:#fff;font-size:13.5px;line-height:18px;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}#tip b{display:block;font-size:14.5px;font-weight:690;letter-spacing:-.02em}#tip b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:3px;background:var(--c)}#tip span{display:block;color:#ffd58a}
+.lanes .tl-hs,.lanes .tl-ds{grid-template-columns:var(--cw)}.lanes .wk-head{overflow:visible}.lanes .wk-head>span{position:sticky;left:calc(var(--tw) + 8px)}
+[data-sk=boardsc] .tl:not(.picking) .wk-ev:not(.other):not(.per){background:var(--pcd);color:var(--pct)}[data-sk=boardsc] .tl:not(.picking) .wk-ev.mine:not(.per){box-shadow:inset 0 0 0 2px var(--ink)}
+.lg{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0 20px 8px;font-size:13.5px;line-height:20px;color:var(--mut)}.lg i{display:inline-block;width:18px;height:13px;margin-right:6px;border-radius:4px;background:linear-gradient(90deg,#d3ecff 34%,#cdf3d5 34% 67%,#ffe0c2 67%);vertical-align:-2px}.lg i.b{background:linear-gradient(90deg,#157fb5 34%,#128a43 34% 67%,#dd3c06 67%)}.lg i.o{background:#fff;box-shadow:inset 0 0 0 1px #157fb5}
 .wk-now{position:absolute;left:0;right:0;z-index:6;height:2px;margin-top:-1px;background:var(--hot);pointer-events:none}.wk-now span{display:none}
 .newsel{position:absolute;z-index:7;left:2px;right:3px;padding:4px 9px;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;font-weight:600;line-height:17px;pointer-events:none}
 #ghost{position:fixed;left:0;top:0;z-index:90;overflow:hidden;padding:5px 10px;border-radius:9px;background:var(--pcd);color:var(--pct);font-size:13.5px;font-weight:560;line-height:18px;pointer-events:none;will-change:transform;box-shadow:0 24px 44px -10px rgba(0,0,0,.5)}
@@ -244,9 +255,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 .my .wk-day{cursor:crosshair;touch-action:pan-x pan-y}.my .wk-day.ro,.my .wk-day.out{cursor:default}
 .run{position:absolute;z-index:3;left:2px;right:3px;overflow:hidden;padding:3px 9px;border-radius:8px;background:#292929;color:#fff;font-size:13px;line-height:17px;pointer-events:none}.run b{display:block;font-weight:660;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.run span{display:block;opacity:.82}
 .reh{position:absolute;z-index:4;left:2px;right:3px;overflow:hidden;padding:3px 9px;border-radius:8px;background:var(--pcb);color:var(--pc);font-size:13px;font-weight:660;line-height:17px;pointer-events:none}.reh.hit{left:34%;box-shadow:0 0 0 2px #fff}
-.cand{position:absolute;z-index:2;left:2px;right:3px;overflow:hidden;padding:3px 8px;border:2px dashed #8a8a8a;border-radius:8px;font-size:13px;line-height:17px;color:var(--ink2);pointer-events:none}
 .pv{position:absolute;z-index:6;left:2px;right:3px;padding:3px 9px;border-radius:8px;background:rgba(20,20,20,.6);color:#fff;font-size:13px;font-weight:650;line-height:17px;pointer-events:none}.pv.er{background:rgba(255,255,255,.82);color:var(--hot);box-shadow:inset 0 0 0 2px var(--hot)}
-.imp{padding:12px 13px 13px;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08);font-size:14px;line-height:1.5;color:var(--ink2)}.imp b{font-weight:700;color:var(--ink)}.imp ul{margin:5px 0 10px;list-style:none;font-weight:620;font-variant-numeric:tabular-nums}.imp .btn{width:100%}
 .pick-me{max-width:760px;padding:18px 20px 40px}.pick-me h2{margin-bottom:4px;font-size:21px;font-weight:750;letter-spacing:-.04em}.pick-me input{width:100%;max-width:340px;margin:14px 0}.pick-me .mb-chips .mc{cursor:pointer}
 .range-input{margin:0 16px 8px 20px;font-size:14.5px}.range-input>summary{display:inline-flex;align-items:center;min-height:32px;font-weight:600;color:var(--mut);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px}.range-fields{display:grid;grid-template-columns:repeat(3,minmax(0,170px));gap:8px;margin-top:6px}.range-fields label{display:grid;gap:4px;font-size:13.5px;font-weight:650}.range-actions{display:flex;gap:8px;margin:9px 0 6px}
 .participant-status{font-size:14.5px}.participant-status>div{width:min(420px,88vw)!important}.member-status{display:flex;flex-wrap:wrap;gap:5px}.mstat{min-height:32px;padding:0 10px;border-radius:8px;background:var(--fill);font-size:14px;font-weight:580}.mstat .ct{margin-left:5px;color:var(--mut);font-weight:500}.mstat.done .ct{color:var(--ok)}@media(hover:hover){.mstat:hover{background:var(--fill2)}}
@@ -314,6 +323,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
   #app,#screen-content{height:100%}
   .main{height:100%;overflow:auto;overscroll-behavior:contain}.main.col{display:flex;flex-direction:column;overflow:hidden}.main.col>.tl-sc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-left:4px}
   .main>.tb:first-child{position:sticky;top:0;z-index:20;background:#fff}
+  .lanes{min-width:calc(var(--tw) + 12px + var(--mw))}.lanes .wk-time-col,.lanes .tl-h>:first-child{position:sticky;left:-4px;z-index:9;background:#fff}.lanes .fold{position:sticky;left:var(--tw);width:calc(100vw - var(--rail) - var(--tw) - 40px)}
   body.no-scroll{position:static}
   .only-m{display:none!important}
 }
@@ -329,10 +339,11 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
   .m-tabs{flex-basis:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -4px}.m-tabs .tab{flex:1;justify-content:center;min-height:42px;padding:0 6px;border-radius:0;font-size:15px;color:var(--mut)}.m-tabs .tab.on{color:var(--ink);font-weight:720;box-shadow:inset 0 -2.5px 0 var(--ink)}
   .m-who{min-height:36px;max-width:31vw;font-size:14.5px;font-weight:620}
   .pjn{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .tb{padding:11px 12px 8px;gap:6px 5px}.ttl{font-size:19px}.tb .sq:first-child{margin-left:-6px}.tb .sp{flex:1 1 0;margin:0 -6px 0 0}.tb .sp~*{order:3}.tb .sp~[data-act=aggadd]{order:1}.tb .seg button{padding:0 10px}.tb .menu>summary{padding:0 7px}.mine-t{padding:0 10px}.mine-t.on{box-shadow:inset 0 0 0 2px var(--ink)}[data-sk=detail] .tb .sub{display:none}.tb input[type=search]{flex:1 1 120px;min-width:0}
+  .tb{padding:11px 12px 8px;gap:6px 5px}.ttl{font-size:19px}.tb .sq{height:38px}.tb .sq:first-child{margin-left:-6px}.tb .sp{flex:1 1 0;margin:0 -6px 0 0}.tb .sp~*{order:3}.tb .sp~[data-act=aggadd]{order:1}.tb .seg button{padding:0 10px}.tb .menu>summary{padding:0 7px}.mine-t{padding:0 10px}.mine-t.on{box-shadow:inset 0 0 0 2px var(--ink)}[data-sk=detail] .tb .sub,[data-sk=board] .tb .sub{display:none}.tb input[type=search]{flex:1 1 120px;min-width:0}
   .info{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:45;padding:7px 8px 7px 14px;background:#fff;box-shadow:0 0 0 1px var(--line2),0 14px 34px -10px rgba(0,0,0,.4)}.notice{margin:0 12px 10px}
   .tl-sc{overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-left:var(--tw)}.wk-day{scroll-snap-align:start}.dragging .tl-sc{scroll-snap-type:none}
   .tl.wide,.tl-pin .wide{min-width:calc(var(--tw) + 12px + var(--n)*112px)}.tl-pin{position:sticky;top:var(--hh,92px);z-index:11;overflow:hidden;background:#fff}
+  .tl.lanes,.tl-pin .lanes{min-width:calc(var(--tw) + 12px + var(--mw))}.lg{margin:0 12px 8px;font-size:13px}
   .wk-time-col span{right:auto;left:50%;transform:translate(-50%,-50%)}.fold{position:sticky;left:var(--tw);width:calc(100vw - var(--tw) - 12px)}
   .wk-ev{padding-left:7px;padding-right:4px}.wk-ev.per em{font-size:12.5px;line-height:15px}.wk-ev-t{font-size:12.5px;letter-spacing:-.03em}.tl-h{position:static}
   .wk-time-col,.tl-h>:first-child{position:sticky;left:0;z-index:9;background:#fff}
@@ -354,7 +365,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
   .dt-songs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 12px!important}.dt-songs .tool-chip{flex:none}
   .fs-row{grid-template-columns:auto minmax(0,1fr) auto}.fs-list{grid-column:1/-1}
   .q-when{grid-template-columns:1fr 1fr}.q-when>div:first-child:not(:nth-last-child(2)){grid-column:1/-1}
-  .imp.one{display:flex;align-items:flex-start;gap:8px;margin:7px 0;padding:5px 5px 5px 12px;border-radius:11px;background:var(--fill);box-shadow:none}.imp.one details{flex:1;min-width:0}.imp.one summary{min-height:34px;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.imp.one .btn{flex:none;width:auto}.mine-h{display:block;margin:0 12px 8px}.mine-h .notice{min-height:58px;padding:8px 12px;font-size:14px;line-height:1.5}.mine-h .range-input{margin-top:6px}.page-foot{padding:26px 12px 40px;text-align:center}
+  .mine-h{display:block;margin:0 12px 8px}.mine-h .notice{min-height:58px;padding:8px 12px;font-size:14px;line-height:1.5}.mine-h .range-input{margin-top:6px}.page-foot{padding:26px 12px 40px;text-align:center}
 }
 /* 눕힌 폰의 동방 사용표: 표만 따로 넘어가면 두 줄밖에 안 보인다. 창 전체를 넘기고 날짜와 자리 이름만 위에 남긴다 */
 @media(min-width:560px) and (max-width:999px) and (max-height:480px){.dayboard-modal{display:block;overflow:auto}.dayboard-modal .modal-head{position:sticky;top:0;z-index:5;padding-top:8px;background:#fff}.dayboard-body{display:block;padding-bottom:0}.dayboard-body .bd-scroll{overflow:visible}.dayboard-body .bd-table{min-width:0}.dayboard-body .bd-th{top:48px}}
@@ -399,7 +410,7 @@ const MEMBER_CALENDAR_BASE='https://binhaim.github.io/Talmood-BandScheduler/';
 let DB=null, FB={}, fbReady=false;
 let WhiteboardCore=null, WhiteboardUI=null;
 let state={ screen:'loading', pid:null, tab:'', homeTab:'cal',
-  config:null, avail:{}, index:{}, me:null, previewMember:null, resultsMode:'assign', projectWriting:false,
+  config:null, avail:{}, index:{}, me:null, previewMember:null, resultsMode:'all', projectWriting:false,
   schedule:{}, activeWeek:-1 /* -1: 오늘이 있는 주 */, done:{}, finalFilter:'', detailSong:null, showHelp:false, sheetExport:null, picture:null, aggEdit:null,
   aggSubscribe:null,
   dayBoard:null,      // 동방 사용 보드 — 열려있는 날짜 'YYYY-MM-DD' | null
@@ -418,6 +429,7 @@ let state={ screen:'loading', pid:null, tab:'', homeTab:'cal',
   aggProject:'',   // 메인 프로젝트 필터 (내부 ID)
   members:{}, events:{}, gens:{}, clubError:false, gensError:false,   // 명부, 이름만 있는 일정, 만들어 둔 기수
   availBy:{},      // 다른 프로젝트의 안 되는 시간 {pid:{uid:{칸:true}}}. 필요한 사람 것만 받는다
+  away:{},         // 사람마다 한 벌인 안 되는 시간 {mid:{날짜:48칸}}. 필요한 사람 것만 받는다
   who:null,        // 이 기기를 쓰는 사람 {key,name}
   tlOpen:null, pick:null, pop:null, find:null, pending:null, memberEdit:null, memberQ:'', genNew:null, typed:{}, miniMonth:'',
   whiteboard:{data:{},loading:true,error:'',composer:null,filter:'all',expanded:false,limit:24,hasMore:false,deleting:null,photo:null,imageCache:{},pending:{},thread:null,commentThreads:{}}
@@ -430,6 +442,7 @@ const genId=p=>p+'_'+Math.random().toString(36).slice(2,9);
 const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
+const lsDrop=head=>{try{for(let i=localStorage.length;i--;){const k=localStorage.key(i);if(k?.startsWith(head))localStorage.removeItem(k);}}catch(e){}};
 async function copyText(value){
   try{ await navigator.clipboard.writeText(value); return true; }
   catch(_){
@@ -628,12 +641,40 @@ function slotKeyAt(cfg,ms){
   return null;
 }
 const HALF=1800000;
+/* ---- 안 되는 시간: 사람마다 한 벌 ----
+   away/{mid}/{날짜} = 그날 0시부터 30분에 한 칸씩 48칸을 16진수 12글자로 적은 것. 1이면 안 되는 시간이다.
+   한 번 적으면 모든 프로젝트와 일정에 쓰인다. 명부에 없는 사람은 프로젝트 안(avail)에 적고,
+   예전에 프로젝트마다 적어 둔 것도 그대로 함께 센다 */
+const hasBit=(h,i)=>!!h&&(parseInt(h[i>>2],16)>>(3-(i&3))&1)===1;
+function setBits(h,a,b,on){
+  let out='';
+  for(let j=0;j<12;j++){let v=parseInt(h?.[j]||'0',16);for(let x=0;x<4;x++){const i=j*4+x;if(i>=a&&i<b)v=on?v|8>>x:v&~(8>>x);}out+=v.toString(16);}
+  return /^0+$/.test(out)?null:out;
+}
+/* was에서 to로 바꾼 반 시간만 cur에 옮긴다. 같은 날 다른 기기에서 적은 것은 그대로 남는다 */
+function mixBits(cur,was,to){
+  let out='';const at=(h,j)=>parseInt(h?.[j]||'0',16);
+  for(let j=0;j<12;j++){const d=at(was,j)^at(to,j);out+=(at(cur,j)&~d|at(to,j)&d).toString(16);}
+  return /^0+$/.test(out)?null:out;
+}
+/* 이 실제 시각에 안 된다고 적은 사람인가 */
+function awayAt(key,ms){const a=state.away[midOf(key)],d=new Date(ms);return !!a&&hasBit(a[fmtDate(d)],d.getHours()*2+(d.getMinutes()>=30?1:0));}
+/* 그 사람이 이 프로젝트에서 안 되는 칸. 두 곳에 적은 것을 합친다 */
+const _no=new Map(),NOTHING={};
+function cellsNo(pid,uid,cfg=boardData()[pid]?.config){
+  const own=availOf(pid)?.[uid],mine=cfg&&state.away[midOf(personKey(cfg.people?.[uid]))];if(!mine)return own||NOTHING;
+  const id=pid+'/'+uid,g=projectGrid(cfg),grid=g.join(),was=_no.get(id);if(was&&was.own===own&&was.mine===mine&&was.grid===grid)return was.out;
+  const [lo,hi]=dayWindow(cfg),sm=g[0],first=cfg.startDate,last=cfg.endDate,out={...own},end=last?bdShiftDate(last,1):'';
+  const put=(d,m)=>{if(d<first||d>last||m<lo||m>=hi)return false;out[slotKey(d,fmtTime(lo+Math.floor((m-lo)/sm)*sm))]=true;return true;};
+  for(const d in mine)if(d>=first&&d<=end){const before=bdShiftDate(d,-1);for(let i=0;i<48;i++)if(hasBit(mine[d],i)&&!put(d,i*30))put(before,i*30+1440);}   // 새벽은 전날의 24시 뒤일 수 있다
+  _no.set(id,{own,mine,grid,out});return out;
+}
 /* 그 시간에 안 된다고 적은 사람 (uid) */
 function unavailableUids(pid,uids,s,e){
-  const cfg=boardData()[pid]?.config,av=availOf(pid);if(!cfg||!av)return [];
+  const cfg=boardData()[pid]?.config;if(!cfg)return [];
   const sm=(Number(cfg.slotMinutes)||60)*60000,keys=[];
   for(let t=s;t<e;t+=HALF){const k=slotKeyAt(cfg,sm>HALF?t-(t-new Date(fmtDate(new Date(t))+'T00:00:00').getTime())%sm:t);if(k)keys.push(k);}
-  return uids.filter(u=>keys.some(k=>av[u]?.[k]));
+  return uids.filter(u=>{const no=cellsNo(pid,u,cfg);return keys.some(k=>no[k]);});
 }
 function rehearsalUids(pid,sid,all){
   const d=boardData()[pid],c=d?.config;if(!c)return [];
@@ -662,10 +703,13 @@ function judge(q){
     both.forEach(k=>miss(k,busyLabel(o,q.pid)));
   }
   if(q.pid)unavailableUids(q.pid,rehearsalUids(q.pid,q.sid),q.s,q.e).forEach(u=>miss(personKey(cfg.people[u]),'안 되는 시간'));
-  else for(const pid in state.availBy||{}){
-    const c=boardData()[pid]?.config;if(!c)continue;
-    const uids=Object.keys(c.people||{}).filter(u=>who.has(personKey(c.people[u])));
-    unavailableUids(pid,uids,q.s,q.e).forEach(u=>miss(personKey(c.people[u]),`${itemName(c.name)}에 안 된다고 적음`));
+  else{
+    for(const key of who.keys())for(let t=q.s;t<q.e;t+=HALF)if(awayAt(key,t)){miss(key,'안 되는 시간');break;}
+    for(const pid in state.availBy||{}){
+      const c=boardData()[pid]?.config;if(!c)continue;
+      const uids=Object.keys(c.people||{}).filter(u=>who.has(personKey(c.people[u])));
+      unavailableUids(pid,uids,q.s,q.e).forEach(u=>miss(personKey(c.people[u]),`${itemName(c.name)}에 안 된다고 적음`));
+    }
   }
   if(!q.ext){
     const p=practiceBlocks().find(p=>p.abs<q.e&&p.absEnd>q.s);
@@ -684,10 +728,32 @@ function rehearsalMissing(o){
   const c=boardData()[o.pid]?.config;if(!c)return [];
   return unavailableUids(o.pid,rehearsalUids(o.pid,o.sid,true),o.s,o.e).map(u=>itemName(c.people[u]));
 }
+/* 사람마다 한 벌인 안 되는 시간도 물어볼 사람 것만 받는다. _awayNow는 서버에 있는 것, _awaySent는 아직 닿지 않은 것 */
+const _awaySubs={},_awayNow={},_awaySent=[];let _awayFail=false;
+function drawAway(mid){
+  const next={..._awayNow[mid]};_awaySent.forEach(w=>{if(w.mid===mid)for(const d in w.to)putLocal(next,d,mixBits(next[d],w.was[d],w.to[d]));});
+  state.away={...state.away,[mid]:next};
+}
+function ensureAway(keys){
+  if(!FB.onValue)return;
+  keys.forEach(key=>{
+    const mid=midOf(key);if(!mid||mid in _awaySubs)return;
+    _awaySubs[mid]=FB.onValue(R('away/'+mid),s=>{_awayNow[mid]=s.val()||{};_awayFail=false;drawAway(mid);clearTimeout(_availTimer);_availTimer=setTimeout(render,40);},e=>{console.error('away read failed',e);_awayFail=true;_awaySubs[mid]=null;render();});   // 거절된 것을 그릴 때마다 다시 묻지 않는다
+  });
+}
+/* 이 사람들의 안 되는 시간이 다 도착했는가. 덜 온 채로 된다고 하지 않는다 */
+const timesIn=keys=>keys.every(k=>{const mid=midOf(k);return !mid||!!_awayNow[mid];});
+const boardReady=()=>state.clubIn&&!state.clubError&&timesIn(Object.values(state.config?.people||{}).map(personKey));
+const pickWaits=k=>k.kind!=='per'&&(!state.clubIn||!timesIn(k.people.map(p=>p.key)));
+const waitText=()=>state.clubError||_awayFail?'안 되는 시간을 불러오지 못했습니다. 새로고침해 주세요':'안 되는 시간을 불러오는 중입니다';
+/* 지금 화면이 묻는 사람들: 프로젝트에서는 그 프로젝트 사람 모두, 홈에서는 나 */
+function watchAway(){ensureAway(state.pid?state.config?Object.values(state.config.people||{}).map(personKey):[]:state.who?[state.who.key]:[]);}
 /* 다른 프로젝트의 '안 되는 시간'은 양이 많다(전체의 97%). 물어볼 사람 것만 그때 받는다 */
 const _availSubs={};let _availTimer=0;
 function ensureAvail(pid,uids){
-  if(!FB.onValue||!pid||pid===state.pid)return;
+  if(!FB.onValue||!pid)return;
+  const people=boardData()[pid]?.config?.people||{};ensureAway(uids.map(u=>personKey(people[u])));
+  if(pid===state.pid)return;
   uids.forEach(uid=>{
     const id=pid+'/'+uid;if(_availSubs[id])return;
     _availSubs[id]=FB.onValue(R(`projects/${pid}/avail/${uid}`),s=>{
@@ -695,6 +761,15 @@ function ensureAvail(pid,uids){
       clearTimeout(_availTimer);_availTimer=setTimeout(render,40);
     },()=>{delete _availSubs[id];});
   });
+}
+
+/* 일정에 모이는 사람들의 것: 한 벌로 적은 것과, 그날 돌아가는 프로젝트에 예전에 적어 둔 것 */
+function ensureFolk(keys,date){
+  const who=new Set(keys),data=boardData();if(!who.size)return;ensureAway(keys);
+  for(const pid in data){
+    const c=data[pid]?.config;if(!c||state.index?.[pid]?.trashedAt||date<c.startDate||date>c.endDate)continue;
+    ensureAvail(pid,Object.keys(c.people||{}).filter(u=>who.has(personKey(c.people[u]))));
+  }
 }
 
 /* ---- 되돌리기: 되돌릴 수 있으면 묻지 않는다 ---- */
@@ -1845,26 +1920,24 @@ function songMembers(sid){
 const isIgnored=uid=>!!(state.ignored&&state.ignored[uid]);
 function songMembersConsidered(sid){ return songMembers(sid).filter(u=>!isIgnored(u)); }
 
-function viewAvailabilityRange(c,dates,times){
+function viewAvailabilityRange(b){
   if(state.previewMember)return '';
-  const now=fmtDate(new Date()),date=dates.includes(state.rangeDate)?state.rangeDate:dates.includes(now)?now:dates[0];
-  const timeLabel=t=>aggRelativeTime(parseTime(t));
-  const ends=[...times.slice(1),timeList(c.endHour,c.endHour+1,60)[0]];
+  const now=fmtDate(new Date()),dates=b.days.filter(d=>d.inRange).map(d=>d.date),date=dates.includes(state.rangeDate)?state.rangeDate:dates.includes(now)?now:dates[0],times=[];
+  for(let m=b.lo;m<b.hi;m+=b.step)times.push(m);
+  const pick=(l,cur)=>l.map(m=>`<option value="${fmtTime(m)}" ${fmtTime(m)===cur?'selected':''}>${aggRelativeTime(m)}</option>`).join('');
   return `<details class="range-input" data-keep-open="availability-range"><summary>날짜·시간 범위로 입력</summary>
     <div class="range-fields">
       <label>날짜<select id="availabilityDate" data-act="availrangefield">${dates.map(d=>`<option value="${d}" ${d===date?'selected':''}>${mdLabel(d)} (${WD[wdOf(d)]})</option>`).join('')}</select></label>
-      <label>시작<select id="availabilityFrom" data-act="availrangefield">${times.map(t=>`<option value="${t}" ${t===state.rangeFrom?'selected':''}>${timeLabel(t)}</option>`).join('')}</select></label>
-      <label>끝<select id="availabilityTo" data-act="availrangefield">${ends.map(t=>`<option value="${t}" ${t===state.rangeTo?'selected':''}>${timeLabel(t)}</option>`).join('')}</select></label>
-    </div><div class="range-actions"><button class="btn sm" data-act="availrange" data-mode="add">안 되는 시간 추가</button><button class="btn ghost sm" data-act="availrange" data-mode="remove">표시 해제</button></div><p class="mut" style="margin-top:8px;font-size:14px">${state.paintAll===false?'고른 날짜 하루에만 적습니다.':'위에서 ‘남은 주 모두’를 골라 두어, 고른 날짜부터 매주 같은 요일에 적습니다.'}</p></details>`;
+      <label>시작<select id="availabilityFrom" data-act="availrangefield">${pick(times,state.rangeFrom)}</select></label>
+      <label>끝<select id="availabilityTo" data-act="availrangefield">${pick(times.map(m=>m+b.step),state.rangeTo)}</select></label>
+    </div><div class="range-actions"><button class="btn sm" data-act="availrange" data-mode="add">안 되는 시간 추가</button><button class="btn ghost sm" data-act="availrange" data-mode="remove">표시 해제</button></div><p class="mut" style="margin-top:8px;font-size:14px">${state.paintAll===false?'고른 날짜 하루에만 적습니다.':'위에서 ‘매주’를 골라 두어, 고른 날짜부터 매주 같은 요일에 적습니다.'}</p></details>`;
 }
-async function saveAvailabilityRange(mode){
-  if(!state.me||state.previewMember)return;
-  const date=$('availabilityDate')?.value,from=$('availabilityFrom')?.value,to=$('availabilityTo')?.value;
-  const c=state.config,dates=dateList(c.startDate,c.endDate),times=timeList(c.startHour,c.endHour,c.slotMinutes);
-  if(!dates.includes(date)||!times.includes(from)||parseTime(to)<=parseTime(from)||parseTime(to)>c.endHour*60){toast('날짜와 시작·종료 시각을 확인하세요');return;}
+function saveAvailabilityRange(mode){
+  const b=myBoard();if(!b.uid&&!b.mid||state.previewMember)return;
+  const date=$('availabilityDate')?.value,from=$('availabilityFrom')?.value||'',to=$('availabilityTo')?.value||'',m0=parseTime(from),m1=parseTime(to);
+  if(!b.days.some(d=>d.inRange&&d.date===date)||!(m0>=b.lo)||!(m1>m0)||m1>b.hi){toast('날짜와 시작·종료 시각을 확인하세요');return;}
   state.rangeDate=date;state.rangeFrom=from;state.rangeTo=to;
-  const ws=projectWeeks(),wi=ws.findIndex(w=>w.range.includes(date)),n=wdOf(date);
-  if(!writeAvail((state.paintAll===false?[ws[wi]]:ws.slice(wi)).map(w=>w.range.filter(d=>wdOf(d)===n)),parseTime(from),parseTime(to),mode!=='remove',WD[n]))toast(mode==='remove'?'그 시간에는 적어 둔 것이 없습니다':'이미 적혀 있습니다');
+  if(!writeAvail(b,[date],m0,m1,mode!=='remove',WD[wdOf(date)])&&(!b.mid||_awayNow[b.mid]))toast(mode==='remove'?'그 시간에는 적어 둔 것이 없습니다':'이미 적혀 있습니다');
 }
 function rememberProject(pid){
   let ids=[];try{ids=JSON.parse(lsGet('recentProjects')||'[]');}catch(_){}
@@ -2582,7 +2655,7 @@ function subscribeProject(pid){
     if(state.config){
       migrateLegacyGroups(); migrateOldDefaultHours();
       state.config.songs=state.config.songs||{};state.config.people=state.config.people||{};
-      autoMe();
+      autoMe();watchAway();
       if(firstCfg){firstCfg=false;firstTab();}
     }
     referenceInvalidate();
@@ -2629,8 +2702,8 @@ function viewHelp(){
   return `<div class="modal-backdrop" data-act="closehelp"><div class="modal help-modal" data-act="modal-noop" role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="modal-head"><h2 id="helpTitle">사용 방법</h2><button type="button" class="modal-x" data-act="closehelp" aria-label="사용 방법 닫기">×</button></div><div class="modal-body">
     <h3>처음 한 번</h3><ul><li>${w?'왼쪽':'위쪽'} <b>이름 고르기</b>에서 내 이름을 고르면, 내 일정에 테두리가 생기고 프로젝트마다 이름을 다시 고르지 않아도 됩니다. 이름은 <b>설정</b>의 명부에 적혀 있어야 나옵니다.</li><li><b>설정</b>에서 연습기수, 실기수, OB 명부를 만들어 두면 어디서든 이름 몇 글자나 초성으로 사람을 찾을 수 있습니다. 이미 프로젝트에 적힌 이름은 ${drag} 넣으면 됩니다. <b>기수 만들기</b>로 기수를 만들고 이름을 그 안으로 옮길 수도 있습니다.</li></ul>
     <h3>일정 추가</h3><ul><li><b>일정 추가</b>를 누르거나 시간표의 빈 곳을 ${w?'끌면':'누르면'} 창이 열립니다. 이름을 적고 참여 인원을 고르면 끝입니다.</li><li>이름 칸에 곡 이름을 치면 그 프로젝트의 합주로 들어갑니다. ‘개인 연습’이라고 치면 동방 사용표에 적힙니다.</li><li>고른 사람 중에 다른 일정이 있거나 안 된다고 적은 사람이 있으면 바로 보여 줍니다.</li></ul>
-    <h3>합주 배정</h3><ul><li>프로젝트의 <b>배정</b>에서 곡을 ${drag} 놓습니다. 집으면 <b>초록</b>은 전원 되는 자리, <b>노랑</b>은 한 명이 빠지는 자리입니다. 곡을 누른 다음 자리를 눌러도 됩니다.</li><li>놓은 합주도 끌어서 옮길 수 있습니다. 시간표 밖에 놓으면 내려갑니다.</li><li>다른 프로젝트의 합주는 회색으로 보이고, 동방이 겹치거나 같은 사람이 겹치면 놓이지 않습니다.</li><li>꼭 와야 하는 사람이 아니면 <b>보기</b>에서 계산에서 뺄 수 있습니다.</li></ul>
-    <h3>안 되는 시간 적기</h3><ul><li><b>내 시간</b>에서 ${drag} 칠합니다. ‘남은 주 모두’면 이후 모든 주에 같이 적힙니다.</li><li>다른 프로젝트에 적어 둔 시간이 있으면 <b>모두 가져오기</b>로 한 번에 넣고, 달라진 곳만 고치면 됩니다.</li><li><b>가능 현황</b>에는 곡마다 그 시간에 안 되는 사람의 이름이 나옵니다. <b>초록</b>은 모두 되는 시간입니다.</li></ul>
+    <h3>합주 배정</h3><ul><li>프로젝트의 <b>배정</b>에는 모든 곡의 되는 시간이 곡마다 한 줄씩 색으로 보입니다. ${w?'누르면 거기부터 곡 길이만큼, 끌면 끈 만큼 잡힙니다.':'누르면 그 곡의 자리만 크게 보이고, 길게 눌러 끌면 끈 만큼 잡힙니다.'}</li><li><b>한 곡씩</b>으로 바꾸면 곡을 ${drag} 놓습니다. 집으면 <b>초록</b>은 전원 되는 자리, <b>노랑</b>은 한 명이 빠지는 자리입니다. 곡을 누른 다음 자리를 눌러도 됩니다. 마지막에 쓴 보기로 열립니다.</li><li>놓은 합주도 끌어서 옮길 수 있습니다. 시간표 밖에 놓으면 내려갑니다.</li><li>다른 프로젝트의 합주는 회색으로 보이고, 동방이 겹치거나 같은 사람이 겹치면 놓이지 않습니다.</li><li>꼭 와야 하는 사람이 아니면 <b>보기</b>에서 계산에서 뺄 수 있습니다.</li></ul>
+    <h3>안 되는 시간 적기</h3><ul><li><b>내 시간</b>에서 ${drag} 칠합니다. 한 번 적으면 모든 프로젝트와 일정에 같이 쓰입니다.</li><li>‘매주’면 보고 있는 주부터 반년 동안 매주 같은 요일에 적히고, ‘이 주만’이면 그 주에만 적힙니다.</li><li><b>가능 현황</b>에는 곡마다 그 시간에 안 되는 사람의 이름이 나옵니다. <b>초록</b>은 모두 되는 시간입니다.</li></ul>
     <h3>나누기</h3><ul><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
     <h3>자판</h3><ul><li><kbd>/</kbd> 곡, 이름, 날짜 찾기. <kbd>${typeof navigator!=='undefined'&&/Mac/.test(navigator.platform||'')?'⌘':'Ctrl'} Z</kbd> 되돌리기. <kbd>Esc</kbd> 닫기</li></ul>
   </div></div></div>`;
@@ -2643,8 +2716,8 @@ const clubErr=e=>{
   toast(!denied?'저장하지 못했습니다. 네트워크를 확인해 주세요':state.clubError||state.gensError?'저장 권한이 없습니다. database.rules.json을 Firebase에 올려야 합니다':'저장하지 못했습니다. 그 사이 바뀐 내용이 있는지 확인해 주세요');
 };
 function subscribeClub(){
-  const fail=e=>{console.error('club read failed',e);state.clubError=true;if(state.screen==='landing')render();};
-  FB.onValue(R('members'),s=>{state.members=s.val()||{};state.clubError=false;rosterChanged();syncWho();if(state.pid&&state.config)autoMe();render();},fail);
+  const fail=e=>{console.error('club read failed',e);state.clubError=true;render();};
+  FB.onValue(R('members'),s=>{state.members=s.val()||{};state.clubError=false;state.clubIn=true;rosterChanged();syncWho();if(state.pid&&state.config)autoMe();if(state.pick?.kind==='reh')state.pick.people=rehearsalPeople(state.pick.pid,state.pick.sid);watchAway();render();},fail);
   FB.onValue(R('events'),s=>{state.events=s.val()||{};referenceInvalidate();render();},fail);
   FB.onValue(R('gens'),s=>{state.gens=s.val()||{};state.gensError=false;if(state.homeTab==='members')render();},e=>{console.error('gens read failed',e);state.gensError=true;if(state.screen==='landing')render();});
 }
@@ -2686,10 +2759,11 @@ async function updateMembers(patches,message,gens={},box={},links={}){
   });
   return true;
 }
-/* 명부에서 이름을 고친다. 프로젝트에는 옛 이름이 적혀 있으므로, 그 이름으로 이어져 있던 사람을 명부에 연결해 둔다. 그래야 합주와 캘린더가 끊기지 않는다 */
+/* 명부에서 이름을 고친다. 프로젝트에는 옛 이름이 적혀 있으므로, 그 이름으로 이어져 있던 사람을 명부에 연결해 둔다. 그래야 합주와 캘린더, 안 되는 시간이 끊기지 않는다.
+   새 이름을 이미 쓰던 사람이 있으면 그 사람도 연결한다. 같은 이름이 둘이 되면 이름만으로는 누구인지 알 수 없다 */
 function renameMember(mid,name){
-  const k=memberNameKey(state.members[mid]),links={};
-  if(rosterByName()[k]?.length===1&&memberNameKey(name)!==k)for(const pid in state.allSched||{}){
+  const was=memberNameKey(state.members[mid]),to=memberNameKey(name),links={},only=k=>{const l=rosterByName()[k];return l?.length===1?l[0]:'';};
+  if(to!==was)for(const [k,mid] of [[was,only(was)],[to,only(to)]])if(mid)for(const pid in state.allSched||{}){
     if(state.index?.[pid]?.trashedAt)continue;const people=state.allSched[pid]?.config?.people||{};
     for(const uid in people){const p=people[uid];if(memberNameKey(p)!==k||p?.mid&&state.members[p.mid])continue;
       const path=`projects/${pid}/config/people/${uid}`;if(typeof p==='object'){links[path+'/mid']=mid;people[uid]={...p,mid};}else links[path]=people[uid]={name:itemName(p),ts:itemTs(p)||Date.now(),mid};}
@@ -2701,9 +2775,9 @@ async function deleteMember(mid){
   const evs=Object.keys(state.events).filter(e=>state.events[e].people?.[mid]),updates={['members/'+mid]:null};
   evs.forEach(e=>{updates[`events/${e}/people/${mid}`]=null;});
   putLocal(state.members,mid,null);evs.forEach(e=>{state.events[e]={...state.events[e],people:{...state.events[e].people}};delete state.events[e].people[mid];});
-  state.memberEdit=null;rosterChanged();render();
-  try{await FB.update(R(),updates);}catch(e){clubErr(e);return;}
-  done(`${itemName(m)} 님을 명부에서 지웠습니다`,async()=>{const back={['members/'+mid]:m};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){clubErr(e);}});
+  state.memberEdit=null;rosterChanged();render();let away={};
+  try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;await FB.update(R(),updates);}catch(e){clubErr(e);return;}
+  done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){clubErr(e);}});
 }
 /* 해가 바뀌면 한 번에: 실기수는 OB로, 연습기수는 실기수로 */
 let promotedAt=0;
@@ -2738,7 +2812,9 @@ function syncWho(){
   if(key&&key!==state.who.key){state.who={...state.who,key};lsSet('who',JSON.stringify(state.who));}
 }
 function setWho(key,name){
+  if((key||'')!==(state.who?.key||'')){lsDrop('me_');state.me=null;}   // 이 기기의 사람이 바뀌었다. 프로젝트마다 골라 둔 이름도 다시 정한다
   state.who=key?{key,name}:null;if(key)lsSet('who',JSON.stringify(state.who));else lsDel('who');
+  watchAway();
   if(key&&!lsGet('boardName'))lsSet('boardName',name.slice(0,12));
 }
 function loadWho(){try{const w=JSON.parse(lsGet('who')||'null');if(w?.name)state.who={key:String(w.key||memberNameKey(w.name)),name:String(w.name)};}catch(_){}}
@@ -2943,13 +3019,8 @@ function quickJudge(){
   return judge({people:quickPeople(),s:base+e.from*60000,e:base+e.to*60000,ext:e.kind!=='personal'&&e.place==='ext'||e.kind==='personal',pid:e.kind==='reh'?e.pid:'',sid:e.sid,skip:o=>!!e.eid&&o.eid===e.eid});
 }
 function quickLikely(){                            // 고른 사람이 그 날짜에 적어 둔 '안 되는 시간'을 받아 둔다
-  const e=state.aggEdit,data=boardData();
-  if(e.kind==='reh'){ensureAvail(e.pid,rehearsalUids(e.pid,e.sid));return;}
-  const who=new Set(e.people.map(m=>'#'+m));if(!who.size)return;
-  for(const pid in data){
-    const c=data[pid]?.config;if(!c||state.index?.[pid]?.trashedAt||e.date<c.startDate||e.date>c.endDate)continue;
-    ensureAvail(pid,Object.keys(c.people||{}).filter(u=>who.has(personKey(c.people[u]))));
-  }
+  const e=state.aggEdit;
+  if(e.kind==='reh')ensureAvail(e.pid,rehearsalUids(e.pid,e.sid));else ensureFolk(e.people.map(m=>'#'+m),e.date);
 }
 const hardText=h=>/까지$/.test(h)?`<b>${esc(h)}</b>입니다. 날짜를 바꿔 주세요`:/범위 밖$/.test(h)?`<b>${esc(h)}</b>입니다. 시간을 바꿔 주세요`:/중$/.test(h)?`<b>${esc(h)}</b>입니다`:`<b>${esc(h)}</b>${josa(h,'이','가')} 이미 있습니다. 시간이나 장소를 바꿔 주세요`;
 function viewQuick(edit){
@@ -3025,6 +3096,11 @@ async function quickSave(){
     if(rest.length){const input=$('pp-q');pickers.q.q=rest.join(' ');if(input)input.value=pickers.q.q;e.error=`‘${pickers.q.q}’${josa(pickers.q.q,'을','를')} 목록에서 고르거나 지워 주세요`;paintQuick();pickerList('q');return;}
   }
   if(e.kind==='event'&&typed==='개인 연습')e.kind='personal';
+  quickLikely();const keys=quickPeople().map(p=>p.key);
+  if(e.kind!=='personal'&&!timesIn(keys)&&!_awayFail){   // 방금 넣은 사람의 안 되는 시간이 오기 전에 눌렀다. 받아 보고, 못 오는 사람이 있으면 보여 준 뒤에 정하게 한다
+    e.saving=true;paintQuick();for(let i=0;i<75&&!timesIn(keys)&&!_awayFail;i++)await new Promise(r=>setTimeout(r,40));
+    e.saving=false;if(state.aggEdit!==e)return;paintQuick();if(quickJudge().miss.length)return;
+  }
   const base=new Date(e.date+'T00:00:00').getTime();
   if(e.kind==='reh'){
     if(e.pid===state.pid){                         // 배정 보드에서는 보드에 놓는 것과 같다
@@ -3215,7 +3291,7 @@ function toast(m,opts={}){
 function dockToast(){
   const v=typeof window!=='undefined'?window.visualViewport:null,t=v&&document.querySelector('.toast');if(t)t.style.setProperty('--vt',Math.round(v.offsetTop)+'px');
 }
-const HOME_TABS=[['cal','시간표'],['projects','프로젝트'],['board','화이트보드'],['members','설정']];
+const HOME_TABS=[['cal','시간표'],['mine','내 시간'],['projects','프로젝트'],['board','화이트보드'],['members','설정']];
 const PROJECT_TABS=[['participate','내 시간'],['results','배정'],['detail','가능 현황'],['setup','설정']];
 const itemId=o=>o.kind==='event'?'e~'+o.eid:[o.pid,o.sid,o.s,o.ext?'e':'i'].join('~');
 const itemById=id=>busyAll().find(o=>itemId(o)===id);
@@ -3254,8 +3330,8 @@ function viewRailProjects(){
 }
 const whoSelect=cls=>`<select data-act="setwho" class="${cls}" aria-label="내 이름"><option value="">이름 고르기</option>${whoOptions(state.who)}</select>`;
 function renderHeader(){
-  const project=state.screen==='project'&&state.config,w=wide(),need=project&&(!state.me||!state.done?.[state.me]);
-  const tabs=(project?PROJECT_TABS:HOME_TABS).map(([k,l])=>{const on=(project?state.tab:state.homeTab)===k;return `<button type="button" class="tab ${on?'on':''}" data-act="${project?'tab':'hometab'}" data-tab="${k}" aria-pressed="${on}">${l}${k==='participate'&&need?'<span class="tab-dot" title="아직 다 적지 않았습니다"></span>':''}</button>`;}).join('');
+  const project=state.screen==='project'&&state.config,w=wide(),need=project?!state.me||!state.done?.[state.me]:midOf(state.who?.key)&&myProjects().some(p=>!p.done);
+  const tabs=(project?PROJECT_TABS:HOME_TABS).map(([k,l])=>{const on=(project?state.tab:state.homeTab)===k;return `<button type="button" class="tab ${on?'on':''}" data-act="${project?'tab':'hometab'}" data-tab="${k}" aria-pressed="${on}">${l}${(k==='participate'||k==='mine')&&need?'<span class="tab-dot" title="아직 다 적지 않았습니다"></span>':''}</button>`;}).join('');
   const brand='<button type="button" class="brand" data-act="home" aria-label="홈으로 이동">TALENDAR<span class="dot">.</span></button>',back='<button type="button" class="backlink" data-act="home">‹ 전체 시간표</button>';
   const c=state.config,nm=project?esc(c.name||'프로젝트'):'';
   const ready=state.screen==='landing'||state.screen==='project';
@@ -3267,7 +3343,7 @@ function renderHeader(){
   const nav=`<nav class="rail-nav" aria-label="${project?'프로젝트':'홈'} 화면">${tabs}</nav>`;
   const find='<button type="button" class="rail-find" data-act="find">곡, 이름 찾기<kbd>/</kbd></button>';
   $('hbar').innerHTML=project
-    ?`${brand}<div>${back}<div class="pjn">${nm}</div><p class="pjs">${mdLabel(c.startDate)}~${mdLabel(c.endDate)}</p></div>${nav}${state.tab==='results'&&state.resultsMode!=='final'?viewTiles():state.tab==='participate'?viewImport():''}<div>${find}<p style="margin-top:8px"><button type="button" class="linkish" data-act="copylink">초대 링크 복사</button> &nbsp;<button type="button" class="linkish" data-act="help">사용 방법</button></p></div>`
+    ?`${brand}<div>${back}<div class="pjn">${nm}</div><p class="pjs">${mdLabel(c.startDate)}~${mdLabel(c.endDate)}</p></div>${nav}${state.tab==='results'&&state.resultsMode!=='final'?viewTiles():''}<div>${find}<p style="margin-top:8px"><button type="button" class="linkish" data-act="copylink">초대 링크 복사</button> &nbsp;<button type="button" class="linkish" data-act="help">사용 방법</button></p></div>`
     :`${brand}${nav}${find}<label class="who">나${whoSelect('')}</label>${viewNext()}${viewMini()}${viewRailProjects()}<p><button type="button" class="linkish" data-act="help">사용 방법</button></p>`;
 }
 /* 주소에 보고 있는 곳을 적어 둔다. 뒤로 가기와 링크 공유가 된다 */
@@ -3417,7 +3493,7 @@ const lanePos=b=>`left:calc(${b.left.toFixed(2)}% + 2px);width:calc(${b.w.toFixe
    집은 것(state.pick) = {kind:'reh'|'event'|'per', id, pid, sid, eid, dur(분), ext, src, name, vars, people} */
 function pickOf(o){
   const reh=o.kind!=='event';
-  if(reh)ensureAvail(o.pid,rehearsalUids(o.pid,o.sid));
+  if(reh)ensureAvail(o.pid,rehearsalUids(o.pid,o.sid));else ensureFolk(o.memberKeys,fmtDate(new Date(o.s)));
   return {kind:reh?'reh':'event',id:itemId(o),pid:o.pid||'',sid:o.sid||'',eid:o.eid||'',dur:(o.e-o.s)/60000,ext:o.ext,src:{s:o.s,e:o.e,ext:o.ext},name:itemName2(o),vars:state.pid?hueVars(songHue(o.sid)):itemVars(o),
     people:reh?rehearsalPeople(o.pid,o.sid):o.memberKeys.map(k=>({key:k,name:memberName(midOf(k))}))};
 }
@@ -3429,7 +3505,7 @@ function judgePick(k,s){
 }
 function zonesFor(k,date,from,to,step){
   const ok=[],one=[],base=new Date(date+'T00:00:00').getTime();
-  if(k.kind==='per')return {ok,one};
+  if(k.kind==='per'||pickWaits(k))return {ok,one};
   for(let m=from;m+k.dur<=to;m+=step){
     const j=judgePick(k,base+m*60000);if(j.hard||j.miss.length>1)continue;
     const u=j.miss[0]?.name||'',l=u?one:ok,z=l[l.length-1];
@@ -3456,12 +3532,14 @@ function zonesHTML(k,date,f,step,blocks=[]){
   }
   return {html:h,ok:ok.length,one:am.length};
 }
-function pickInfo(ok,one){
+function pickInfo(ok,one,wait=pickWaits(state.pick)){
   const k=state.pick;
-  return `<div class="info" role="status"><div class="info-t"><b>${esc(k.name)}</b>${fmtDur(k.dur)}${k.kind==='per'?'<span>옮길 자리에 놓으세요</span>':`<span class="k">전원 되는 구간 <b>${ok}</b></span><span class="k o">한 명 빠지면 <b>${one}</b></span>`}</div>${k.src&&k.kind==='reh'&&state.pid?'<button type="button" class="btn" data-act="pickdrop">내리기</button>':''}<button type="button" class="btn" data-act="unpick">그만</button></div>`;
+  return `<div class="info" role="status"><div class="info-t"><b>${esc(k.name)}</b>${fmtDur(k.dur)}${k.kind==='per'?'<span>옮길 자리에 놓으세요</span>':wait?`<span>${waitText()}</span>`:`<span class="k">전원 되는 구간 <b>${ok}</b></span><span class="k o">한 명 빠지면 <b>${one}</b></span>`}</div>${k.src&&k.kind==='reh'&&state.pid?'<button type="button" class="btn" data-act="pickdrop">내리기</button>':''}<button type="button" class="btn" data-act="unpick">그만</button></div>`;
 }
 /* 놓기. 한 명 빠지는 자리는 놓고 알려 주고, 둘 이상이면 한 번 더 묻는다 */
 async function putPick(k,start,force){
+  for(let i=0;i<75&&pickWaits(k);i++)await new Promise(r=>setTimeout(r,40));   // 느린 인터넷에서 안 되는 시간보다 먼저 놓았으면 기다렸다가 따진다
+  if(pickWaits(k)){toast(waitText());doRender();return false;}
   const e=start+k.dur*60000,j=judgePick(k,start),names=j.miss.map(m=>m.name).join(', ');
   if(k.src&&k.src.s===start&&k.src.e===e&&k.src.ext===k.ext){state.pick=null;doRender();return false;}
   if(j.hard){toast(`놓을 수 없습니다. ${j.hard}`);doRender();return false;}
@@ -3488,6 +3566,51 @@ async function movePractice(k,start,message){
   finally{state.bdBusy=false;doRender();}
 }
 
+/* ---- 띠: 누르면 거기부터 곡 길이만큼, 끌면 끈 만큼. 띠를 넘지 않는다 ---- */
+function stripSpot(el,y){                          // 화면의 높이 → 그 칸의 시각
+  const tl=el.closest('.tl'),step=Number(tl.dataset.step),a=Number(el.dataset.a),b=Number(el.dataset.b),m=Number(tl.dataset.from)+(y-el.closest('.wk-day').getBoundingClientRect().top)/Number(tl.dataset.ppm);
+  return {a,b,step,m:Math.max(a,Math.min(b-step,a+Math.floor((m-a)/step)*step))};
+}
+/* m0은 끌기 시작한 시각이다. 끄는 동안 화면이 넘어가도 시작은 그대로고, 접혀서 보이지 않는 시간까지는 잡지 않는다 */
+function stripRange(el,y,m0){
+  const p=stripSpot(el,y);if(m0===undefined){const dur=Math.min(songDur(el.dataset.sid),p.b-p.a),s=Math.min(p.m,p.b-dur);return [s,s+dur];}
+  const {from,to}=el.closest('.tl').dataset;let m=p.m;while(m<Number(from)&&m<m0)m+=p.step;while(m+p.step>Number(to)&&m>m0)m-=p.step;
+  return [Math.min(m0,m),Math.max(m0,m)+p.step];
+}
+let bandEl=null,tipEl=null,mouseAt=null;
+/* 놓일 자리를 띠 위에 칠하고, 곡 이름과 시각을 옆에 적는다. 띠가 좁아 이름이 다 안 보여도 여기서 읽힌다 */
+function showBand(el,[a,b],x,y){
+  const tl=el.closest('.tl'),top=Math.max(Number(el.dataset.a),Number(tl.dataset.from)),ppm=Number(tl.dataset.ppm),vars=el.style.getPropertyValue('--pcd');
+  if(!bandEl)bandEl=document.createElement('i');if(bandEl.parentElement!==el){bandEl.className='band';el.append(bandEl);}
+  bandEl.style.top=`${(a-top)*ppm}px`;bandEl.style.height=`${(b-a)*ppm-2}px`;
+  if(!tipEl){tipEl=document.createElement('div');tipEl.id='tip';document.body.append(tipEl);}
+  const text=`<b>${esc(itemName(state.config.songs[el.dataset.sid]))}</b>${spanTime(a,b)}${el.classList.contains('one')?`<span>${esc(el.querySelector('small')?.textContent||'')}</span>`:''}`;if(tipEl._t!==text){tipEl._t=text;tipEl.innerHTML=text;}
+  tipEl.style.setProperty('--c',vars);const w=tipEl.offsetWidth,h=tipEl.offsetHeight,touch=coarse();
+  tipEl.style.transform=`translate3d(${Math.max(6,Math.min(x+(touch?-w/2:16),document.documentElement.clientWidth-w-8))}px,${Math.max(6,Math.min(y-(touch?h+54:h+10),screenH()-h-6))}px,0)`;
+}
+function hideBand(){bandEl?.remove();tipEl?.remove();bandEl=tipEl=null;}
+/* 마우스를 두고 바퀴만 굴려도, 보이는 시각이 누르면 놓일 시각이다 */
+function bandAgain(){
+  if(!bandEl||dragOp||!mouseAt)return;const [x,y]=mouseAt,el=document.elementFromPoint(x,y)?.closest('.strip');
+  if(el)showBand(el,stripRange(el,y),x,y);else hideBand();
+}
+function stripHover(e){
+  if(e.pointerType!=='mouse')return;mouseAt=[e.clientX,e.clientY];if(dragOp)return;const el=e.target.closest?.('.strip');
+  if(el&&state.config)showBand(el,stripRange(el,e.clientY),e.clientX,e.clientY);else if(bandEl)hideBand();
+  const sid=e.target.closest?.('.tile')?.dataset.sid||'';if(sid===_lit)return;_lit=sid;                       // 곡에 대면 그 곡의 띠만 남는다
+  document.querySelectorAll('.strip').forEach(x=>x.classList.toggle('dim',!!sid&&x.dataset.sid!==sid));
+}
+let _lit='';
+const stripPut=(el,[a,b])=>putPick({...pickSong(el.dataset.sid),dur:b-a},new Date(el.closest('.wk-day').dataset.date+'T00:00:00').getTime()+a*60000);
+/* 마우스는 보이는 그대로 바로 놓는다. 손가락은 좁은 띠를 잘못 누르기 쉬워, 그 곡을 집은 것으로 보고 자리를 크게 보여 준다 */
+let byTouch=false;                                  // 마지막에 닿은 것이 손가락인가. 아이폰은 손가락으로 눌러도 click을 마우스라고 알린다
+function stripTap(el,y){
+  hideBand();
+  if(byTouch){state.pop=null;state.pick=pickSong(el.dataset.sid);doRender();return;}
+  const sid=el.dataset.sid,[a,b]=stripRange(el,y),dur=songDur(sid);if(b-a<dur)state.songDur={...state.songDur,[sid]:dur};   // 짧은 띠라 짧게 놓여도 이 곡의 길이는 그대로 둔다
+  stripPut(el,[a,b]);
+}
+
 /* ---- 끌기: 마우스는 바로, 손가락은 길게 눌러서. 움직이는 동안 바꾸는 것은 transform과 글자뿐이다 ---- */
 const LONG_PRESS_MS=320;
 let dragOp=null,ghostEl=null,dragRaf=0,skipClick=false,holdTimer=0,keeper=null;
@@ -3496,11 +3619,12 @@ const enterDrag=()=>{document.body.classList.add('dragging');document.addEventLi
 const exitDrag=()=>{document.body.classList.remove('dragging');document.removeEventListener('touchmove',stopTouchScroll);};
 const scrolledTo=()=>window.scrollY+'|'+(document.querySelector('.tl-sc')?.scrollLeft||0);
 function dragStart(e){
-  skipClick=false;
+  skipClick=false;byTouch=e.pointerType==='touch';
   if(e.button||dragOp||state.aggEdit||state.dayBoard||isMultiTouch()||e.pointerType==='touch'&&swipe===2||e.target.closest('select,input,.pop,.modal,.zone')||!wide()&&openMenu())return;
-  const edge=e.pointerType==='mouse'&&e.target.closest('.rz'),chip=e.target.closest('.mb .mc'),blk=e.target.closest('[data-g]'),mine=e.target.closest('.my .wk-day:not(.ro):not(.out)'),cell=e.target.closest('.wk-cell');
-  const kind=edge?'size':chip?'chip':blk?'block':mine?'paint':cell?'new':'';if(!kind)return;
-  const op={kind,el:chip||blk||mine||cell,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',on:false};
+  const edge=e.pointerType==='mouse'&&e.target.closest('.rz'),chip=e.target.closest('.mb .mc'),blk=e.target.closest('[data-g]'),mine=e.target.closest('.my .wk-day:not(.ro):not(.out)'),cell=e.target.closest('.wk-cell'),strip=e.target.closest('.strip');
+  const kind=edge?'size':chip?'chip':blk?'block':mine?'paint':strip?'strip':cell?'new':'';if(!kind)return;
+  const op={kind,el:chip||blk||mine||strip||cell,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',on:false};
+  if(kind==='strip')op.m0=stripSpot(strip,e.clientY).m;
   if(kind==='block'){const r=blk.getBoundingClientRect();op.dy=blk.classList.contains('tile')?18:e.clientY-r.top;}
   if(op.touch){
     if(kind==='new')return;                          // 손가락으로 빈 곳을 누르면 추가 창이 열린다
@@ -3536,7 +3660,9 @@ function blockPick(el){
 const pickStep=k=>k.kind==='reh'?Number(boardData()[k.pid]?.config?.slotMinutes)||30:30;
 function dragLift(){
   const d=dragOp;d.on=true;clearTimeout(pressing);pressing=0;window.getSelection?.()?.removeAllRanges?.();
+  if(['strip','new'].includes(d.kind)&&!d.el.isConnected){dragOp=null;return;}   // 가만히 누르고 있는 사이 표가 새로 그려졌다. 없어진 자리로 시각을 재지 않는다
   if(d.kind==='paint'){d.a=d.b=paintSpot(d,true);if(!d.a){dragOp=null;return;}painting=true;enterDrag();paintPreview();return;}
+  if(d.kind==='strip'){painting=true;enterDrag();document.body.classList.add('sizing');dragStep();return;}
   if(d.kind==='new'){d.date=d.el.dataset.date;d.col=d.el.dataset.col||'';d.m0=d.m1=Number(d.el.dataset.min);d.day=d.el.closest('.wk-day');painting=true;enterDrag();return;}
   if(d.kind==='chip'){
     painting=true;if(typingIn(document.activeElement))document.activeElement.blur();closeDetail();   // 적던 것부터 저장하고, 상세가 놓을 자리를 가리지 않게 닫는다
@@ -3602,7 +3728,7 @@ function tlSpot(x,y,dy,dur,step){
 /* 끌다가 표 끝에 닿으면 그쪽으로 밀어 준다. 폰에서는 화면 전체가 오르내리고, 옆으로는 다음 요일이 나온다 */
 function dragScroll(sc,d){
   const r=sc.getBoundingClientRect(),own=sc.scrollHeight>sc.clientHeight+2,pin=document.querySelector('.tl-pin')?.getBoundingClientRect(),top=Math.max(r.top,pin?.bottom||0),above=own||!pin||r.top<pin.top-1,was=[sc.scrollTop,sc.scrollLeft,window.scrollY];   // above: 표의 위쪽이 가려져 있다
-  const v=above&&d.y<top+(own?44:24)?-9:d.y>Math.min(r.bottom,screenH())-30?9:0,h=wide()||d.kind==='paint'||d.kind==='size'?0:d.x<r.left+58?-7:d.x>r.right-26?7:0;
+  const v=above&&d.y<top+(own?44:24)?-9:d.y>Math.min(r.bottom,screenH())-30?9:0,h=wide()&&!sc.querySelector('.lanes')||d.kind==='paint'||d.kind==='size'||d.kind==='strip'?0:d.x<r.left+58?-7:d.x>r.right-26?7:0;
   if(v)own?sc.scrollTop+=v:wide()||window.scrollBy(0,v);
   if(h)sc.scrollLeft+=h;
   return was[0]!==sc.scrollTop||was[1]!==sc.scrollLeft||was[2]!==window.scrollY;
@@ -3612,6 +3738,7 @@ function dragStep(){
   d.moved||=Math.hypot(d.x-d.x0,d.y-d.y0)>(d.touch?10:4);          // 꾹 누르기만 했으면 표도 일정도 움직이지 않는다
   const sc=document.querySelector('.tl-sc');
   if(sc&&d.moved&&d.kind!=='chip'&&dragScroll(sc,d))dragRaf=requestAnimationFrame(dragStep);
+  if(d.kind==='strip'){showBand(d.el,stripRange(d.el,d.y,d.m0),d.x,d.y);return;}
   if(d.kind==='paint'){const p=paintSpot(d,true);if(p&&(p.i!==d.b.i||p.m!==d.b.m)){d.b=p;paintPreview();}return;}
   if(d.kind==='new'){
     const tl=d.day.closest('.tl'),from=Number(tl.dataset.from),ppm=Number(tl.dataset.ppm),r=d.day.getBoundingClientRect();
@@ -3648,6 +3775,7 @@ function dragEnd(cancel,held){                      // held: Esc로 그만둬서
   ghostEl?.remove();ghostEl=null;if(keeper)keeper.textContent='';d.box?.remove();
   document.querySelectorAll('.pv').forEach(x=>x.remove());
   if(d.kind==='paint'){if(cancel)doRender();else commitPaint(d);return;}
+  if(d.kind==='strip'){document.body.classList.remove('sizing');hideBand();if(cancel)doRender();else if(d.moved)stripPut(d.el,stripRange(d.el,d.y,d.m0));else stripTap(d.el,d.y);return;}
   if(d.kind==='new'){if(!cancel)openQuickAdd({date:d.date,min:Math.min(d.m0,d.m1),to:Math.max(d.m0,d.m1)+30,col:d.col,pid:state.pid||''});return;}
   if(d.kind==='chip'){
     d.held.classList.remove('held');d.over?.classList.remove('over');document.querySelector('.mb')?.classList.remove('slots');
@@ -3679,6 +3807,7 @@ function viewPop(){
   if(state.memberEdit&&state.homeTab==='members'){const h=state.memberEdit.startsWith('g:')?viewGenPop(state.memberEdit.slice(2)):viewMemberPop();if(h)return popShell(h);state.memberEdit=null;}
   const p=state.pop;if(!p)return '';
   const o=itemById(p.id);if(!o){state.pop=null;return '';}
+  if(o.kind==='event')ensureFolk(o.memberKeys,fmtDate(new Date(o.s)));else ensureAvail(o.pid,rehearsalUids(o.pid,o.sid,true));
   const when=`${mdLabel(fmtDate(new Date(o.s)))} (${WD[wdOf(fmtDate(new Date(o.s)))]}) ${aggHM(o.s)}~${aggHM(o.e)}`,at=aggBoardAnchor(o.s);
   const go=!state.pid&&['agenda','month'].includes(state.aggView)?`<button type="button" data-act="agggotoday" data-date="${at.date}" data-min="${at.min}">시간표에서 보기</button>`:'';
   if(o.kind==='event'){
@@ -3783,7 +3912,7 @@ async function saveRehearsal(edit){
     const members=Object.keys(config.matrix?.[edit.sid]||{}).filter(uid=>config.matrix[edit.sid][uid]&&config.people?.[uid]&&!fresh.ignored?.[uid]);
     const availabilityKey=project=>stableData(members.map(uid=>newKeys.map(k=>!!project?.avail?.[uid]?.[k])));
     // 이미 화면에서 보고 받아들인 사람(ack)은 다시 묻지 않는다
-    const availKey=availabilityKey(fresh),unavailable=members.filter(uid=>newKeys.some(k=>fresh.avail?.[uid]?.[k])&&edit.ack!=='all'&&!edit.ack?.includes(uid));
+    const availKey=availabilityKey(fresh),unavailable=members.filter(uid=>newKeys.some(k=>fresh.avail?.[uid]?.[k]||cellsNo(edit.pid,uid,config)[k])&&edit.ack!=='all'&&!edit.ack?.includes(uid));
     if(unavailable.length){
       const names=unavailable.map(uid=>itemName(config.people[uid])).filter(Boolean);
       const shown=names.slice(0,4).join(', ')+(names.length>4?` 외 ${names.length-4}명`:'');
@@ -4022,7 +4151,7 @@ function aggScrollToMinute(min){
 /* ================= 홈의 나머지 화면 ================= */
 function viewLanding(){
   const t=state.homeTab||'cal';
-  return t==='projects'?viewProjects():t==='board'?`<section class="main scroll" data-sk="board"><div class="wbx">${viewWhiteboard()}</div></section>`:t==='members'?viewMembers():viewAggSchedule();
+  return t==='mine'?viewMine():t==='projects'?viewProjects():t==='board'?`<section class="main scroll" data-sk="board"><div class="wbx">${viewWhiteboard()}</div></section>`:t==='members'?viewMembers():viewAggSchedule();
 }
 function projectStatus(pid){
   const d=boardData()[pid],c=d?.config;if(!c)return {when:'불러오는 중',who:''};
@@ -4067,7 +4196,7 @@ const boardSongs=()=>{
   return sortedIds(c.songs||{}).filter(s=>!sel.length||sel.includes(c.songs[s]?.gid));
 };
 const ownIntervals=()=>buildScheduleIntervals({[state.pid]:{config:state.config,schedule:state.schedule,ignored:state.ignored}});
-const notYet=u=>!state.done?.[u]&&!countInRange(state.avail?.[u]);
+const notYet=u=>!state.done?.[u]&&!countInRange(cellsNo(state.pid,u));
 /* 곡 길이: 고른 값이 없으면 지난번에 잡은 길이, 그것도 없으면 2시간 */
 function songDur(sid){
   const step=Number(state.config.slotMinutes)||60,saved=Number(state.songDur?.[sid]),last=ownIntervals().filter(o=>o.sid===sid).at(-1),d=saved||(last?(last.e-last.s)/60000:120);
@@ -4089,6 +4218,8 @@ function viewTiles(){
 }
 
 /* ================= 배정 보드 ================= */
+/* 마지막에 쓰던 보기로 연다: 모든 곡의 되는 시간을 한눈에, 또는 한 곡씩 집어서 */
+const boardMode=()=>lsGet('assignView')==='assign'?'assign':'all';
 function boardColumns(w){
   const c=state.config,[LO,HI]=dayWindow(c),myKeys=new Set(Object.values(c.people||{}).map(personKey)),byDay={},busy=busyAll(),prac=practiceBlocks();
   w.range.forEach(date=>{
@@ -4102,19 +4233,78 @@ function boardColumns(w){
   });
   return {byDay,LO,HI};
 }
+/* 모든 곡의 되는 시간. 날마다 [{sid,a,b,u}], u는 빠지는 한 사람의 이름이고 전원이 되면 빈 글자다.
+   칸마다 judge를 부르면 곡이 많은 주에서 느려, 그 주에 걸친 것만 사람마다 미리 표시해 두고 센다. 결과는 judge와 같다 */
+function openTimes(w,songs){
+  const c=state.config,step=Number(c.slotMinutes)||60,[LO,HI]=dayWindow(c),n=Math.floor((HI-LO)/step),ext=roomModeExt(),out={},busy=busyAll(),at=ds=>new Date(ds+'T00:00:00').getTime();
+  const people=songs.map(sid=>rehearsalPeople(state.pid,sid)),folk=new Map(people.flat().map(p=>[p.uid,p])),t0=w.range.length?at(w.range[0])+LO*60000:0,t1=w.range.length?at(w.range.at(-1))+HI*60000:0,near=busy.filter(o=>o.s<t1&&o.e>t0);
+  w.range.forEach(date=>{
+    const base=at(date),room=new Uint8Array(n),day=new Map([...folk.values()].map(p=>[p.key,new Uint8Array(n)]));   // 0 됨, 1 빠짐, 2 다른 합주라 놓을 수 없음
+    near.forEach(o=>{
+      const a=Math.max(0,Math.floor((o.s-base-LO*60000)/(step*60000))),b=Math.min(n,Math.ceil((o.e-base-LO*60000)/(step*60000)));if(b<=a)return;
+      if(!ext&&!o.ext)room.fill(1,a,b);
+      (o.busyKeys||o.memberKeys).forEach(k=>{const l=day.get(k);if(l)for(let i=a;i<b;i++)l[i]=o.kind==='event'?Math.max(l[i],1):2;});
+    });
+    folk.forEach(p=>{const no=cellsNo(state.pid,p.uid,c),l=day.get(p.key);for(let i=0;i<n;i++)if(!l[i]&&no[slotKey(date,fmtTime(LO+i*step))])l[i]=1;});
+    out[date]=songs.flatMap((sid,s)=>{
+      const l=[...new Map(people[s].map(p=>[p.key,[day.get(p.key),p.name]])).values()],res=[];
+      for(let i=0;i<n;i++){
+        if(room[i])continue;let u='',miss=0;for(const [x,name] of l){if(x[i]===2){miss=9;break;}if(x[i]){miss++;u=name;}}if(miss>1)continue;
+        const m=LO+i*step,z=res[res.length-1];if(z&&z.b===m&&z.u===u)z.b=m+step;else res.push({sid,a:m,b:m+step,u,ord:s});
+      }
+      return res;
+    });
+  });
+  return out;
+}
+/* 띠가 있는 때는 곡 순서대로 줄을 세우고(그래서 줄이 더 들면 시작하는 순서로), 없는 때는 블록이 폭을 다 쓴다. 이 날 필요한 줄 수를 [저녁, 하루 전체]로 돌려준다 */
+function layDay(items){
+  const hit=(a,b)=>a.a<b.b&&b.a<a.b,ord=x=>x.ord??(x.side?999:-1),need=[1,1];let g=[],end=-Infinity;
+  const plan=cmp=>{
+    const lanes=[],at=[0];g.slice().sort(cmp).forEach(x=>{const l=lanes.find(l=>!l.some(y=>hit(x,y)));if(l)l.push(x);else lanes.push([x]);});
+    lanes.forEach(l=>at.push(at[at.length-1]+(l.some(x=>x.o)?3:1)));return {lanes,at,sum:at[at.length-1]};
+  };
+  const fin=()=>{
+    if(!g.some(x=>x.sid)){weekLanes(g);return;}
+    const p=plan((x,y)=>ord(x)-ord(y)||x.a-y.a),q=plan((x,y)=>!!y.o-!!x.o||x.a-y.a||ord(x)-ord(y)),{lanes,at,sum}=q.sum<p.sum?q:p;
+    lanes.forEach((l,i)=>l.forEach(x=>{x.i=i;}));need[1]=Math.max(need[1],sum);if(end>1020&&g.some(x=>x.a<1560))need[0]=Math.max(need[0],sum);
+    g.forEach(x=>{let j=x.i+1;while(j<lanes.length&&!lanes[j].some(y=>hit(x,y)))j++;x.left=at[x.i]/sum*100;x.w=(at[j]-at[x.i])/sum*100;});
+  };
+  items.slice().sort((x,y)=>x.a-y.a||x.b-y.b).forEach(x=>{if(g.length&&x.a>=end){fin();g=[];end=-Infinity;}g.push(x);end=Math.max(end,x.b);});if(g.length)fin();
+  return need;
+}
+const seeOne=()=>state.seeOne??=lsGet('seeOne')==='1';
+/* 모든 곡 보기의 띠: 보이는 시간에 걸친 것만. 접혀 있는 시간에 되는 곡이 있으면 접기 단추에 적는다 */
+function boardStrips(w,f){
+  const songs=boardReady()?boardSongs().filter(s=>songMembers(s).length):[],open=openTimes(w,songs),full=new Set(),out={};let over=new Set(),under=new Set();
+  w.range.forEach(d=>{
+    const l=open[d].filter(x=>!x.u||seeOne());
+    l.forEach(x=>{if(!x.u)full.add(x.sid);if(x.a<f.from)over.add(x.sid);if(x.b>f.to)under.add(x.sid);});
+    out[d]=l.filter(x=>x.a<f.to&&x.b>f.from).map(x=>({...x,a0:x.a,b0:x.b,a:Math.max(x.a,f.from),b:Math.min(x.b,f.to)}));
+  });
+  const tell=(k,set)=>{if(set.size&&f[k])f[k]=f[k].replace('</button>',`, 되는 곡 ${set.size}</button>`);};
+  if(!state.pick){tell('top',over);tell('bottom',under);}
+  return {byDay:out,none:songs.filter(s=>!full.has(s)&&!w.range.some(d=>Object.keys(state.schedule?.[s]||{}).some(k=>k.startsWith(d))))};
+}
+/* 요일 사이를 4px씩 띄운다 */
+const stripPos=x=>`left:calc(4px + (100% - 8px)*${(x.left/100).toFixed(4)} + 1px);width:calc((100% - 8px)*${(x.w/100).toFixed(4)} - 2px)`;
+const stripHTML=(f,x)=>`<button type="button" tabindex="-1" class="strip${x.u?' one':''}${(x.b-x.a)*f.ppm<30?' tiny':''}" style="${hueVars(songHue(x.sid))};${box(f,x.a,x.b)};--st:${Math.round((x.a-f.from)*f.ppm)}px;--sh:${Math.round((x.b-x.a)*f.ppm)}px;${stripPos(x)}" data-act="strip" data-sid="${x.sid}" data-a="${x.a0}" data-b="${x.b0}" aria-label="${esc(itemName(state.config.songs[x.sid]))} ${spanTime(x.a0,x.b0)} ${x.u?esc(x.u)+' 빠짐':'전원 됨'}"><span><b>${esc(itemName(state.config.songs[x.sid]))}</b>${x.u?`<small>${esc(x.u)} 빠짐</small>`:''}</span></button>`;
 function viewBoard(w){
-  const c=state.config,step=Number(c.slotMinutes)||60,today=fmtDate(new Date()),{byDay,LO,HI}=boardColumns(w),k=state.pick;
-  const f=shownRange(LO,HI,w.range.flatMap(d=>byDay[d].map(x=>[x.a,x.b])));f.ppm=ppmFor(f.from,f.to,wide()?chrome(f):330);
-  if(k)hiddenZones(f,k,w.range,LO,HI,step);
+  const c=state.config,step=Number(c.slotMinutes)||60,today=fmtDate(new Date()),{byDay,LO,HI}=boardColumns(w),k=state.pick,all=state.resultsMode==='all',wait=!boardReady();
+  const f=shownRange(LO,HI,w.range.flatMap(d=>byDay[d].map(x=>[x.a,x.b])));f.ppm=ppmFor(f.from,f.to,wide()?chrome(f)+(all?22:0):330);
+  const strips=all?boardStrips(w,f):null,need={};
+  if(strips)w.range.forEach(d=>{need[d]=layDay([...byDay[d].filter(x=>x.a<f.to&&x.b>f.from),...strips.byDay[d]]);});
+  if(k&&!wait)hiddenZones(f,k,w.range,LO,HI,step);
   let okN=0,oneN=0;const now=Date.now();
-  const heads=w.days.map(d=>`<div class="wk-head${d.date===today?' today':''}">${d.inRange?`${WD[wdOf(d.date)]} <b>${Number(d.date.slice(8))}</b>`:`<span class="mut">${WD[wdOf(d.date)]}</span>`}</div>`);
+  const heads=w.days.map(d=>`<div class="wk-head${d.date===today?' today':''}"><span class="${d.inRange?'':'mut'}">${WD[wdOf(d.date)]}${d.inRange?` <b>${Number(d.date.slice(8))}</b>`:''}</span></div>`);
   const cols=w.days.map(d=>{
     if(!d.inRange)return {date:d.date,cls:'out',html:''};
     let h='';
     for(let m=f.from;m<f.to;m+=30)h+=`<button type="button" class="wk-cell" style="top:${(m-f.from)*f.ppm}px;height:${30*f.ppm}px" data-act="wkslot" data-date="${d.date}" data-min="${m}" aria-label="${mdLabel(d.date)} ${aggRelativeTime(m)} 합주 추가" title="${mdLabel(d.date)} ${aggRelativeTime(m)}"></button>`;
-    if(k){const z=zonesHTML(k,d.date,f,step,byDay[d.date]);h+=z.html;okN+=z.ok;oneN+=z.one;}
-    weekLanes(byDay[d.date]).forEach(x=>{
-      const st=box(f,x.a,x.b),h1=(x.b-x.a)*f.ppm;if(!st)return;const short=h1<46?' short':'',pos=`${st};${lanePos(x)}`;
+    if(k&&!wait){const z=zonesHTML(k,d.date,f,step,byDay[d.date]);h+=z.html;okN+=z.ok;oneN+=z.one;}
+    if(strips&&!k)h+=strips.byDay[d.date].map(x=>stripHTML(f,x)).join('');
+    (strips&&!k?byDay[d.date].filter(x=>x.w):weekLanes(byDay[d.date])).forEach(x=>{
+      const st=box(f,x.a,x.b),h1=(x.b-x.a)*f.ppm;if(!st)return;const short=h1<46?' short':'',pos=`${st};${strips&&!k?stripPos(x):lanePos(x)}`;
       if(x.p){const t=`${x.p.names.join(', ')} ${PART_NAME[x.p.col]||''} 개인 연습 ${aggHM(x.p.abs)}~${aggHM(x.p.absEnd)}`;h+=`<div class="wk-ev per${short}" style="${pos}" title="${esc(t)}"><em>${esc(x.p.names.join(', '))}</em>${short||x.w<40?'':`<span class="wk-ev-t">${aggHM(x.p.abs)}~${aggHM(x.p.absEnd)}</span>`}</div>`;return;}
       const o=x.o,id=itemId(o),t=`${aggHM(o.s)}~${aggHM(o.e)}`,e=extTag(o);
       if(!x.own){
@@ -4128,7 +4318,14 @@ function viewBoard(w){
     if(nm>f.from&&nm<f.to)h+=`<div class="wk-now" style="top:${(nm-f.from)*f.ppm}px"></div>`;
     return {date:d.date,html:h};
   });
-  return {html:tlFrame({...f,step,heads,cols,cls:k?'picking':''}),ok:okN,one:oneN};
+  if(!strips||k&&!wide()&&!(dragOp?.on&&!dragOp.tile))return {html:tlFrame({...f,step,heads,cols,cls:k?'picking':''}),ok:okN,one:oneN,none:strips?.none,wait};
+  // 되는 곡이 많은 날일수록 넓게. 컴퓨터에서는 곡을 집어도 폭이 그대로라 표가 흔들리지 않고, 폰에서는 그 곡의 자리만 남으니 보통 폭으로 며칠을 함께 본다. 표 위의 합주를 끄는 중이면 손가락 밑의 요일이 바뀌지 않게 그대로 둔다
+  // 저녁에 되는 곡은 이름이 읽히는 폭으로 둔다. 아침까지 다 되는 날처럼 줄이 많은 때는 좁혀서라도 한 주를 한 화면에 넣는다
+  // 폰에서는 하루가 한 화면에 들어오게 좁히되, 손가락으로 누를 수 있는 만큼만
+  const least=wide()?92:112,view=typeof window!=='undefined'?window.innerWidth:0,free=view-336,days=f=>w.days.map(d=>d.inRange?Math.max(least,...f(need[d.date])):wide()?34:44),width=(lane,thin)=>days(n=>[n[0]*lane+8,n[1]*thin+8]);   // 336: 왼쪽 줄과 시각 줄
+  const day=(n,big,small)=>n*big+8<=view-58?n*big+8:Math.max(view-58,n*small+8),min=coarse()?days(n=>[day(n[0],36,22),day(n[1],26,18)]):[[23,10],[20,10],[18,10],[16,10],[16,8],[14,8],[12,7]].map(x=>width(...x)).find(l=>l.reduce((a,b)=>a+b,0)<=free)||width(23,16),fr=w.days.map(d=>d.inRange?Math.max(3.5,need[d.date][0]):.5);
+  const html=tlFrame({...f,step,heads,cols,cls:`lanes${k?' picking':''}`,vars:`;--cw:${min.map((m,i)=>`minmax(${m}px,${fr[i]}fr)`).join(' ')};--mw:${min.reduce((a,b)=>a+b,0)}px`});
+  return {html,ok:okN,one:oneN,none:strips.none,wait};
 }
 /* 접혀 있는 시간에도 되는 구간이 있으면 접기 단추에 적는다 */
 function hiddenZones(f,k,dates,lo,hi,step){
@@ -4142,15 +4339,17 @@ function viewResults(){
   if(!all.length)return `<section class="main"><div class="empty">아직 곡이 없습니다.<p style="margin-top:14px"><button type="button" class="btn" data-act="tab" data-tab="setup">곡과 인원 넣기</button></p></div></section>`;
   if(!ws.length)return '<section class="main"><div class="empty">설정에서 기간을 먼저 정해 주세요.</div></section>';
   for(const g in state.groupFilter||{})if(!c.groups?.[g])delete state.groupFilter[g];
-  const i=weekIndex(ws),w=ws[i],final=state.resultsMode==='final',people=sortedIds(c.people||{}),groups=sortedIds(c.groups||{}),blocks=consolidateBlocks();
+  const i=weekIndex(ws),w=ws[i],final=state.resultsMode==='final',every=state.resultsMode==='all',people=sortedIds(c.people||{}),groups=sortedIds(c.groups||{}),blocks=consolidateBlocks();
   const used=people.filter(u=>all.some(s=>c.matrix?.[s]?.[u])||isIgnored(u)),ign=used.filter(isIgnored),pend=used.filter(u=>!state.done?.[u]),sel=Object.keys(state.groupFilter||{}).filter(g=>state.groupFilter[g]);
-  const opts=menuHTML('보기',`${groups.length>1?`<b>그룹</b><div class="member-status">${groups.map(g=>`<button type="button" class="chip${state.groupFilter?.[g]?' on':''}" data-act="grouptoggle" data-gid="${g}" aria-pressed="${!!state.groupFilter?.[g]}">${esc(itemName(c.groups[g]))}</button>`).join('')}</div>`:''}<b>빼고 계산할 사람</b><p>누른 사람의 안 되는 시간은 없는 것으로 치고 자리를 찾습니다.</p><div class="member-status">${used.map(u=>`<button type="button" class="chip${isIgnored(u)?' on':''}" data-act="ignoremember" data-uid="${u}" aria-pressed="${isIgnored(u)}">${esc(personLabel(u,c))}</button>`).join('')}</div>`,{key:'board',on:!!(sel.length||ign.length)});
+  const opts=menuHTML('보기',`${groups.length>1?`<b>그룹</b><div class="member-status">${groups.map(g=>`<button type="button" class="chip${state.groupFilter?.[g]?' on':''}" data-act="grouptoggle" data-gid="${g}" aria-pressed="${!!state.groupFilter?.[g]}">${esc(itemName(c.groups[g]))}</button>`).join('')}</div>`:''}${every?`<div class="member-status"><button type="button" class="chip${seeOne()?' on':''}" data-act="seeone" aria-pressed="${seeOne()}">한 명 빠지는 시간도 보기</button></div>`:''}<b>빼고 계산할 사람</b><p>누른 사람의 안 되는 시간은 없는 것으로 치고 자리를 찾습니다.</p><div class="member-status">${used.map(u=>`<button type="button" class="chip${isIgnored(u)?' on':''}" data-act="ignoremember" data-uid="${u}" aria-pressed="${isIgnored(u)}">${esc(personLabel(u,c))}</button>`).join('')}</div>`,{key:'board',on:!!(sel.length||ign.length||every&&seeOne())});
   const more=menuHTML('⋯',`<button type="button" data-act="projtext" ${blocks.length?'':'disabled'}>글로 복사</button><button type="button" data-act="exportpng" ${blocks.length?'':'disabled'}>PNG 저장</button><button type="button" data-act="sheetexport" ${blocks.length?'':'disabled'}>시트로 복사</button><button type="button" data-act="exportics" ${blocks.length?'':'disabled'}>캘린더 파일 받기</button>`,{key:'more',aria:'더 보기'});
   const b=final?null:viewBoard(w),wait=pend.length?menuHTML(`미완료 ${pend.length}명`,`<p>아직 ‘다 적었습니다’를 누르지 않은 사람입니다.</p><p style="color:var(--ink)">${pend.map(u=>esc(personLabel(u,c))).join(', ')}</p>`,{key:'pend'}):'';
-  const room=segCtl('roommode',[['in','동방'],['ext','외부']],roomModeExt()?'ext':'in'),mode=segCtl('resultsmode',[['assign','보드'],['final','곡별']],final?'final':'assign');
-  const picked=state.pick&&b?pickInfo(b.ok,b.one):'',tb=`<div class="tb">${weekNav(ws,i)}${picked&&wide()?picked:wide()?`<span class="sp"></span>${final?'':wait+room}${mode}${final?'':opts}${more}`:`<div class="tb2">${mode}${final?'':room+opts}${more}${final?'':wait}</div>${picked}`}</div>`;
+  const room=segCtl('roommode',[['in','동방'],['ext','외부']],roomModeExt()?'ext':'in'),mode=segCtl('resultsmode',[['all','모든 곡'],['assign','한 곡씩'],['final','목록']],state.resultsMode);
+  const picked=state.pick&&b?pickInfo(b.ok,b.one,b.wait):'',tb=`<div class="tb">${weekNav(ws,i)}${picked&&wide()?picked:wide()?`<span class="sp"></span>${final?'':wait+room}${mode}<span class="tbe">${final?'':opts}${more}</span>`:`${final||!wait?'':'<span class="sp"></span>'+wait}<div class="tb2">${mode}${final?'':room+opts}${more}</div>${picked}`}</div>`;
   if(final)return `<section class="main scroll" data-sk="final">${tb}${viewSongList()}</section>`;
-  return `<section class="main col" data-sk="board">${tb}${ign.length?`<p class="notice">${ign.map(u=>esc(personLabel(u,c))).join(', ')} 님을 빼고 계산하고 있습니다.</p>`:''}${wide()?'':viewTiles()}<div class="tl-sc scroll" data-sk="boardsc">${b.html}</div></section>`;
+  const names=l=>l.slice(0,4).map(s=>esc(itemName(c.songs[s]))).join(', ')+(l.length>4?` 외 ${l.length-4}곡`:'');
+  const quiet=state.pick?' style="visibility:hidden"':'',guide=!every?'':b.wait?`<p class="lg"${quiet}><span>${waitText()}.</span></p>`:`<p class="lg"${quiet}><span><i></i>전원 되는 시간</span>${seeOne()?'<span><i class="o"></i>한 명 빠지는 시간</span>':''}<span><i class="b"></i>잡힌 합주</span><span>${coarse()?'누르면 그 곡만 보입니다.':'누르면 거기부터 곡 길이만큼, 끌면 끈 만큼 잡힙니다.'}</span>${b.none.length?`<span>이 주에 전원 되는 시간이 없는 곡: ${names(b.none)}${seeOne()?'':' <button type="button" class="linkish" data-act="seeone">한 명 빠지는 시간도 보기</button>'}</span>`:''}</p>`;
+  return `<section class="main col" data-sk="board">${tb}${guide}${ign.length?`<p class="notice">${ign.map(u=>esc(personLabel(u,c))).join(', ')} 님을 빼고 계산하고 있습니다.</p>`:''}${wide()?'':viewTiles()}<div class="tl-sc scroll" data-sk="boardsc">${b.html}</div></section>`;
 }
 /* 곡마다 언제 잡혔는지 */
 function viewSongList(){
@@ -4270,10 +4469,10 @@ async function saveProjectCells(kind,id,updates,opts={}){
         const collection=normalizeSchedule(current.schedule), next={...(collection[id]||{})};
         const keys=Object.keys(after);if(keys.some(k=>(next[k]??null)!==before[k])) return;
         const members=sid=>Object.keys(cfg.matrix?.[sid]||{}).filter(uid=>cfg.matrix[sid][uid]&&cfg.people?.[uid]&&!current.ignored?.[uid]);
-        const own=members(id);known.length=0;
-        keys.filter(k=>before[k]).forEach(k=>own.forEach(uid=>{if(current.avail?.[uid]?.[k])known.push(uid+'|'+k);}));
+        const own=members(id),no=(uid,k)=>current.avail?.[uid]?.[k]||cellsNo(pid,uid,cfg)[k];known.length=0;
+        keys.filter(k=>before[k]).forEach(k=>own.forEach(uid=>{if(no(uid,k))known.push(uid+'|'+k);}));
         for(const k of keys.filter(key=>after[key])){
-          if(own.some(uid=>current.avail?.[uid]?.[k]&&!accept.has(uid))){
+          if(own.some(uid=>no(uid,k)&&!accept.has(uid))){
             reason='참여자의 불가능 시간이 바뀌었습니다. 가능 현황을 확인해 주세요';return;
           }
           if(Object.keys(collection).some(sid=>sid!==id&&collection[sid]?.[k]&&
@@ -4331,7 +4530,7 @@ async function undoProjectCells(op=projectUndo){
         const members=sid=>Object.keys(cfg.matrix?.[sid]||{}).filter(uid=>cfg.matrix[sid][uid]&&cfg.people?.[uid]&&!current.ignored?.[uid]);
         const own=members(op.id);
         for(const k of Object.keys(op.before).filter(key=>op.before[key])){
-          if(own.some(uid=>current.avail?.[uid]?.[k]&&!op.known.includes(uid+'|'+k))||Object.keys(collection).some(sid=>sid!==op.id&&collection[sid]?.[k]&&
+          if(own.some(uid=>(current.avail?.[uid]?.[k]||cellsNo(op.pid,uid,cfg)[k])&&!op.known.includes(uid+'|'+k))||Object.keys(collection).some(sid=>sid!==op.id&&collection[sid]?.[k]&&
             ((op.before[k]!=='e'&&collection[sid][k]!=='e')||members(sid).some(uid=>own.includes(uid))))){
             reason='이후에 입력된 불가능 시간이나 다른 합주와 겹쳐 되돌리지 않았습니다';return;
           }
@@ -4355,22 +4554,89 @@ async function undoProjectCells(op=projectUndo){
 
 /* ================= 내 시간 ================= */
 const linkedUids=()=>{const l=linkedProjectPeople(state.config);return sortedIds(state.config?.people||{}).filter(u=>l.has(u));};
-/* 홈에서 고른 '나'와 같은 사람이 이 프로젝트에 있으면 다시 묻지 않는다 */
+/* 홈에서 고른 '나'와 같은 사람이 이 프로젝트에 있으면 다시 묻지 않는다.
+   명부에 있는 사람의 시간은 모든 프로젝트에 쓰이므로, 홈과 프로젝트가 서로 다른 사람을 '나'로 알고 있으면 안 된다 */
 function autoMe(){
-  const ids=linkedUids();
-  if(state.me&&!state.config?.people?.[state.me])state.me=null;
-  if(!state.me&&state.who){const l=ids.filter(u=>personKey(state.config.people[u])===state.who.key);if(l.length===1){state.me=l[0];lsSet('me_'+state.pid,l[0]);}}
+  const people=state.config?.people||{},keyOf=u=>personKey(people[u]),who=state.who?.key;
+  if(state.me&&!people[state.me])state.me=null;
+  if(state.me&&who&&midOf(keyOf(state.me))&&keyOf(state.me)!==who){state.me=null;state.meAsk=true;}   // 예전에 서로 다르게 골라 둔 기기다. 어느 쪽이 맞는지 모르니 한 번 묻는다
+  if(state.me||!who||state.meAsk)return;
+  const l=linkedUids().filter(u=>keyOf(u)===who);
+  if(l.length===1||l.length&&midOf(who)){state.me=l[0];lsSet('me_'+state.pid,l[0]);}
 }
+/* 여기에서 고른 이름이 명부에 있으면 홈에서도 그 사람이다. 명부에 없는 이름은 이 프로젝트에서만 쓴다 */
 function pickMe(uid){
-  state.previewMember=null;state.me=uid||null;state.meQ='';
-  if(uid){lsSet('me_'+state.pid,uid);const p=state.config.people[uid],k=personKey(p);if(k&&!state.who)setWho(k,itemName(p));}
+  const p=uid&&state.config.people[uid],k=p&&personKey(p);
+  if(k&&(midOf(k)||!state.who))setWho(k,midOf(k)?memberName(midOf(k)):itemName(p));
+  state.previewMember=null;state.me=uid||null;state.meAsk=!uid;state.meQ='';if(uid)lsSet('me_'+state.pid,uid);
   render({refreshModal:true});
 }
+/* 지금 칠하는 판. 홈의 내 시간은 보고 있는 한 주, 프로젝트의 내 시간은 그 프로젝트의 주다.
+   명부에 있는 사람은 어느 쪽에서 칠해도 한곳(away)에 적히고 모든 프로젝트에 쓰인다 */
+const AWAY_WEEKS=26;                                 // '매주'로 적으면 보고 있는 주부터 이만큼
+const myMonday=()=>state.myWeek||wkMonday(fmtDate(new Date()));
+function myBoard(uid=state.me){
+  if(state.screen==='project'){
+    const c=state.config,ws=projectWeeks(c),i=weekIndex(ws),[lo,hi]=dayWindow(c),no=cellsNo(state.pid,uid),key=personKey(c.people?.[uid]);
+    return {uid,key,mid:midOf(key),lo,hi,step:Number(c.slotMinutes)||60,days:ws[i]?.days||[],weeks:ws.slice(i),has:(d,m)=>!!no[slotKey(d,fmtTime(m))]};
+  }
+  const key=state.who?.key||'';
+  return {uid:'',key,mid:midOf(key),lo:540,hi:1980,step:30,days:Array.from({length:7},(_,i)=>({date:bdShiftDate(myMonday(),i),inRange:true})),weeks:[],has:(d,m)=>awayAt(key,new Date(d+'T00:00:00').getTime()+m*60000)};
+}
 /* 하루 안에서 이어진 칸을 한 덩어리로 */
-function availRuns(av,date){
-  const c=state.config,sm=Number(c.slotMinutes)||60,[lo,hi]=dayWindow(c),out=[];
-  for(let m=lo;m<hi;m+=sm)if(av[slotKey(date,fmtTime(m))]){const l=out[out.length-1];if(l&&l.b===m)l.b+=sm;else out.push({a:m,b:m+sm});}
+function runsOf(b,date){
+  const out=[];for(let m=b.lo;m<b.hi;m+=b.step)if(b.has(date,m)){const l=out[out.length-1];if(l&&l.b===m)l.b+=b.step;else out.push({a:m,b:m+b.step});}
   return out;
+}
+/* 다음 네 주에도 같은 시간이 적혀 있는가. 일부만 적혀 있으면 아무 말도 하지 않는다 */
+function howOften(b,date,r){
+  const on=(d,m)=>b.mid?awayAt(b.key,new Date(d+'T00:00:00').getTime()+m*60000)||b.has(d,m):b.has(d,m),l=[1,2,3,4].map(n=>bdShiftDate(date,7*n)).filter(d=>b.mid||d<=state.config.endDate);
+  const at=[];for(let m=r.a;m<r.b;m+=b.step)at.push(m);
+  return !l.length?'':l.every(d=>at.every(m=>on(d,m)))?'매주':l.some(d=>at.some(m=>on(d,m)))?'':'이 주만';
+}
+/* 칠하는 판 한 장. 검은 것이 안 되는 시간이고, 내 합주와 일정이 함께 보인다 */
+function mineSheet(b,ro){
+  const runs={},reh=busyAll().filter(o=>o.memberKeys.includes(b.key)),today=fmtDate(new Date());b.days.forEach(d=>{if(d.inRange)runs[d.date]=runsOf(b,d.date);});
+  const f=shownRange(b.lo,b.hi,Object.values(runs).flat().map(r=>[r.a,r.b]),undefined,[540,1560]);f.ppm=ppmFor(f.from,f.to,wide()?190:300,.46,1.1);
+  const cols=b.days.map(d=>{
+    if(!d.inRange)return {date:d.date,cls:'out',html:''};
+    const base=new Date(d.date+'T00:00:00').getTime();
+    let h=runs[d.date].map(r=>{const st=box(f,r.a,r.b);if(!st)return '';const often=(r.b-r.a)*f.ppm>36?howOften(b,d.date,r):'';return `<div class="run${thin(f,r.a,r.b)}" style="${st}"><b>${fmtTime(r.a%1440)}~${fmtTime(r.b%1440)}</b>${often?`<span>${often}</span>`:''}</div>`;}).join('');
+    reh.forEach(o=>{const a=Math.max(b.lo,(o.s-base)/60000),z=Math.min(b.hi,(o.e-base)/60000),st=z>a&&box(f,a,z);if(!st)return;h+=`<div class="reh${runs[d.date].some(r=>r.a<z&&r.b>a)?' hit':''}" style="${state.pid&&o.pid===state.pid?hueVars(songHue(o.sid)):itemVars(o)};${st}" title="${esc(`${itemName2(o)} ${aggHM(o.s)}~${aggHM(o.e)}`)}">${esc(itemName2(o))}</div>`;});
+    return {date:d.date,cls:ro?'ro':'',html:h};
+  });
+  const heads=b.days.map(d=>`<div class="wk-head${d.date===today?' today':''}">${d.inRange?`${WD[wdOf(d.date)]} <b>${Number(d.date.slice(8))}</b>`:`<span class="mut">${WD[wdOf(d.date)]}</span>`}</div>`);
+  return {html:`<div class="tl-sc scroll" data-sk="minesc">${tlFrame({...f,step:b.step,heads,cols,cls:'my'})}</div>`,any:Object.values(runs).some(l=>l.length)};
+}
+/* 이름을 고르는 화면. l=[{key,name,sub}] */
+function askName(act,l,none,lead){
+  const q=(state.meQ||'').trim();
+  return `<section class="main scroll" data-sk="pickme"><div class="pick-me"><h2>누구세요?</h2><p class="mut">${lead||'이름을 고르면 안 되는 시간을 적을 수 있습니다. 한 번 고르면 다음에는 묻지 않습니다.'}</p><input enterkeyhint="search" type="search" id="meQ" value="${esc(state.meQ||'')}" placeholder="이름 찾기, 초성도 됩니다" aria-label="이름 찾기" autocomplete="off"><div class="mb-chips" id="meList">${l.map(x=>`<button type="button" class="mc${q&&!textHit(x.find||x.name,q)?' dim':''}" data-act="${act}" data-uid="${esc(x.key)}"><b>${esc(x.name)}</b>${x.sub?`<small>${x.sub}</small>`:''}</button>`).join('')}</div><p class="mut" id="meNone" ${q&&!l.some(x=>textHit(x.find||x.name,q))||!l.length?'':'hidden'}>${none}</p></div></section>`;
+}
+const PAINT_MODE=[['1','매주'],['0','이 주만']];
+const paintHint=(name,any,more)=>`${esc(name)} 님의 <b>안 되는 시간</b>을 ${wide()?'끌어서':'길게 눌러 끌어서'} 칠하세요. ${any?coarse()?'칠한 곳 안에서 끌면 지워지고, 밖까지 끌면 늘어납니다.':'칠한 곳에서 끌면 지워집니다.':more}`;
+/* 홈의 내 시간: 프로젝트와 상관없이 한 번만 적는다 */
+function viewMine(){
+  const b=myBoard();
+  if(!b.mid&&!state.clubIn)return emptyMain(state.clubError?'명부를 불러오지 못했습니다. 새로고침해 주세요.':'명부를 불러오는 중입니다.');
+  if(!b.mid)return askName('pickwho',membersSorted().map(mid=>({key:'#'+mid,name:memberName(mid),sub:memberSub(mid)})),'명부에 없는 이름입니다. <button type="button" class="linkish" data-act="hometab" data-tab="members">설정</button>에서 넣을 수 있습니다.',state.who?`${esc(state.who.name)} 님은 명부에 없어서 여기에는 적을 수 없습니다. 프로젝트의 내 시간에 적거나 <button type="button" class="linkish" data-act="hometab" data-tab="members">설정</button>에서 명부에 넣어 주세요.`:'');
+  const {html,any}=mineSheet(b),from=b.days[0].date,here=from===wkMonday(fmtDate(new Date())),mine=myProjects(),todo=mine.filter(p=>!p.done),old=mine.filter(p=>{ensureAvail(p.pid,p.uids);return p.uids.some(u=>oldCells(availOf(p.pid)?.[u]));});
+  return `<section class="main col" data-sk="mine"><div class="tb"><button type="button" class="sq" data-act="myweek" data-d="-1" aria-label="이전 주">‹</button><button type="button" class="sq" data-act="myweek" data-d="1" aria-label="다음 주">›</button><h1 class="ttl">${kSpan(from,b.days[6].date)}</h1>${here?'':'<button type="button" class="btn ghost sm" data-act="myweek" data-d="0">이번 주</button>'}<span class="sp"></span>${segCtl('paintall',PAINT_MODE,state.paintAll===false?'0':'1')}${todo.length?'<button type="button" class="btn" data-act="alldone">다 적었습니다</button>':''}</div>
+    <div class="mine-h"><p class="notice">${paintHint(memberName(b.mid),any,'한 번 적으면 모든 프로젝트에 같이 쓰입니다.')}${todo.length?` ${esc(todo.map(p=>p.name).join(', '))}에는 아직 다 적었다고 알리지 않았습니다.`:''}${old.length?` ${esc(old.map(p=>p.name).join(', '))}에 전에 적어 둔 시간은 여기에 보이지 않지만 그대로 쓰입니다. 그 프로젝트의 내 시간에서 보고 지울 수 있습니다.`:''}</p>${viewAvailabilityRange(b)}</div>
+    ${html}</section>`;
+}
+/* 명부에 연결되기 전에 그 프로젝트에만 적어 둔, 아직 지나지 않은 시간이 있는가 */
+const oldCells=cells=>{const today=fmtDate(new Date());return Object.keys(cells||{}).some(k=>k.slice(0,10)>=today);};
+/* 아직 끝나지 않은, 내가 들어 있는 프로젝트. 같은 사람이 두 번 들어 있을 수도 있다 */
+function myProjects(){
+  const today=fmtDate(new Date()),data=boardData(),key=state.who?.key;
+  return key?sortedProjects().now.flatMap(pid=>{const d=data[pid],c=d?.config,uids=c&&c.endDate>=today?[...linkedProjectPeople(c)].filter(u=>personKey(c.people?.[u])===key):[];return uids.length?[{pid,uids,name:itemName(c.name),done:uids.every(u=>d.done?.[u])}]:[];}):[];
+}
+async function tellDone(){
+  const data=boardData(),l=myProjects().filter(p=>!p.done).map(p=>({...p,uids:p.uids.filter(u=>!data[p.pid].done?.[u])})),put=v=>FB.update(R(),Object.fromEntries(l.flatMap(p=>p.uids.map(u=>[`projects/${p.pid}/done/${u}`,v]))));if(!l.length)return;
+  const show=v=>{l.forEach(p=>{const d=state.allSched?.[p.pid];if(d){d.done={...d.done};p.uids.forEach(u=>putLocal(d.done,u,v));}});render();};
+  try{await put(true);}catch(e){wErr(e);return;}
+  show(true);done(`${l.map(p=>p.name).join(', ')}에 다 적었다고 알렸습니다`,async()=>{try{await put(null);show(null);toast('되돌렸습니다');}catch(e){wErr(e);}});
 }
 function viewParticipate(){
   const c=state.config,ids=linkedUids();
@@ -4378,37 +4644,15 @@ function viewParticipate(){
   if(state.me&&!ids.includes(state.me))state.me=null;
   if(state.previewMember&&!ids.includes(state.previewMember))state.previewMember=null;
   const uid=state.previewMember||state.me,ro=!!state.previewMember,ws=projectWeeks();
-  if(!uid){
-    const q=(state.meQ||'').trim();
-    return `<section class="main scroll" data-sk="pickme"><div class="pick-me"><h2>누구세요?</h2><p class="mut">이름을 고르면 안 되는 시간을 적을 수 있습니다. 한 번 고르면 다음에는 묻지 않습니다.</p><input enterkeyhint="search" type="search" id="meQ" value="${esc(state.meQ||'')}" placeholder="이름 찾기, 초성도 됩니다" aria-label="이름 찾기" autocomplete="off"><div class="mb-chips" id="meList">${ids.map(u=>`<button type="button" class="mc${q&&!textHit(itemName(c.people[u]),q)?' dim':''}" data-act="pickmebtn" data-uid="${u}"><b>${esc(personLabel(u,c))}</b>${state.done?.[u]?'<small>다 적음</small>':''}</button>`).join('')}</div><p class="mut" id="meNone" ${q&&!ids.some(u=>textHit(itemName(c.people[u]),q))?'':'hidden'}>이 프로젝트 명단에 없는 이름입니다. <button type="button" class="linkish" data-act="tab" data-tab="setup">프로젝트 설정</button>에서 넣을 수 있습니다.</p></div></section>`;
-  }
+  if(!uid)return askName('pickmebtn',ids.map(u=>({key:u,find:itemName(c.people[u]),name:personLabel(u,c),sub:state.done?.[u]?'다 적음':''})),'이 프로젝트 명단에 없는 이름입니다. <button type="button" class="linkish" data-act="tab" data-tab="setup">프로젝트 설정</button>에서 넣을 수 있습니다.');
   if(!ws.length)return '<section class="main"><div class="empty">설정에서 기간을 먼저 정해 주세요.</div></section>';
-  const i=weekIndex(ws),w=ws[i],av=state.avail[uid]||{},[LO,HI]=dayWindow(c),step=Number(c.slotMinutes)||60,runs={},key=personKey(c.people[uid]),reh=busyAll().filter(o=>o.memberKeys.includes(key)),cand=ro?[]:missingAvail().runs,today=fmtDate(new Date());
-  w.range.forEach(d=>{runs[d]=availRuns(av,d);});
-  const mins=w.range.flatMap(d=>runs[d].map(r=>[r.a,r.b]));
-  const f=shownRange(LO,HI,mins,undefined,[540,1560]);f.ppm=ppmFor(f.from,f.to,wide()?190:300,.46,1.1);
-  const weeklyText=(d,r)=>{                       // 다른 주의 같은 요일에도 적혀 있는가
-    if(ws.length<2)return '';
-    const n=wdOf(d),same=ws.map(x=>x.range.find(y=>wdOf(y)===n)).filter(Boolean),hit=same.filter(x=>{for(let m=r.a;m<r.b;m+=step)if(!av[slotKey(x,fmtTime(m))])return false;return true;}).length;
-    return same.length<2?'':hit===same.length?'매주':hit===1?'이 주만':`${same.length}주 중 ${hit}주`;
-  };
-  const cols=w.days.map(d=>{
-    if(!d.inRange)return {date:d.date,cls:'out',html:''};
-    const base=new Date(d.date+'T00:00:00').getTime();
-    let h=runs[d.date].map(r=>{const st=box(f,r.a,r.b);if(!st)return '';const t=weeklyText(d.date,r);return `<div class="run${thin(f,r.a,r.b)}" style="${st}"><b>${fmtTime(r.a%1440)}~${fmtTime(r.b%1440)}</b>${t&&(r.b-r.a)*f.ppm>36?`<span>${t}</span>`:''}</div>`;}).join('');
-    reh.forEach(o=>{const a=Math.max(LO,(o.s-base)/60000),b=Math.min(HI,(o.e-base)/60000),st=b>a&&box(f,a,b);if(!st)return;h+=`<div class="reh${runs[d.date].some(r=>r.a<b&&r.b>a)?' hit':''}" style="${o.pid===state.pid?hueVars(songHue(o.sid)):itemVars(o)};${st}" title="${esc(`${itemName2(o)} ${aggHM(o.s)}~${aggHM(o.e)}`)}">${esc(itemName2(o))}</div>`;});
-    cand.forEach(x=>{if(x.date!==d.date)return;const st=box(f,x.a,x.b);if(st)h+=`<div class="cand" style="${st}">${esc(x.from)}에 적음</div>`;});
-    return {date:d.date,cls:ro?'ro':'',html:h};
-  });
-  const heads=w.days.map(d=>`<div class="wk-head${d.date===today?' today':''}">${d.inRange?`${WD[wdOf(d.date)]} <b>${Number(d.date.slice(8))}</b>`:`<span class="mut">${WD[wdOf(d.date)]}</span>`}</div>`);
-  const n=countInRange(av),ok=ids.filter(u=>state.done?.[u]).length;
-  const status=menuHTML(`다 적은 사람 ${ok}/${ids.length}`,`<p>이름을 누르면 그 사람이 적은 시간을 볼 수 있습니다.</p><div class="member-status">${ids.map(u=>`<button type="button" class="mstat${state.done?.[u]?' done':''}" data-act="pickmember" data-uid="${u}">${esc(personLabel(u,c))}<span class="ct">${state.done?.[u]?'다 적음':countInRange(state.avail[u])?'적는 중':'아직'}</span></button>`).join('')}</div>`,{key:'participant-status',cls:'participant-status'});
+  const i=weekIndex(ws),b=myBoard(uid),{html}=mineSheet(b,ro),no=u=>countInRange(cellsNo(state.pid,u)),ok=ids.filter(u=>state.done?.[u]).length;
+  const status=menuHTML(`다 적은 사람 ${ok}/${ids.length}`,`<p>이름을 누르면 그 사람이 적은 시간을 볼 수 있습니다.</p><div class="member-status">${ids.map(u=>`<button type="button" class="mstat${state.done?.[u]?' done':''}" data-act="pickmember" data-uid="${u}">${esc(personLabel(u,c))}<span class="ct">${state.done?.[u]?'다 적음':no(u)?'적은 시간 있음':'아직'}</span></button>`).join('')}</div>`,{key:'participant-status',cls:'participant-status'});
   const meSel=`<select data-act="pickme" aria-label="내 이름">${ids.map(u=>`<option value="${u}" ${u===state.me?'selected':''}>${esc(personLabel(u,c))}</option>`).join('')}<option value="">다른 이름 찾기</option></select>`;
-  const left=ws.length-i;
-  return `<section class="main col" data-sk="mine"><div class="tb">${weekNav(ws,i)}<span class="sp"></span>${ro||left<2?'':segCtl('paintall',[['1','남은 주 모두'],['0','이 주만']],state.paintAll===false?'0':'1')}${status}${ro?'':`${meSel}<button type="button" class="btn${state.done?.[uid]?' ghost':''}" data-act="toggledone" aria-pressed="${!!state.done?.[uid]}">${state.done?.[uid]?'다 적음, 취소':'다 적었습니다'}</button>`}</div>
-    <div class="mine-h">${ro?`<p class="notice"><b>${esc(personLabel(uid,c))}</b> 님이 적은 시간입니다. 보기만 할 수 있습니다. <button type="button" class="linkish" data-act="previewclose">${state.me?'내 시간으로':'닫기'}</button></p>`:`<p class="notice">${!n||wide()?`<b>안 되는 시간</b>을 ${wide()?'끌어서':'길게 눌러 끌어서'} 칠하세요. `:''}${n?coarse()?'칠한 곳 안에서 끌면 지워지고, 밖까지 끌면 늘어납니다.':'칠한 곳에서 끌면 지워집니다.':'없으면 ‘다 적었습니다’만 누르면 됩니다.'}</p>`}
-    ${!ro&&!wide()?viewImport():''}${ro?'':viewAvailabilityRange(c,w.range,timeList(c.startHour,c.endHour,c.slotMinutes))}</div>
-    <div class="tl-sc scroll" data-sk="minesc">${tlFrame({...f,step,heads,cols,cls:'my'})}</div></section>`;
+  return `<section class="main col" data-sk="mine"><div class="tb">${weekNav(ws,i)}<span class="sp"></span>${ro||!b.mid&&ws.length-i<2?'':segCtl('paintall',PAINT_MODE,state.paintAll===false?'0':'1')}${status}${ro?'':`${meSel}<button type="button" class="btn${state.done?.[uid]?' ghost':''}" data-act="toggledone" aria-pressed="${!!state.done?.[uid]}">${state.done?.[uid]?'다 적음, 취소':'다 적었습니다'}</button>`}</div>
+    <div class="mine-h">${ro?`<p class="notice"><b>${esc(personLabel(uid,c))}</b> 님이 적은 시간입니다. 보기만 할 수 있습니다. <button type="button" class="linkish" data-act="previewclose">${state.me?'내 시간으로':'닫기'}</button></p>`:`<p class="notice">${paintHint(itemName(c.people[uid]),no(uid),'없으면 ‘다 적었습니다’만 누르면 됩니다.')}${!b.mid?'':oldCells(state.avail[uid])?' 새로 적는 시간은 다른 프로젝트에도 같이 쓰이고, 전에 적어 둔 시간은 이 프로젝트에만 쓰입니다.':' 다른 프로젝트에도 같이 쓰입니다.'}</p>`}
+    ${ro?'':viewAvailabilityRange(b)}</div>
+    ${html}</section>`;
 }
 /* ---- 칠하기 ---- */
 /* 시각 줄은 옆으로 넘긴 요일을 덮고 있다. 그 위에 있는 손가락은 보이는 첫 요일로 본다 */
@@ -4421,7 +4665,7 @@ function paintSpot(d,clamp){
   const r=days[i].getBoundingClientRect(),m=Math.max(from,Math.min(to-step,Math.floor((from+(d.y-r.top)/ppm)/step)*step));
   return {i,m,date:days[i].dataset.date};
 }
-const availAt=p=>!!state.avail[state.me]?.[slotKey(p.date,fmtTime(p.m))];
+const availAt=p=>myBoard().has(p.date,p.m);
 /* 한 번 누르면 한 시간 */
 function paintRange(d){
   const tl=document.querySelector('.tl.my'),step=Number(tl.dataset.step),to=Number(tl.dataset.to),m0=Math.min(d.a.m,d.b.m);
@@ -4436,70 +4680,70 @@ function paintPreview(){
 /* 칠한 곳에서 시작하면 지운다. 손가락으로는 칠한 곳의 끝을 정확히 집기 어려워, 빈 곳까지 끌고 가면 늘리는 것으로 본다 */
 const paintTo=d=>!(d.had??=availAt(d.a))||!!d.touch&&!availAt(d.b);
 function commitPaint(d){
-  const ws=projectWeeks(),wi=weekIndex(ws),r=paintRange(d),weeks=state.paintAll===false?[ws[wi]]:ws.slice(wi),wdn=i=>WD[wdOf(ws[wi].days[i].date)];
-  if(!writeAvail(weeks.map(w=>w.days.slice(r.i0,r.i1+1).filter(x=>x.inRange).map(x=>x.date)),r.m0,r.m1,paintTo(d),r.i0===r.i1?wdn(r.i0):`${wdn(r.i0)}~${wdn(r.i1)}`))doRender();
+  const b=myBoard(),r=paintRange(d),wdn=i=>WD[wdOf(b.days[i].date)],days=b.days.slice(r.i0,r.i1+1).filter(x=>x.inRange).map(x=>x.date);
+  if(!writeAvail(b,days,r.m0,r.m1,paintTo(d),r.i0===r.i1?wdn(r.i0):`${wdn(r.i0)}~${wdn(r.i1)}`))doRender();
 }
-/* 안 되는 시간 쓰기. weeks는 주마다 쓸 날짜들이고 첫 줄이 보고 있는 주다. 바뀔 것이 없으면 false */
-function writeAvail(weeks,m0,m1,to,lab){
-  const step=Number(state.config.slotMinutes)||60,mine=state.avail[state.me]||{},updates={},here=new Set();let hit=0;
-  weeks.forEach((days,i)=>{let n=0;days.forEach(d=>{for(let m=m0;m<m1;m+=step){const k=slotKey(d,fmtTime(m));if(!!mine[k]!==to){updates[k]=to?true:null;n++;if(!i)here.add(k);}}});if(n)hit++;});
+/* 안 되는 시간 쓰기. days는 보고 있는 주에서 고른 날들. 바뀔 것이 없으면 false */
+function writeAvail(b,days,m0,m1,to,lab){
+  const weekly=state.paintAll!==false,how=hit=>!weekly?', 이 주에만':b.mid&&(to||hit>1)?', 앞으로 반년 동안 매주':hit>1?`, ${hit}주에`:'',said=hit=>`${lab} ${spanTime(m0,m1)}${how(hit)} ${to?'안 된다고 적었습니다':'지웠습니다'}`;
+  if(b.mid)return writeAway(b,days,m0,m1,to,weekly,said);
+  const step=b.step,mine=state.avail[b.uid]||{},updates={},here=new Set(),wd=new Set(days.map(wdOf));let hit=0;
+  (weekly?b.weeks:b.weeks.slice(0,1)).forEach((w,i)=>{let n=0;w.range.filter(d=>wd.has(wdOf(d))).forEach(d=>{for(let m=m0;m<m1;m+=step){const k=slotKey(d,fmtTime(m));if(!!mine[k]!==to){updates[k]=to?true:null;n++;if(!i)here.add(k);}}});if(n)hit++;});
   if(!hit)return false;
-  saveProjectCells('avail',state.me,updates,{quick:true,message:`${lab} ${spanTime(m0,m1)}, ${hit>1?hit+'주에':'이 주에만'} ${to?'안 된다고 적었습니다':'지웠습니다'}`,
+  saveProjectCells('avail',b.uid,updates,{quick:true,message:said(hit),
     also:hit>1&&here.size?op=>['이 주만',()=>saveProjectCells('avail',op.id,Object.fromEntries(Object.entries(op.before).filter(([k])=>!here.has(k))),{quick:true,message:`이 주에만 ${to?'적었습니다':'지웠습니다'}`})]:null});
   return true;
 }
-/* ---- 다른 프로젝트에 이미 적은 시간 가져오기 ----
-   날짜가 겹치면 그 시각 그대로. 겹치지 않으면 그 프로젝트에서 네 번에 세 번 이상 안 된 요일·시간 */
-let _miss=null;
-function missingAvail(){
-  const none={runs:[],keys:[],from:[]},me=state.me,c=state.config;if(!me||!c?.people?.[me])return none;
-  const key=personKey(c.people[me]),src=[],data=state.allSched||{};
-  for(const pid in data){
-    const oc=data[pid]?.config;if(!oc||pid===state.pid||state.index?.[pid]?.trashedAt)continue;
-    const uid=Object.keys(oc.people||{}).find(u=>personKey(oc.people[u])===key);if(!uid)continue;
-    ensureAvail(pid,[uid]);const av=state.availBy?.[pid]?.[uid];if(av&&Object.keys(av).length)src.push({pid,oc,av});
-  }
-  if(!src.length)return none;
-  const sig=[state.avail[me],c,...src.map(s=>s.av)];if(_miss&&_miss.sig.length===sig.length&&_miss.sig.every((x,i)=>x===sig[i]))return _miss.out;
-  const today=fmtDate(new Date()),mine=state.avail[me]||{},sm=(Number(c.slotMinutes)||60),keys={};
-  src.forEach(s=>{
-    const osm=Number(s.oc.slotMinutes)||60,abs=new Set(),n={},tot={},dow=ms=>{const d=new Date(ms);return d.getDay()*1440+d.getHours()*60+d.getMinutes();};
-    for(const k in s.av)if(s.av[k]){const t=scheduleKeyStartMs(k);for(let x=0;x<osm;x+=30){abs.add(t+x*60000);const q=dow(t+x*60000);n[q]=(n[q]||0)+1;}}
-    const span=dateList(s.oc.startDate,s.oc.endDate).slice(0,84),times=timeList(s.oc.startHour,s.oc.endHour,30);
-    span.forEach(d=>{const b=new Date(d+'T00:00:00').getTime();times.forEach(t=>{const q=dow(b+parseTime(t)*60000);tot[q]=(tot[q]||0)+1;});});
-    s.no=ms=>abs.has(ms);s.often=ms=>{const q=dow(ms);return tot[q]>=2&&n[q]/tot[q]>=.75;};s.covers=ms=>!!slotKeyAt(s.oc,osm>30?ms-(ms-new Date(fmtDate(new Date(ms))+'T00:00:00').getTime())%(osm*60000):ms);s.name=itemName(s.oc.name)||'다른 프로젝트';
-  });
-  dateList(c.startDate,c.endDate).filter(d=>d>=today).slice(0,120).forEach(d=>{
-    const b=new Date(d+'T00:00:00').getTime();
-    timeList(c.startHour,c.endHour,sm).forEach(t=>{
-      const k=slotKey(d,t);if(mine[k])return;const m=parseTime(t),halves=[];for(let x=0;x<sm;x+=30)halves.push(b+(m+x)*60000);
-      const s=src.find(s=>halves.some(h=>s.no(h)))||(src.some(s=>halves.every(h=>s.covers(h)))?null:src.find(s=>halves.every(h=>s.often(h))));
-      if(s)keys[k]={d,m,from:s.name};
+/* 명부에 있는 사람: 날짜마다 48칸을 고쳐 쓴다. m은 그날 0시부터 잰 분이라 새벽은 다음 날짜로 넘어간다.
+   지울 때는 예전에 이 프로젝트에만 적어 둔 칸도 같이 지운다 */
+function writeAway(b,days,m0,m1,on,weekly,said){
+  const mid=b.mid,now=state.away[mid]||{},old=!on&&b.uid&&state.avail[b.uid]||{},to={},cells={};let hit=0,first=null;
+  if(!_awayNow[mid]){toast('적어 둔 시간을 불러오는 중입니다. 잠시 뒤에 다시 해 주세요');return false;}
+  for(let w=0;w<(weekly?AWAY_WEEKS:1);w++){
+    let n=0;
+    days.forEach(d=>{
+      const day=bdShiftDate(d,w*7);
+      [[day,m0,Math.min(m1,1440)],[bdShiftDate(day,1),Math.max(m0,1440)-1440,m1-1440]].forEach(([x,a,z])=>{
+        if(z<=a)return;const was=x in to?to[x]:now[x]??null,next=setBits(was,Math.floor(a/30),Math.ceil(z/30),on);if(next!==was){to[x]=next;n++;}
+      });
+      for(let m=m0;m<m1;m+=b.step){const k=slotKey(day,fmtTime(m));if(old[k]){cells[k]=null;n++;}}
     });
-  });
-  const runs=[];Object.keys(keys).sort().forEach(k=>{const x=keys[k],l=runs[runs.length-1];if(l&&l.date===x.d&&l.b===x.m&&l.from===x.from){l.b+=sm;l.keys.push(k);}else runs.push({date:x.d,a:x.m,b:x.m+sm,from:x.from,keys:[k]});});
-  const out={runs,keys:Object.keys(keys),from:[...new Set(runs.map(r=>r.from))]};_miss={sig,out};return out;
+    if(n)hit++;if(!w)first={n,to:{...to},cells:{...cells}};
+  }
+  if(!hit)return false;
+  const was=Object.fromEntries(Object.keys(to).map(d=>[d,now[d]??null])),wasCells=Object.fromEntries(Object.keys(cells).map(k=>[k,true]));
+  const go=async(a,b0,z,z0,message,also)=>{                   // a에서 z로 바꾸고, 되돌리기는 z에서 a로
+    if(!await putAway(b,a,z,z0))return false;
+    const kept=Object.fromEntries(Object.keys(z).map(d=>[d,_awayNow[mid]?.[d]??null]));
+    noteUndo(async()=>{if(!Object.keys(z).every(d=>(state.away[mid]?.[d]??null)===kept[d]))return leftAlone();if(!await putAway(b,z,a,b0))return false;toast('되돌렸습니다');return true;});
+    toast(message,{undo:true,also});return true;
+  };
+  const rest=(all,part,back)=>Object.fromEntries(Object.keys(all).map(k=>[k,k in part?part[k]:back[k]]));
+  go(was,wasCells,to,cells,said(hit),hit>1&&first.n?['이 주만',()=>go(to,cells,rest(to,first.to,was),rest(cells,first.cells,wasCells),`이 주에만 ${on?'적었습니다':'지웠습니다'}`)]:null);
+  return true;
 }
-function viewImport(){
-  if(!state.me||state.previewMember)return '';
-  const m=missingAvail();if(!m.keys.length)return '';
-  const by=new Map();m.runs.forEach(r=>{const k=`${wdOf(r.date)}|${r.a}|${r.b}`,o=by.get(k)||{d:r.date,a:r.a,b:r.b,n:0};o.n++;by.set(k,o);});
-  const l=[...by.values()].sort((a,b)=>b.n-a.n||(b.b-b.a)-(a.b-a.a)),min=m.runs.reduce((n,r)=>n+r.b-r.a,0);
-  const list=`<ul>${l.slice(0,5).map(x=>`<li>${WD[wdOf(x.d)]} ${fmtTime(x.a%1440)}~${fmtTime(x.b%1440)}${x.n>1?`, ${x.n}주`:` (${mdLabel(x.d)})`}</li>`).join('')}${l.length>5?`<li class="mut">그 밖에 ${l.length-5}곳</li>`:''}</ul>`;
-  if(!wide())return `<div class="imp one"><details data-keep-open="imp"><summary><b>${esc(m.from.join(', '))}</b>에 적은 ${fmtDur(min)}</summary>${list}</details><button type="button" class="btn sm" data-act="importavail">모두 가져오기</button></div>`;
-  return `<div class="imp"><p><b>${esc(m.from.join(', '))}</b>에 안 된다고 적은 시간 ${fmtDur(min)}이 여기에는 없습니다.</p>${list}<button type="button" class="btn" data-act="importavail">모두 가져오기</button></div>`;
-}
-async function importAvail(){
-  const m=missingAvail();if(!m.keys.length)return false;
-  return saveProjectCells('avail',state.me,Object.fromEntries(m.keys.map(k=>[k,true])),{quick:true,message:`${m.from.join(', ')}에 적은 시간을 가져왔습니다. 달라진 곳만 고치세요`});
+/* 화면에 먼저 그리고 쓴다. was에서 days로 바뀐 반 시간만 고친다. days={날짜:48칸|null}, cells={이 프로젝트의 칸:true|null} */
+async function putAway(b,was,days,cells={}){
+  const w={mid:b.mid,was,to:days},pid=state.pid,path=k=>`avail/${b.uid}/${k}`,old=Object.keys(cells),wasOld=Object.fromEntries(old.map(k=>[path(k),state.avail[b.uid]?.[k]??null]));
+  _awaySent.push(w);drawAway(b.mid);if(old.length)patchProject(Object.fromEntries(old.map(k=>[path(k),cells[k]])));render();
+  try{
+    if(Object.keys(days).length){
+      const r=await FB.runTransaction(R('away/'+b.mid),now=>{const next={...now};for(const d in days)putLocal(next,d,mixBits(next[d],was[d],days[d]));return next;},{applyLocally:false});
+      if(!r.committed)throw new Error('away not saved');_awayNow[b.mid]=r.snapshot.val()||{};
+    }
+    if(old.length)await FB.update(R('projects/'+pid),Object.fromEntries(old.map(k=>[path(k),cells[k]])));
+    return true;
+  }catch(e){if(old.length&&state.pid===pid)patchProject(wasOld);clubErr(e);return false;}
+  finally{_awaySent.splice(_awaySent.indexOf(w),1);drawAway(b.mid);render();}
 }
 
 /* ================= 가능 현황: 누구 때문에 안 되는가 ================= */
 function viewResultsDetail(){
   const c=state.config,ws=projectWeeks(),songs=sortedIds(c.songs||{}).filter(s=>songMembers(s).length);
   if(!songs.length||!ws.length)return '<section class="main"><div class="empty">곡과 참여 인원을 넣으면 여기에서 누가 언제 안 되는지 볼 수 있습니다.</div></section>';
-  const sid=songs.includes(state.detailSong)?state.detailSong:songs[0],i=weekIndex(ws),w=ws[i],[LO,HI]=dayWindow(c),step=Number(c.slotMinutes)||60,members=songMembersConsidered(sid),today=fmtDate(new Date());
-  const day=d=>{const out=[];for(let m=LO;m<HI;m+=step){const k=slotKey(d,fmtTime(m)),no=members.filter(u=>state.avail[u]?.[k]),t=no.join('|'),l=out[out.length-1];if(l&&l.t===t)l.b+=step;else out.push({a:m,b:m+step,no,t});}return out;};
+  if(!boardReady())return emptyMain(waitText()+'.');
+  const sid=songs.includes(state.detailSong)?state.detailSong:songs[0],i=weekIndex(ws),w=ws[i],[LO,HI]=dayWindow(c),step=Number(c.slotMinutes)||60,members=songMembersConsidered(sid),today=fmtDate(new Date()),cells=Object.fromEntries(members.map(u=>[u,cellsNo(state.pid,u)]));
+  const day=d=>{const out=[];for(let m=LO;m<HI;m+=step){const k=slotKey(d,fmtTime(m)),no=members.filter(u=>cells[u][k]),t=no.join('|'),l=out[out.length-1];if(l&&l.t===t)l.b+=step;else out.push({a:m,b:m+step,no,t});}return out;};
   const f=shownRange(LO,HI,[],state.tlOpen||{from:true},[540,1560]);f.ppm=ppmFor(f.from,f.to,wide()?260:330,.5,1.2);
   let total=0,free=0;
   const cols=w.days.map(d=>{
@@ -4508,7 +4752,7 @@ function viewResultsDetail(){
       return `<div class="zone ${r.no.length?r.no.length===1?'one':'no':''} ro${thin(f,r.a,r.b)}" ${coarse()?'data-act="seenwho" ':''}style="${st}" title="${mdLabel(d.date)} ${spanTime(r.a,r.b)}: ${esc(t?t+' 안 됨':'전원 됨')}">${t?`<span>${esc(t)}</span>`:''}</div>`;}).join('')};   // 색과 이름이면 충분하다. 시각은 왼쪽에 있고, 가리키거나 누르면 자세히 나온다
   });
   const heads=w.days.map(d=>`<div class="wk-head${d.date===today?' today':''}">${d.inRange?`${WD[wdOf(d.date)]} <b>${Number(d.date.slice(8))}</b>`:`<span class="mut">${WD[wdOf(d.date)]}</span>`}</div>`);
-  const slots=dateList(c.startDate,c.endDate).length*Math.max(1,(HI-LO)/step),bars=songMembers(sid).map(u=>({u,n:countInRange(state.avail[u])})).sort((a,b)=>b.n-a.n);
+  const slots=dateList(c.startDate,c.endDate).length*Math.max(1,(HI-LO)/step),bars=songMembers(sid).map(u=>({u,n:countInRange(cellsNo(state.pid,u))})).sort((a,b)=>b.n-a.n);
   return `<section class="main col" data-sk="detail"><div class="tb">${weekNav(ws,i)}<span class="sp"></span><button type="button" class="btn" data-act="detailpick" data-sid="${sid}">이 곡 배정하기</button></div>
     <div class="dt-songs scroll" data-sk="dts" style="padding:0 20px">${songs.map(s=>`<button type="button" class="tool-chip${s===sid?' on':''}" data-act="pickdetailsong" data-sid="${s}" style="${hueVars(songHue(s))}" aria-pressed="${s===sid}"><i class="dotc"></i>${esc(itemName(c.songs[s]))}</button>`).join('')}</div>
     <div class="tl-sc scroll" data-sk="detailsc">${tlFrame({...f,step,heads,cols,cls:'seen'})}<div class="dt"><div class="bars">${bars.map(b=>`<div class="dtl-mbar"><b>${esc(personLabel(b.u,c))}${isIgnored(b.u)?' <span class="mut">계산에서 뺌</span>':''}</b><span>${b.n?`전체의 ${Math.round(b.n/slots*100)}%가 안 됨`:state.done?.[b.u]?'모두 됨':'아직 안 적음'}</span></div>`).join('')}</div></div></div></section>`;
@@ -4679,7 +4923,7 @@ function trackSwipe(){
   document.addEventListener('touchstart',e=>{clearTimeout(timer);swipe=0;x=e.touches[0].clientX;y=e.touches[0].clientY;},{passive:true});
   document.addEventListener('touchmove',e=>{if(dragOp?.on)return;if(!swipe&&Math.hypot(e.touches[0].clientX-x,e.touches[0].clientY-y)>8)swipe=1;if(swipe)rest(3000);},{passive:true});
   for(const k of ['touchend','touchcancel'])document.addEventListener(k,e=>{if(e.touches.length)return;if(swipe){swipe=2;rest(160);}else if(deferRender)setTimeout(flush,300);},{passive:true});
-  document.addEventListener('scroll',()=>{const at=scrolledTo();if(at!==lastSpot){lastSpot=at;lastScroll=performance.now();}if(swipe===2)rest(160);},{passive:true,capture:true});
+  document.addEventListener('scroll',()=>{bandAgain();const at=scrolledTo();if(at!==lastSpot){lastSpot=at;lastScroll=performance.now();}if(swipe===2)rest(160);if(!nameRaf)nameRaf=requestAnimationFrame(keepNames);},{passive:true,capture:true});
 }
 let shownWeekKey='';
 function doRender(){
@@ -4687,33 +4931,51 @@ function doRender(){
   deferRender=false;
   const savedFocus=captureFocus(),previousModal=$('modal-host')?.querySelector('.modal'),head=document.querySelector('header'),headTop=head.scrollTop,ws=window.scrollY||0,sk={};
   const folds=new Map([...document.querySelectorAll('#app details[data-keep-open],#hbar details[data-keep-open]')].map(x=>[x.dataset.keepOpen,x.open]));
-  document.querySelectorAll('[data-sk]').forEach(x=>{sk[x.dataset.sk]=[x.scrollLeft,x.scrollTop];});
+  document.querySelectorAll('[data-sk]').forEach(x=>{sk[x.dataset.sk]=[x.scrollLeft,x.scrollTop];});const seen=laneSpot();
   const typed=[...document.querySelectorAll('#genNum')].map(x=>[x.id,x.value]).filter(x=>x[1]);
-  renderHeader();renderBody();enhanceInteractions();
+  hideBand();renderHeader();renderBody();enhanceInteractions();
   typed.forEach(([id,v])=>{const x=$(id);if(x)x.value=v;});         // 만들려던 기수 번호는 다시 그려도 남는다
   if(state.memberQ)paintMemberQ();
   document.querySelectorAll('details[data-keep-open]').forEach(d=>{d.open=folds.get(d.dataset.keepOpen)??d.open;});
-  document.querySelectorAll('[data-sk]').forEach(x=>{const s=sk[x.dataset.sk];if(s){x.scrollLeft=s[0];x.scrollTop=s[1];}});
+  document.querySelectorAll('[data-sk]').forEach(x=>{const s=sk[x.dataset.sk];if(s){x.scrollLeft=s[0];x.scrollTop=s[1];}});laneBack(seen);
   head.scrollTop=headTop;window.scrollTo(0,ws);
-  showTodayColumn();pinDayRow();if(window.scrollY!==ws)window.scrollTo(0,ws);showBoardTime();syncScrollLock();placePop();syncHash();syncLayer();
+  showTodayColumn();pinDayRow();if(window.scrollY!==ws)window.scrollTo(0,ws);keepNames();showBoardTime();syncScrollLock();placePop();syncHash();syncLayer();
   lastSpot=scrolledTo();                            // 다시 그리며 되돌려 놓은 자리는 화면이 움직인 것이 아니다
   manageModalFocus(previousModal,savedFocus);
   forceModalRefresh=false;forceWhiteboardRefresh=false;
   hydrateWhiteboardImages();
 }
+/* 모든 곡 보기는 되는 곡의 수에 따라 요일 폭이 달라진다. 다시 그려도 보던 요일이 같은 자리에 남게 한다.
+   폰에서 곡을 집어 폭이 바뀌었다가 그만두면, 그 사이 옆으로 넘기지 않았을 때 집기 전에 보던 자리로 돌아간다 */
+let laneHome=null;                                   // {spot, left}: 집기 전에 보던 자리와, 집은 뒤에 맞춰 둔 스크롤
+const laneDays=()=>{const sc=document.querySelector('.tl-sc[data-sk=boardsc]'),l=[...sc?.querySelectorAll('.wk-day')||[]];return l.length?{sc,l,zero:l[0].offsetLeft,lanes:!!sc.querySelector('.tl.lanes')}:null;};
+function laneSpot(){const x=laneDays();if(!x)return null;const left=x.sc.scrollLeft,d=x.l.filter(c=>c.offsetLeft-x.zero<=left+1).at(-1)||x.l[0];return {date:d.dataset.date,dx:Math.max(0,left-(d.offsetLeft-x.zero)),left,lanes:x.lanes};}
+function laneBack(was){
+  const x=was&&laneDays();if(!x)return;
+  const spot=!was.lanes&&x.lanes&&laneHome&&Math.abs(laneHome.left-was.left)<2?laneHome.spot:was,d=x.l.find(c=>c.dataset.date===spot.date);
+  if(d&&(spot.left||x.sc.scrollLeft))x.sc.scrollLeft=d.offsetLeft-x.zero+(spot.dx<d.offsetWidth?spot.dx:0);
+  if(was.lanes!==x.lanes)laneHome=was.lanes?{spot:was,left:x.sc.scrollLeft}:null;
+}
+/* 긴 띠의 곡 이름은 위로 지나가지 않고, 보이는 위끝을 따라 내려온다 */
+let nameRaf=0;
+function keepNames(){
+  nameRaf=0;const ds=document.querySelector('.tl.lanes .tl-ds');if(!ds)return;
+  const top=wide()?ds.closest('.tl').querySelector('.tl-h').getBoundingClientRect().bottom:document.querySelector('.tl-pin').getBoundingClientRect().bottom;
+  ds.style.setProperty('--vy',Math.max(0,Math.round(top-ds.getBoundingClientRect().top))+'px');
+}
 /* 폰에서 주를 넘기면 오늘(없으면 월요일) 칸이 보이는 자리에서 시작한다 */
 function showTodayColumn(){
   const sc=document.querySelector('.tl-sc'),tl=sc?.querySelector('.tl.wide');if(!tl||wide())return;
-  const days=[...tl.querySelectorAll('.wk-day')],key=(state.tab||'')+'|'+days[0]?.dataset.date;if(key===shownWeekKey)return;shownWeekKey=key;
+  const days=[...tl.querySelectorAll('.wk-day')],key=(state.tab||state.homeTab)+'|'+days[0]?.dataset.date;if(key===shownWeekKey)return;shownWeekKey=key;
   const i=Math.max(0,days.findIndex(x=>x.dataset.date===fmtDate(new Date()))),w=days[0].offsetWidth,seen=Math.floor((sc.clientWidth-days[0].offsetLeft)/w);
-  sc.scrollLeft=(i-Math.floor(Math.max(0,seen-1)/2))*w;
+  sc.scrollLeft=tl.classList.contains('lanes')?days[i].offsetLeft-days[0].offsetLeft:(i-Math.floor(Math.max(0,seen-1)/2))*w;
 }
 /* 폰에서는 요일 줄을 표 밖으로 꺼내, 아래로 내려도 위에 붙어 있고 옆으로 넘기면 같이 움직이게 한다 */
 function pinDayRow(){
   const sc=document.querySelector('.tl-sc'),tl=sc?.querySelector('.tl'),row=(tl||sc)?.querySelector('.tl-h,.agg-weekdays');if(!row||wide())return;
   document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');
   const pin=document.createElement('div'),inner=pin.appendChild(document.createElement('div'));
-  pin.className='tl-pin';inner.className=!tl?'mon':['wide','day'].filter(c=>tl.classList.contains(c)).join(' ');if(tl)inner.setAttribute('style',tl.getAttribute('style'));
+  pin.className='tl-pin';inner.className=!tl?'mon':['wide','day','lanes'].filter(c=>tl.classList.contains(c)).join(' ');if(tl)inner.setAttribute('style',tl.getAttribute('style'));
   inner.append(row);sc.before(pin);pin.scrollLeft=sc.scrollLeft;
   sc.addEventListener('scroll',()=>{pin.scrollLeft=sc.scrollLeft;},{passive:true});
 }
@@ -4875,13 +5137,15 @@ const CLICK={
   copylink(){copyProjectLink();},previewclose(){state.previewMember=null;render();},
   pickweek(d){state.activeWeek=Math.max(0,Number(d.w));state.pop=null;doRender();},
   pickmebtn(d){pickMe(d.uid);},pickmember(d){state.previewMember=d.uid===state.me?null:d.uid;doRender();},
-  paintall(d){state.paintAll=d.v==='1';doRender();},importavail(){importAvail();},toggledone(){toggleDone();},
+  paintall(d){state.paintAll=d.v==='1';doRender();},toggledone(){toggleDone();},alldone(){tellDone();},
+  myweek(d){state.myWeek=Number(d.d)?bdShiftDate(myMonday(),7*Number(d.d)):'';doRender();},pickwho(d){state.meQ='';setWho(d.uid,memberName(midOf(d.uid)));render({refreshModal:true});},
   availrange(d){saveAvailabilityRange(d.mode);},
-  resultsmode(d){state.resultsMode=d.v;state.pick=state.pop=null;doRender();},
+  resultsmode(d){if(d.v!=='final')lsSet('assignView',d.v);state.resultsMode=d.v;state.pick=state.pop=null;doRender();},
+  seeone(){state.seeOne=!seeOne();lsSet('seeOne',state.seeOne?'1':'0');doRender();},strip(d,t,e){stripTap(t,e.clientY);},
   roommode(d){state.roomMode=d.v==='ext'?'ext':'in';if(state.pick&&!state.pick.src)state.pick={...state.pick,ext:roomModeExt()};doRender();},
-  gosess(d){state.resultsMode='assign';state.activeWeek=weekOfDate(d.date);doRender();flash([state.pid,d.sid,d.start,d.ext==='1'?'e':'i'].join('~'));},
+  gosess(d){state.resultsMode=boardMode();state.activeWeek=weekOfDate(d.date);doRender();flash([state.pid,d.sid,d.start,d.ext==='1'?'e':'i'].join('~'));},
   pickdetailsong(d){state.detailSong=d.sid;doRender();},
-  detailpick(d){state.tab='results';state.resultsMode='assign';state.pick=pickSong(d.sid);doRender();},
+  detailpick(d){state.tab='results';state.resultsMode=boardMode();state.pick=pickSong(d.sid);doRender();},
   ignoremember(d){toggleIgnoreMember(d.uid);},
   grouptoggle(d){state.groupFilter=state.groupFilter||{};if(state.groupFilter[d.gid])delete state.groupFilter[d.gid];else state.groupFilter[d.gid]=true;doRender();},
   addgroup(){addGroup();},delgroup(d){delGroup(d.gid);},grpdelmem(d){removeMemberFromGroup(d.gid,d.uid);},delsong(d){delSong(d.sid);},mx(d){matrixToggle(d.sid,d.uid);},
@@ -5116,7 +5380,7 @@ function bindEvents(){
   $('app').addEventListener('focusout',e=>{if(typingIn(e.target)&&deferRender)setTimeout(()=>{if(deferRender)render();},30);});
   document.addEventListener('pointerdown',e=>{const td=e.target.closest?.('td.bd-cell');if(td)bdPointerDown(e,td);else dragStart(e);});
   document.addEventListener('mousedown',e=>{if(e.target.closest?.('.put'))e.preventDefault();});   // 넣기를 눌러도 칸에 남아 이어서 적는다. 폰의 자판도 그대로다
-  document.addEventListener('pointermove',e=>{bdPointerMove(e);dragMove(e);});
+  document.addEventListener('pointermove',e=>{bdPointerMove(e);dragMove(e);stripHover(e);});
   document.addEventListener('pointerup',()=>{bdPointerEnd(false);dragEnd(false);if(skipClick)setTimeout(()=>{skipClick=false;},80);});
   document.addEventListener('pointercancel',()=>{bdPointerEnd(true);dragEnd(true);});
   document.addEventListener('pinchstart',()=>{bdPointerEnd(true);dragEnd(true);});
@@ -5146,7 +5410,7 @@ async function start(){
   const pid=new URLSearchParams(location.search).get('p');
   if(pid){
     state.pid=pid;rememberProject(pid);state.screen='project';state.me=lsGet('me_'+pid)||null;
-    state.tab=hashTab();
+    state.tab=hashTab();state.resultsMode=boardMode();
     subscribeProject(pid);
   }else{
     state.screen='landing';readHash();

@@ -16,23 +16,23 @@ function app(options = {}) {
   const snap = path => ({ val: () => clone(readAt(db, path)) }), kept = new Map();
   const context = vm.createContext({
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: { classList: { add() {}, remove() {} } } },
-    window: { matchMedia: q => ({ matches: /min-width/.test(q) }) }, localStorage: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: k => kept.delete(k) }, console: { error() {} }, setTimeout: () => 0, clearTimeout() {},
+    window: { matchMedia: q => ({ matches: /min-width/.test(q) }) }, localStorage: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: k => kept.delete(k), key: i => [...kept.keys()][i] ?? null, get length() { return kept.size; } }, console: { error() {} }, setTimeout: () => 0, clearTimeout() {},
     mock: {
-      ref: (_db, path = '') => path, push: path => ({ key: `new${writes.length}`, path }), get: async path => snap(path), onValue: () => () => {},
+      ref: (_db, path = '') => path, push: path => ({ key: `new${writes.length}`, path }), get: async path => snap(path), onValue: (path, see) => { if (path.startsWith('away/')) see(snap(path)); return () => {}; },
       update: async (path, patch) => { if (options.reject) throw new Error('rejected'); const all = Object.keys(patch); if (all.some(x => all.some(y => y.startsWith(x + '/')))) throw new Error('진짜 Firebase는 한 번에 쓰는 자리끼리 겹치면 거절한다'); for (const [k, v] of Object.entries(patch)) { const p = [path, k].filter(Boolean).join('/'); writes.push([p, clone(v)]); writeAt(db, p, clone(v)); } },
       set: async (path, v) => { writes.push([path, clone(v)]); writeAt(db, path, clone(v)); }, remove: async path => { writes.push([path, null]); writeAt(db, path, null); },
       runTransaction: async (path, change) => { const next = change(clone(readAt(db, path))); if (next === undefined) return { committed: false, snapshot: snap(path) }; writes.push([path, 'transaction']); writeAt(db, path, clone(next)); return { committed: true, snapshot: snap(path) }; },
     },
-    say: message => messages.push(message),
+    say: (message, more) => { messages.push(message); context.api.more = more; },
   });
   vm.runInContext(`${source}\nFB=mock;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=say;
-    globalThis.api={state,textHit,searchPeople,parseNames,personKey,judge,rosterChanged,referenceInvalidate,addMembers,updateMembers,deleteMember,promoteTiers,tierGens,makeGens,moveGen,memberDrop,splitGen,defaultGen,CLICK,unlistedNames,saveEvent,deleteEvent,moveEvent,openQuickAdd,openEventEdit,quickSave,quickJudge,roomFreeAt,runUndo,busyAll,rehearsalPeople,zonesFor,pickOf,itemById,membersSorted,whoOptions,addToSong,addSongs,renameMember,renamePerson};`, context);
+    globalThis.api={state,textHit,searchPeople,parseNames,personKey,judge,rosterChanged,referenceInvalidate,addMembers,updateMembers,deleteMember,promoteTiers,tierGens,makeGens,moveGen,memberDrop,splitGen,defaultGen,CLICK,unlistedNames,saveEvent,deleteEvent,moveEvent,openQuickAdd,openEventEdit,quickSave,quickJudge,roomFreeAt,runUndo,busyAll,rehearsalPeople,zonesFor,pickOf,itemById,membersSorted,whoOptions,addToSong,addSongs,renameMember,renamePerson,projectWeeks,sortedIds,openTimes,layDay,setBits,hasBit,awayAt,cellsNo,watchAway,myBoard,myProjects,writeAvail,unavailableUids,dayWindow,autoMe,pickMe,setWho,tellDone,howOften,runsOf};`, context);
   const a = context.api;
-  Object.assign(a.state, { screen: 'landing', aggMonth: '2026-12', aggDay: TODAY, aggWeek: '2026-12-21', aggView: 'week', index: clone(db.projectIndex), members: clone(db.members) ?? {}, events: clone(db.events) ?? {}, gens: clone(db.gens) ?? {}, roomBoardData: clone(db.roomBoard) ?? {},
+  Object.assign(a.state, { screen: 'landing', aggMonth: '2026-12', aggDay: TODAY, aggWeek: '2026-12-21', aggView: 'week', index: clone(db.projectIndex), members: clone(db.members) ?? {}, events: clone(db.events) ?? {}, gens: clone(db.gens) ?? {}, roomBoardData: clone(db.roomBoard) ?? {}, clubIn: true,
     allSched: Object.fromEntries(Object.entries(db.projects).map(([pid, p]) => [pid, { config: clone(p.config), schedule: clone(p.schedule) ?? {}, ignored: {} }])),
-    availBy: Object.fromEntries(Object.entries(db.projects).map(([pid, p]) => [pid, clone(p.avail) ?? {}])) });
+    availBy: Object.fromEntries(Object.entries(db.projects).map(([pid, p]) => [pid, clone(p.avail) ?? {}])), away: clone(db.away) ?? {} });
   a.rosterChanged();
-  return { ...a, db, writes, messages };
+  return { ...a, db, writes, messages, kept, toast: () => a.more, open: pid => { const p = db.projects[pid]; Object.assign(a.state, { screen: 'project', pid, config: clone(p.config), avail: clone(p.avail) ?? {}, schedule: clone(p.schedule) ?? {}, done: {}, ignored: {} }); a.referenceInvalidate(); a.watchAway(); } };
 }
 
 test('이름은 치는 도중, 초성, 가운데 글자로도 찾아진다', () => {
@@ -243,6 +243,125 @@ test('계산에서 뺀 사람은 배정 보드와 저장이 같은 답을 낸다
   a.state.allSched.WINTER.ignored = { ra: true }; a.referenceInvalidate();
   assert.equal(a.judge({ ...slot, people: a.rehearsalPeople('WINTER', 's1') }).miss.length, 0);
   assert.ok(o);
+});
+
+test('모든 곡 보기의 되는 시간은 자리를 하나씩 따진 것과 같다', () => {
+  let open = 0, one = 0;
+  for (const [pid, change] of [['WINTER'], ['ROOKIE'], ['STREET'], ['WINTER', db => { db.projects.WINTER.config.slotMinutes = 60; }], ['WINTER', db => { db.projects.WINTER.config.people.ga2 = { name: '가람' }; db.projects.WINTER.config.matrix.s1.ga2 = true; }], ['ROOKIE', db => { delete db.members; }]]) {
+    const db = sampleData(TODAY); change?.(db); const a = app({ db });
+    for (const [ext, ignored] of [[false, {}], [true, {}], [false, { ra: true }]]) {
+      a.open(pid); a.state.roomMode = ext ? 'ext' : 'in'; a.state.ignored = ignored; a.referenceInvalidate();
+      const c = a.state.config, songs = a.sortedIds(c.songs), step = c.slotMinutes, [LO, HI] = a.dayWindow(c), got = {}, want = {};
+      for (const w of a.projectWeeks()) {
+        for (const [date, l] of Object.entries(a.openTimes(w, songs))) for (const x of l) for (let m = x.a; m < x.b; m += step) { const k = [x.sid, date, m].join(); assert.ok(!(k in got), '한 칸이 두 번 나오지 않는다'); got[k] = x.u; }
+        for (const sid of songs) for (const date of w.range) for (let m = LO; m < HI; m += step) {
+          const s = new Date(`${date}T00:00:00`).getTime() + m * 60000, j = a.judge({ people: a.rehearsalPeople(pid, sid), s, e: s + step * 60000, ext, pid, sid });
+          if (!j.hard && j.miss.length < 2) { const u = want[[sid, date, m].join()] = j.miss[0]?.name || ''; if (u) one++; else open++; }
+        }
+      }
+      assert.deepEqual(got, want, `${pid} ${ext ? '외부' : '동방'} ${JSON.stringify(ignored)}`);
+    }
+  }
+  assert.ok(open > 1000 && one > 1000, `되는 칸 ${open}, 한 명 빠지는 칸 ${one}`);
+});
+
+test('겹치는 띠는 서로 다른 줄에 서고, 줄은 필요한 만큼만 만든다', () => {
+  const a = app(), songs = (...l) => l.map(([ord, x, y]) => ({ sid: 's' + ord, ord, a: x, b: y })), apart = l => l.every((x, i) => l.every((y, j) => i === j || x.b <= y.a || y.b <= x.a || x.left + x.w <= y.left + 1e-6 || y.left + y.w <= x.left + 1e-6));
+  const stairs = songs([0, 1080, 1140], [1, 1100, 1260], [2, 1080, 1100], [3, 1140, 1200], [4, 1200, 1320]);
+  assert.deepEqual([...a.layDay(stairs)], [2, 2], '곡 순서로 세우면 세 줄이라 시작하는 순서로 세운다'); assert.ok(apart(stairs));
+  const row = songs([2, 1080, 1200], [0, 1080, 1200], [1, 1080, 1200]); a.layDay(row); assert.deepEqual(row.slice().sort((x, y) => x.left - y.left).map(x => x.ord), [0, 1, 2], '줄 수가 같으면 곡 순서다');
+  const alone = songs([0, 1080, 1140], [1, 1080, 1260]); a.layDay(alone); assert.equal(alone.reduce((n, x) => n + x.w, 0), 100);
+  const morning = songs([0, 540, 600], [1, 540, 600], [2, 540, 600], [3, 1200, 1260]); assert.deepEqual([...a.layDay(morning)], [1, 3], '저녁에 필요한 줄과 하루에 필요한 줄을 따로 센다');
+  const mixed = [{ o: {}, a: 1080, b: 1200 }, { o: {}, a: 1080, b: 1140 }, ...songs([0, 1080, 1200]), { side: true, a: 1090, b: 1150 }]; a.layDay(mixed); assert.ok(apart(mixed), '합주, 띠, 개인 연습도 겹치지 않는다'); assert.ok(mixed.every(x => x.w > 0 && x.left >= 0 && x.left + x.w <= 100 + 1e-6));
+});
+
+test('하루 48칸을 글자 열둘로 적고 읽는다', () => {
+  const a = app(), on = h => Array.from({ length: 48 }, (_, i) => i).filter(i => a.hasBit(h, i));
+  assert.equal(a.setBits(null, 36, 40, true), '000000000f00'); assert.deepEqual(on('000000000f00'), [36, 37, 38, 39]);
+  assert.equal(a.setBits('000000000f00', 38, 48, true), '000000000fff'); assert.equal(a.setBits('000000000fff', 37, 47, false), '000000000801'); assert.equal(a.setBits('800000000000', 0, 1, false), null, '다 지우면 자리를 남기지 않는다');
+  assert.equal(a.setBits(undefined, 5, 5, true), null); assert.deepEqual(on(a.setBits(null, 0, 48, true)).length, 48);
+  for (let x = 0; x < 48; x += 5) for (let y = x + 1; y <= 48; y += 7) assert.deepEqual(on(a.setBits(null, x, y, true)), Array.from({ length: y - x }, (_, i) => x + i));
+});
+
+test('한 번 적은 안 되는 시간은 모든 프로젝트와 일정에 쓰인다', async () => {
+  const a = app(), date = '2026-12-23', wait = async () => { for (let i = 0; i < 12; i++) await null; }, no = (pid, uid) => Object.keys(a.cellsNo(pid, uid)).filter(k => k.startsWith(date) || k.startsWith('2026-12-30')).sort();
+  Object.assign(a.state, { who: { key: '#m_na', name: '나래' }, homeTab: 'mine', myWeek: '2026-12-21' }); a.watchAway();
+  const plan = (from, to) => a.judge({ people: [{ key: '#m_na', name: '나래' }], s: at(date, from), e: at(date, to), ext: true }).miss.map(m => m.why), before = [no('WINTER', 'na'), no('STREET', 'na')], was = JSON.stringify(a.db), changed = old => { const now = a.db.away.m_na || {}; return [...new Set([...Object.keys(old || {}), ...Object.keys(now)])].filter(d => (old?.[d] ?? null) !== (now[d] ?? null)).length; };
+  assert.equal(plan('22:00', '23:00').length, 0);
+  assert.ok(a.writeAvail(a.myBoard(), [date], 22 * 60, 25 * 60, true, '수')); await wait();
+  assert.match(a.messages.at(-1), /^수 .*앞으로 반년 동안 매주 안 된다고 적었습니다$/); assert.deepEqual(a.writes.map(([p]) => p), ['away/m_na'], '프로젝트에는 쓰지 않는다'); assert.equal(changed(JSON.parse(was).away.m_na), 52, '26주, 자정을 넘으면 다음 날에도');
+  for (const [i, pid] of ['WINTER', 'STREET'].entries()) assert.ok(['22:00', '22:30', '23:00', '23:30'].every(t => no(pid, 'na').includes(`${date}|${t}`) && !before[i].includes(`${date}|${t}`)), pid);
+  assert.ok(no('WINTER', 'na').includes(`${date}|24:30`), '9시에 시작하는 하루에서 새벽은 전날의 24시 뒤다'); assert.ok(a.cellsNo('STREET', 'na')['2026-12-24|00:30'], '0시에 시작하는 하루에서는 다음 날이다'); assert.ok(no('WINTER', 'na').includes('2026-12-30|22:00'));
+  assert.deepEqual([...a.unavailableUids('WINTER', ['na', 'ga'], at(date, '22:30'), at(date, '23:00'))], ['na']); assert.deepEqual([...plan('22:00', '23:00')], ['안 되는 시간']);
+  const [label, only] = a.toast().also; assert.equal(label, '이 주만'); await only(); await wait(); assert.ok(no('WINTER', 'na').includes(`${date}|22:00`)); assert.ok(!no('WINTER', 'na').includes('2026-12-30|22:00'), '다음 주부터는 지운다'); assert.match(a.messages.at(-1), /이 주에만 적었습니다/);
+  await a.runUndo(); assert.ok(no('WINTER', 'na').includes('2026-12-30|22:00'), '이 주만을 되돌리면 다시 매주'); await a.runUndo(); assert.equal(JSON.stringify(a.db), was, '한 번 더 되돌리면 처음과 같다');
+  a.state.paintAll = false; a.writes.length = 0; a.writeAvail(a.myBoard(), [date], 22 * 60, 23 * 60, true, '수'); await wait(); assert.equal(changed(JSON.parse(was).away.m_na), 1); assert.match(a.messages.at(-1), /이 주에만/);
+  assert.equal(a.writeAvail(a.myBoard(), [date], 22 * 60, 23 * 60, true, '수'), false, '이미 적힌 것을 또 적으면 아무것도 하지 않는다');
+  a.db.away.m_na[date] = 'ffffffffffff'; a.state.away.m_na = { ...a.state.away.m_na, [date]: 'ffffffffffff' }; await a.runUndo(); assert.match(a.messages.at(-1), /되돌리지 않았습니다/); assert.equal(a.db.away.m_na[date], 'ffffffffffff');
+});
+
+test('같은 날을 다른 기기에서도 적으면 둘 다 남는다', async () => {
+  const a = app(), date = '2026-12-23', wait = async () => { for (let i = 0; i < 12; i++) await null; }, on = (d = date) => { const h = a.db.away.m_sa?.[d]; return Array.from({ length: 48 }, (_, i) => i).filter(i => a.hasBit(h, i)); }, put = (from, to, v = true) => { a.writeAvail(a.myBoard(), [date], from * 60, to * 60, v, '수'); return wait(); };
+  Object.assign(a.state, { who: { key: '#m_sa', name: '새미' }, homeTab: 'mine', myWeek: '2026-12-21', paintAll: true }); a.watchAway();
+  a.db.away.m_sa = { [date]: a.setBits(null, 40, 44, true) };   // 폰에서 적은 20:00~22:00이 아직 이 화면에 오지 않았다
+  await put(10, 11); assert.deepEqual(on(), [20, 21, 40, 41, 42, 43]); assert.deepEqual(on('2026-12-30'), [20, 21]);
+  const [, only] = a.toast().also; await put(14, 15); await only(); await wait(); assert.deepEqual(on(), [20, 21, 28, 29, 40, 41, 42, 43], '이 주만은 그때 적은 것만 이 주로 줄인다'); assert.deepEqual(on('2026-12-30'), [28, 29]);
+  await a.runUndo(); assert.deepEqual(on('2026-12-30'), [20, 21, 28, 29]); await a.runUndo(); await a.runUndo(); assert.deepEqual(on(), [40, 41, 42, 43], '되돌려도 다른 기기에서 적은 것은 남는다'); assert.deepEqual(on('2026-12-30'), []);
+});
+
+test('일정을 옮길 자리도 참여하는 사람의 안 되는 시간을 보고 고른다', () => {
+  const a = app(), o = a.busyAll().find(x => x.kind === 'event' && x.memberKeys.length > 1 && x.s > at('2026-12-21', '00:00')), mid = o.memberKeys[0].slice(1), k = a.pickOf(o), date = '2026-12-25';
+  const free = () => a.zonesFor(k, date, 540, 1560, 30).ok.reduce((n, z) => n + z.b - z.a, 0), was = free(); assert.ok(was > 0); a.state.away = { ...a.state.away, [mid]: { ...a.state.away[mid], [date]: 'ffffffffffff' } }; assert.ok(free() < was);
+});
+
+test('명부에서 이미 있는 이름으로 고쳐도 그 이름을 쓰던 사람의 시간은 끊기지 않는다', async () => {
+  const a = app(), cells = () => Object.keys(a.cellsNo('WINTER', 'ga', a.state.allSched.WINTER.config)).length, was = cells(), other = Object.keys(a.state.members).find(m => m !== 'm_ga' && !Object.values(a.state.allSched.WINTER.config.people).some(p => (p.name || p) === a.state.members[m].name)); assert.ok(was > 0);
+  await a.renameMember(other, '가람'); a.referenceInvalidate(); assert.equal(a.db.projects.WINTER.config.people.ga.mid, 'm_ga'); assert.equal(cells(), was);
+});
+
+test('안 되는 시간을 지우면 예전에 그 프로젝트에만 적어 둔 것도 지워지고, 되돌리면 함께 돌아온다', async () => {
+  const a = app(), old = () => Object.keys(a.db.projects.ROOKIE.avail.ga || {}).filter(k => k.startsWith('2026-12-26')).length, was = JSON.stringify(a.db); a.open('ROOKIE'); a.state.me = 'ga'; a.state.activeWeek = 0; a.state.paintAll = false;
+  assert.equal(old(), 6); const b = a.myBoard(); assert.equal(b.mid, 'm_ga'); assert.ok(b.has('2026-12-26', 15 * 60));
+  assert.ok(a.writeAvail(b, ['2026-12-26'], 14 * 60, 17 * 60, false, '토')); for (let i = 0; i < 12; i++) await null;
+  assert.equal(old(), 0); assert.ok(!a.myBoard().has('2026-12-26', 15 * 60)); await a.runUndo(); assert.equal(old(), 6); assert.equal(JSON.stringify(a.db), was);
+});
+
+test('명부에 없는 사람은 예전처럼 그 프로젝트에만 적는다', async () => {
+  const a = app(); a.open('WINTER'); a.state.me = 'jh'; const b = a.myBoard(); assert.equal(b.mid, ''); assert.equal(b.uid, 'jh');
+  assert.equal(b.has('2026-12-22', 19 * 60), true); assert.equal(Object.keys(a.cellsNo('ROOKIE', 'jh')).length > 0, true);
+  assert.deepEqual(a.myProjects().length, 0);
+});
+
+test('홈과 프로젝트에서 고른 나는 늘 같은 사람이다', () => {
+  const a = app(), enter = pid => { a.open(pid); a.state.me = a.kept.get('me_' + pid) ?? null; a.state.meAsk = false; a.autoMe(); return a.state.me; }, home = () => Object.assign(a.state, { screen: 'landing', pid: null, me: null });
+  a.setWho('#m_ga', '가람'); assert.equal(enter('WINTER'), 'ga', '홈에서 고른 이름을 다시 묻지 않는다'); assert.equal(a.kept.get('me_WINTER'), 'ga');
+  home(); a.setWho('#m_na', '나래'); assert.equal(enter('WINTER'), 'na', '홈에서 바꾸면 프로젝트에서도 바뀐다'); assert.equal(a.myBoard().mid, 'm_na');
+  a.pickMe('da'); assert.equal(a.state.who.key, '#m_da', '프로젝트에서 바꾸면 홈에서도 바뀐다'); a.autoMe(); assert.equal(a.state.me, 'da'); home(); assert.equal(a.myBoard().mid, 'm_da');
+  enter('WINTER'); a.pickMe('jh'); a.autoMe(); assert.equal(a.state.me, 'jh', '명부에 없는 이름은 이 프로젝트에서만 쓴다'); assert.equal(a.state.who.key, '#m_da'); assert.equal(a.myBoard().mid, '');
+  home(); a.setWho('#m_na', '나래'); assert.equal(enter('WINTER'), 'na', '사람이 바뀌면 그것도 잊는다');
+  a.pickMe(''); a.autoMe(); assert.equal(a.state.me, null, '다른 이름을 찾는 동안에는 저절로 고르지 않는다');
+  a.kept.set('me_WINTER', 'ga'); assert.equal(enter('WINTER'), null, '예전에 서로 다르게 골라 둔 기기에서는 어느 쪽으로도 정하지 않고 묻는다'); a.autoMe(); assert.equal(a.state.me, null); a.pickMe('ga'); assert.deepEqual([a.state.me, a.state.who.key], ['ga', '#m_ga']);
+});
+
+test('한 사람이 두 번 들어 있어도 다 적었다고 한 번에 알린다', async () => {
+  const db = sampleData(TODAY), w = db.projects.WINTER, song = Object.keys(w.config.songs)[0]; w.config.people.sa2 = { name: '새미' }; w.config.matrix[song].sa2 = true;
+  const a = app({ db }); Object.assign(a.state, { who: { key: '#m_sa', name: '새미' } }); const mine = () => a.myProjects().find(p => p.pid === 'WINTER');
+  assert.deepEqual([...mine().uids].sort(), ['sa', 'sa2']); assert.equal(mine().done, false); a.state.allSched.WINTER.done = { sa: true }; assert.equal(mine().done, false, '하나만 다 적었으면 아직이다');
+  await a.tellDone(); const p = a.writes.map(([x]) => x); assert.ok(p.includes('projects/WINTER/done/sa2')); assert.ok(!p.includes('projects/WINTER/done/sa'), '이미 알린 것은 다시 쓰지 않아 되돌려도 남는다'); assert.equal(mine().done, true);
+});
+
+test('매주와 이 주만은 다음 주들에 적힌 대로 말한다', async () => {
+  const a = app(), date = '2026-12-23', wait = async () => { for (let i = 0; i < 12; i++) await null; }, tag = (d = date) => { const b = a.myBoard(); return [...a.runsOf(b, d)].filter(r => r.a >= 1320).map(r => a.howOften(b, d, r)); };
+  Object.assign(a.state, { who: { key: '#m_sa', name: '새미' }, homeTab: 'mine', myWeek: '2026-12-21', paintAll: true }); a.watchAway(); assert.deepEqual(tag(), []);
+  a.writeAvail(a.myBoard(), [date], 22 * 60, 23 * 60, true, '수'); await wait(); assert.deepEqual(tag(), ['매주']);
+  a.state.paintAll = false; a.writeAvail(a.myBoard(), [date], 23 * 60, 24 * 60, true, '수'); await wait(); assert.deepEqual(tag(), [''], '일부만 매주면 아무 말도 하지 않는다'); a.writeAvail(a.myBoard(), [date], 22 * 60, 23 * 60, false, '수'); await wait(); assert.deepEqual(tag(), ['이 주만']);
+  a.state.paintAll = true; a.writeAvail(a.myBoard(), [date], 22 * 60, 23 * 60, true, '수'); await wait(); assert.match(a.messages.at(-1), /, 앞으로 반년 동안 매주 안 된다고/, '이 주만 비어 있었어도 결과는 매주다');
+  a.state.myWeek = '2026-12-28'; a.writeAvail(a.myBoard(), ['2026-12-30'], 22 * 60, 23 * 60, true, '수'); await wait(); assert.match(a.messages.at(-1), /, 앞으로 반년 동안 매주 안 된다고/, '다음 주에서 이어 적으면 마지막 한 주만 바뀌어도 이 주만이라고 하지 않는다');
+});
+
+test('명부에서 지운 사람의 안 되는 시간은 함께 지워지고, 되돌리면 함께 돌아온다', async () => {
+  const a = app(), was = JSON.stringify(a.db.away.m_bo), n = Object.keys(a.db.away.m_bo).length; assert.ok(n > 10);
+  await a.deleteMember('m_bo'); assert.equal(Object.values(a.db.away.m_bo || {}).filter(Boolean).length, 0); await a.runUndo(); assert.equal(JSON.stringify(a.db.away.m_bo), was); assert.equal(a.db.members.m_bo.name, '보라별');
 });
 
 test('이름 고르기에는 명부에 있는 사람만 나온다', () => {
