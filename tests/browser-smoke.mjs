@@ -563,6 +563,23 @@ const flows = {
     await page.evaluate(k => localStorage.setItem('talendarKey', k), other); await page.goto('about:blank'); await page.goto(`${t.url}#mine`); await page.locator('.gate h1', { hasText: '이제 쓰지 않습니다' }).waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('talendarKey')), null, '남아 있던 열쇠가 바뀌었으면 지우고 링크를 물어본다');
   } },
 
+  '새로 생긴 놀이터 알리기': { widths: [1440, 390, 360, 320], async run(t) {
+    const { page } = t, tab = name => page.locator(`[data-act="hometab"][data-tab="${name}"]`), mark = page.locator('.tab.new'), got = [], again = async () => { await page.reload(); await tab('play').waitFor(); }; page.on('request', r => got.push(r.url()));
+    const fresh = () => page.evaluate(() => { for (const k of ['play_seen', 'play_came']) localStorage.removeItem(k); }), start = () => page.evaluate(() => { const a = document.querySelector('.nw b').getAnimations()[0]; return Number(a.startTime) + a.effect.getTiming().delay; });
+    await page.evaluate(() => localStorage.setItem('who', JSON.stringify({ key: '#m_sa', name: '새미' }))); await fresh(); await again(); await page.locator('.tab-dot').waitFor(); assert.equal(await tab('play').getAttribute('aria-label'), '놀이터, 새 기능');
+    /* 누가 무엇을 바꿔서 탭을 새로 그려도 다시 걸어오지 않는다 */
+    const was = await start(); await page.waitForTimeout(900); await mark.evaluate(x => { x.dataset.old = 1; }); await t.remote({ 'members/m_ga/part': 'k' }); await page.locator('.tab.new:not([data-old])').waitFor(); await page.waitForTimeout(100);
+    const off = await start() - was; assert.ok(Math.abs(off) < 600, `${off}ms 어긋난다`);   // 처음부터 다시 걸으면 900 넘게 어긋난다. 바쁜 컴퓨터에서는 한두 장 늦게 이어지기도 한다
+    /* 폰에서도 2초쯤이면 판을 들고 서 있다. 걸어오는 것은 하루에 한 번이고, 그 뒤에는 처음부터 서 있다 */
+    const came = await page.evaluate(() => { const l = document.querySelector('.nw b').getAnimations(), a = l.find(x => x.animationName === 'nw-jump').effect.getTiming(), b = l[0].effect.getTiming(); return a.delay - b.delay; }); assert.ok(came <= (t.phone ? 1300 : 3000), `${came}ms`);
+    await again(); assert.equal(await page.evaluate(() => document.querySelector('.nw b').getAnimations().length), 0, '같은 날 다시 열면 벌써 와 있다');
+    /* 내 시간에 점이 붙어 탭이 가장 좁을 때도 글자와 친구가 겹치지 않고, 탭 여섯 개가 다 보인다. 친구가 가고 난 뒤에도 그렇다 */
+    const room = () => page.evaluate(() => { const row = document.querySelector('.m-tabs,.rail-nav'), R = row.getBoundingClientRect(), words = [...row.children].map(b => { const r = document.createRange(); r.selectNodeContents(b.querySelector('.nw-w') || b.firstChild); return r.getBoundingClientRect(); }), nw = row.querySelector('.nw b')?.getBoundingClientRect(); return { over: row.scrollWidth - row.clientWidth, inside: words.every(r => r.left >= R.left - .1 && r.right <= R.right + .1), hit: nw ? words.some(r => r.right > nw.left + 2 && r.left < nw.right - 2 && r.bottom > nw.top && r.top < nw.bottom) : false }; });
+    assert.deepEqual(await room(), { over: 0, inside: true, hit: false }); await t.fits('새 탭'); await t.shot('new-tab'); assert.deepEqual(got.filter(u => /play-|galmuri/i.test(u)), [], '열기 전에는 놀이터의 파일도 글꼴도 받지 않는다');
+    for (const name of ['mine', 'cal']) { await tab(name).click(); assert.equal(await mark.count(), 1); }
+    await tab('play').click(); await page.locator('#play').waitFor(); assert.equal(await mark.count(), 0); await tab('cal').click(); await page.locator('#play').waitFor({ state: 'detached' }); assert.equal(await mark.count(), 0); await again(); assert.equal(await mark.count(), 0, '한 번 열면 다시 나오지 않는다'); assert.deepEqual(await room(), { over: 0, inside: true, hit: false });
+    await fresh(); await page.clock.setFixedTime(new Date('2027-01-31T23:00:00+09:00')); await again(); assert.equal(await mark.count(), 1); await page.clock.setFixedTime(new Date('2027-02-01T09:00:00+09:00')); await again(); assert.equal(await mark.count(), 0, '1월이 지나면 열지 않았어도 나오지 않는다');
+  } },
   '놀이터에서 놀기': { widths: [1440, 390], path: '#play', async run(t) {
     const { page } = t, spot = mid => { const [x, y, dir, act] = (t.data.play.at[mid] || '').split(','); return { x: Number(x), y: Number(y), dir, act }; }, press = (key, name) => (t.phone ? page.locator(`[data-pl="${name}"]`).tap() : page.keyboard.press(key)), tag = name => page.locator('.pl-tag', { hasText: new RegExp(`^${name}$`) });
     await tag('보라별').waitFor(); assert.equal(await page.locator('.pl-tag').count(), 9, '올라와 있는 사람이 모두 보인다'); await t.fits('놀이터'); assert.equal(await page.locator('.pl-bub').innerText(), '소리 질러!');

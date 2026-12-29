@@ -62,6 +62,18 @@ header{background:var(--desk)}
 .rail-nav button,.tab{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;border-radius:10px;font-size:15.5px;font-weight:560;color:var(--ink2);white-space:nowrap}
 @media(hover:hover){.rail-nav button:hover{background:var(--fill2)}}.rail-nav button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .tab-dot{width:7px;height:7px;border-radius:50%;background:var(--hot)}
+/* 새로 생긴 탭으로 데리러 오는 도트 친구. 다 와서 선 모습이 기본이라, 움직임을 끈 기기에는 처음부터 서 있다.
+   그림은 26×35칸짜리 열한 장(서기 2, 걷기 4, 뛰기 1, 머리 흔들기 4)과 말풍선 한 장을 이은 것. --t는 떠나는 때까지 남은 시간이고, 이미 떠났으면 음수다. --w는 걸어오는 데 걸리는 시간 */
+.tab.new{--w:3s;gap:5px}.nw{align-self:flex-end;width:22px;height:0}
+.nw>*{position:absolute;width:26px;height:35px;margin:-35px 0 0 -2px;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAVgAAAAjBAMAAAAj0A/FAAAAMFBMVEX///////8UFBT2yaIXFBz/X6K7l4NDQkgdGyL/osnBSoNaHybtln37+va5tbvYRTx++YbTAAAAAXRSTlMAQObYZgAAA/ZJREFUeNqtmL9u2zAQxomALxA9QaS+QSh4SQIIIO12aDNFBdrVrofOBfwCHTx1yyO0L5DRQ4d0zNbOnTp06RN0aI9/RN0pPpI2wsSxPn303Y9HipIjRHmTopOHOoe3hm1nvgOk6rIU3dzczE3eodHY0Ew7OWVb5TrYVDdyT3hMIW/6Ofx2OYdGo6H5FpPmYGkyFJ4Ysr9909/2XcaZWHQcbJnHpFnY/o1N9zg85SsTk2hY8DOIkh4GiwSlmPfQboRIOwlYdgZxNwtbO7Smqf0RvFfwE9YsxUDhCcX889v+cxSsM7G40JOF9BjWvdujKvwMsJDr7b7whEJao+1yziQaEokFMia1sHafqiMsvOoRVmrbtdsbHlEs3oOxXmUdHG0SmiszSnoSanrKwC7WUKYv+3JhCrlev+tfr9ddzsHRiOBnECU9casVml2zzaNlwOcizmK9VL2aecBCh4bmZxAljbtBFStsL7A6wBZSLJbKttkq5UjkdFjYOx47gzhpM6zZETZU18OWUAihtT1uVZtytJkFZ2naUays07IziJLGwiLYCsHq1kXUSQohlwZUa9SsSzjaqBBNWVj7bvv5YeAym5Fc4qR+3mllq7AmKpsL8ihltKdA5IQPun1X6koHwTj+rI0GB3o4MM4hZUbkZExhy/I3hcYduastVFYu1Svo+WNIPJITPhiGB/DDYBw5a0M0iGCF7wfdrMBlxuRoTGSf3bNmYcYsX6BA5IRPvLy/2O3uLu+dYB29CtH0ygnfb3DGMuMFYt+HMeWeDfSD2u126sFTIHLKJ+H8Fby6pKPbB3Wxu1MPFlC3l/cQW11+8wuMlDmSuwmIY8rASp/KUxBywicWbuLCDsw5eqnVxb87uMxWXqivf8MwlpqUeSymXqEx5Z66JhQjOXGEhCt4bYZ7G+PI2S/nXLtFH8QqOKjMdmeL5Eszjin7iFhCgb4LJZ3rP875+UuMwoe+/qMtUuuujRkISx5FTJr8DkZy8aLGAyx0jhHpRnIlBOweVVPDg9ABzhEiA0tyceKkhmeJyj21VWeFzlEi/dUX5+LFs/Monp3zjkCOEJNhFIlkI7mSAhrc/+qkw8ESJylysISCF6eNjZh2IPHgOFgyjCKRgyUUjICZd6Kp/Mwzjqij4xcjHkaRyK3ZMRcvptcU4wjkEHFWKp5iNzhuH3vq3aB0/zvmDvH0+2zxnUVuNubTR7Hn3ite/DabTXdAtGPvYECx3Zrtttsjnm8+iBfbj8N/z4yMjj1r3eEznRn+pWipZUB33WKAQpGBhZIN0ScCnkEi0kAShyFNNz3thjT8Cd1igEKRaRDamL0iAFOSR2fpB8Tkw+OYygTf/gNIsQA6KCpeQAAAAABJRU5ErkJggg==);image-rendering:pixelated;pointer-events:none}
+.nw b{animation:nw-come var(--w) linear var(--t) backwards,nw-walk .48s steps(4) calc(var(--t) + .6s) 5,nw-jump .42s calc(var(--t) + var(--w)),nw-rock .48s steps(4) calc(var(--t) + var(--w) + .42s) 5,nw-nod 1.3s steps(2) calc(var(--t) + var(--w) + 2.82s) 6}
+.nw u{width:58px;height:21px;margin:-33px 0 0 26px;background-position:-286px 0;opacity:0;animation:nw-say 2.4s calc(var(--t) + var(--w) + .42s)}
+.nw-w i{display:inline-block;font-style:normal;animation:nw-hop .48s calc(var(--t) + var(--w) + .2s + var(--i)*.07s) 5}@media(hover:hover){.tab:hover .nw{animation:nw-hop .48s 2}.tab:hover .nw b{background-position-x:-156px}}
+@keyframes nw-come{0%{transform:translateX(184px)}8%,20%{transform:translateX(168px)}100%{transform:none}}   /* PC: 종이 뒤에서 내다보고 걸어 나온다 */
+@keyframes nw-under{0%{transform:translate(-72vw,27px)}84%{transform:translate(0,27px)}90%,100%{transform:translate(0,36px)}}   /* 폰: 밑줄 아래로 머리 끝만 내놓고 지나가, 놀이터 옆에서 뛰어오른다 */
+@keyframes nw-jump{0%{transform:translateY(var(--up,0));animation-timing-function:ease-out}45%{transform:translateY(-7px);animation-timing-function:ease-in}0%,100%{background-position-x:-156px}}
+@keyframes nw-walk{0%{background-position-x:-52px}100%{background-position-x:-156px}}@keyframes nw-rock{0%{background-position-x:-182px}100%{background-position-x:-286px}}@keyframes nw-nod{100%{background-position-x:-52px}}
+@keyframes nw-hop{30%{transform:translateY(-4px)}60%{transform:none}}@keyframes nw-say{0%,100%{opacity:1}}
 .page-foot{font-size:12.5px;color:var(--mut)}.page-foot b{font-weight:650;color:var(--ink2)}.page-foot .ord{font-size:.75em;vertical-align:.25em}
 .rh3{display:flex;align-items:baseline;gap:6px;margin-bottom:7px;font-size:14px;font-weight:680;letter-spacing:-.02em}.rh3 span{font-weight:500;color:var(--mut)}
 .nxt{display:block;width:100%;padding:11px 14px 13px;border-radius:14px;background:var(--pcd);color:var(--pct)}
@@ -319,9 +331,9 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 /* ================= PC ================= */
 @media(min-width:1000px){
   body{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:100vh;overflow:hidden}
-  header{grid-column:1;grid-row:1;min-height:0;overflow:auto;scrollbar-width:none}header::-webkit-scrollbar{display:none}
+  header{grid-column:1;grid-row:1;min-height:0;overflow:hidden auto;scrollbar-width:none}header::-webkit-scrollbar{display:none}
   .hbar{display:flex;flex-direction:column;gap:18px;padding:20px 14px 14px 18px}
-  .hbar .brand{align-self:flex-start;padding:2px 0}.rail-nav{margin:0 -4px 0 -6px}
+  .hbar .brand{align-self:flex-start;padding:2px 0}.rail-nav{position:relative;margin:0 -4px 0 -6px}
   .page-foot{grid-column:1;grid-row:2;padding:8px 14px 14px 20px}
   main{grid-column:2;grid-row:1/3;min-height:0;margin:8px 8px 8px 0;border-radius:18px;background:#fff;box-shadow:var(--sh);overflow:hidden}
   #app,#screen-content{height:100%}
@@ -340,8 +352,10 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
   body{background:#fff}header{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--line)}
   .hbar{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:9px 12px 0}
   .brand{min-height:38px;font-size:20px}.hbar .sp{flex:1}.only-d{display:none!important}
-  .m-tabs{flex-basis:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -4px}.m-tabs .tab{flex:1;justify-content:center;min-height:42px;padding:0 6px;border-radius:0;font-size:15px;color:var(--mut)}.m-tabs .tab.on{color:var(--ink);font-weight:720;box-shadow:inset 0 -2.5px 0 var(--ink)}
-  @media(max-width:359px){.m-tabs{gap:0}.m-tabs .tab{padding:0 3px;font-size:13px}}
+  .m-tabs{position:relative;flex-basis:100%;display:flex;gap:2px;overflow:auto hidden;scrollbar-width:none;margin:0 -4px}.m-tabs .tab{flex:1;justify-content:center;min-height:42px;padding:0 6px;border-radius:0;font-size:15px;color:var(--mut)}.m-tabs .tab.on{color:var(--ink);font-weight:720;box-shadow:inset 0 -2.5px 0 var(--ink)}
+  .m-tabs:has(.nw){gap:0}.m-tabs:has(.nw) .tab{flex:1 1 auto;gap:4px;padding:0 2px}
+  @media(max-width:389px){.m-tabs{gap:0}.m-tabs .tab{flex:1 1 auto;gap:4px;padding:0 2px}}@media(max-width:359px){.m-tabs .tab{font-size:13px}}
+  .tab.new{--w:1.3s}.nw b{--up:36px;animation-name:nw-under,nw-walk,nw-jump,nw-rock,nw-nod}.nw u{display:none}   /* 서 있을 자리는 여섯 탭의 여백을 줄여서 낸다 */
   .m-who{min-height:36px;max-width:31vw;font-size:14.5px;font-weight:620}
   .pjn{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb{padding:11px 12px 8px;gap:6px 5px}.ttl{font-size:19px}.tb .sq{height:38px}.tb .sq:first-child{margin-left:-6px}.tb .sp{flex:1 1 0;margin:0 -6px 0 0}.tb .sp~*{order:3}.tb .sp~[data-act=aggadd]{order:1}.tb .seg button{padding:0 10px}.tb .menu>summary{padding:0 7px}.mine-t{padding:0 10px}.mine-t.on{box-shadow:inset 0 0 0 2px var(--ink)}[data-sk=detail] .tb .sub,[data-sk=board] .tb .sub{display:none}.tb input[type=search]{flex:1 1 120px;min-width:0}
@@ -3467,9 +3481,18 @@ function viewRailProjects(){
   return `<div><h3 class="rh3">프로젝트</h3>${l.slice(0,9).map(pid=>`<button type="button" class="rp" data-act="open" data-pid="${esc(pid)}" style="${hueVars(projectHue(pid))}"><i></i><span>${esc(state.index[pid]?.name||'(이름 없음)')}</span>${past.includes(pid)?'':`<small>${projectDates(pid)}</small>`}</button>`).join('')}</div>`;
 }
 const whoSelect=cls=>`<select data-act="setwho" class="${cls}" aria-label="내 이름"><option value="">이름 고르기</option>${whoOptions(state.who)}</select>`;
+/* 놀이터가 새로 생겼다는 표시. 그 기기에서 놀이터를 한 번 열거나 2027년 1월이 지나면 나오지 않는다.
+   머리띠는 누가 무엇을 고칠 때마다 새로 그려진다. 떠난 때를 기억해 두고 거기서부터 이어 가게 해서, 다시 걸어오지 않는다 */
+const NEW_LAST='2027-01-31',newWord=l=>`<span class="nw-w">${[...l].map((c,i)=>`<i style="--i:${i}">${c}</i>`).join('')}</span><i class="nw" aria-hidden="true"><u></u><b></b></i>`;let newAt;
+function newTime(on){
+  const seen=playPref('seen');if(on&&!seen)playPref('seen','1');if(on||seen||fmtDate(new Date())>NEW_LAST)return '';
+  const now=document.timeline?.currentTime||0;
+  if(newAt===undefined){const day=fmtDate(new Date());newAt=playPref('came')===day?-1e6:now+400;playPref('came',day);}   // 걸어오는 것은 하루에 한 번이고, 그 뒤에 열면 벌써 와서 서 있다
+  return Math.round(newAt-now)+'ms';
+}
 function renderHeader(){
   const project=state.screen==='project'&&state.config,w=wide(),need=project?!state.me||!state.done?.[state.me]:midOf(state.who?.key)&&myProjects().some(p=>!p.done);
-  const tabs=(project?PROJECT_TABS:HOME_TABS).map(([k,l])=>{const on=(project?state.tab:state.homeTab)===k;return `<button type="button" class="tab ${on?'on':''}" data-act="${project?'tab':'hometab'}" data-tab="${k}" aria-pressed="${on}">${l}${(k==='participate'||k==='mine')&&need?'<span class="tab-dot" title="아직 다 적지 않았습니다"></span>':''}</button>`;}).join('');
+  const tabs=(project?PROJECT_TABS:HOME_TABS).map(([k,l])=>{const on=(project?state.tab:state.homeTab)===k,t=k==='play'&&state.screen==='landing'&&newTime(on);return `<button type="button" class="tab ${on?'on':t?'new':''}"${t?` style="--t:${t}" aria-label="${l}, 새 기능"`:''} data-act="${project?'tab':'hometab'}" data-tab="${k}" aria-pressed="${on}">${t?newWord(l):l}${(k==='participate'||k==='mine')&&need?'<span class="tab-dot" title="아직 다 적지 않았습니다"></span>':''}</button>`;}).join('');
   const brand='<button type="button" class="brand" data-act="home" aria-label="홈으로 이동">TALENDAR<span class="dot">.</span></button>',back='<button type="button" class="backlink" data-act="home">‹ 전체 시간표</button>';
   const c=state.config,nm=project?esc(c.name||'프로젝트'):'';
   const ready=state.screen==='landing'||state.screen==='project';
