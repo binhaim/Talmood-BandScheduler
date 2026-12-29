@@ -6,6 +6,7 @@ import * as Art from '../play-art.js';
 import * as Core from '../play-core.js';
 import {SONGS,formatSong} from '../play-sound.js';
 import {formatBest} from '../play-game.js';
+import * as Bug from '../play-bug.js';
 
 // Only the Firebase CLI's local demo emulator is accepted; no production fallback.
 const host = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -142,7 +143,8 @@ try {
     const url = new URL(route.request().url());
     return url.origin === `http://${host}` || url.origin === 'https://www.gstatic.com' ? route.continue() : route.abort();
   });
-  const club = await page.evaluate(async ({KEY:key,source,version,hostname,port,projectId,look})=>{
+  await page.exposeFunction('admin',admin);
+  const club = await page.evaluate(async ({KEY:key,source,version,hostname,port,projectId,look,w})=>{
     const a = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`);
     const d = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`);
     const firebaseApp = a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`});
@@ -165,7 +167,8 @@ try {
     Object.assign(api.state,{who:{key:'#'+mids[0],name:'가람'},homeTab:'mine',myWeek:'2026-09-14'});api.watchAway();await new Promise(r=>setTimeout(r,300));
     steps.away=await paint();await api.runUndo();steps.awayUndone=await own();await paint();
     // 놀이터에 남긴 캐릭터, 자리, 말, 게임 기록도 사람과 함께 사라지고 함께 돌아온다
-    await d.update(d.ref(db,own_+'play'),{['looks/'+mids[0]]:look,['at/'+mids[0]]:'120,200,r,idle,0',['say/'+mids[0]]:{text:'소리 질러!',ts:1790000000000},['best/rock/'+mids[0]]:'142,40,guitar,2,1790000000000',['best/rock/'+mids[1]]:'50,12,bass,1,1790000000000'});steps.play=[await read('play')];
+    await d.update(d.ref(db,own_+'play'),{['looks/'+mids[0]]:look,['at/'+mids[0]]:'120,200,r,idle,0',['hit/'+mids[0]]:'drum,1,7',['say/'+mids[0]]:{text:'소리 질러!',ts:1790000000000},['best/rock/'+mids[0]]:'142,40,guitar,2,1790000000000',['best/rock/'+mids[1]]:'50,12,bass,1,1790000000000'});
+    await admin(own_+'play/bug/n/'+mids[0],6);await d.update(d.ref(db,own_+'play/bug'),{now:{w,m:mids[0]},['n/'+mids[0]]:7});steps.play=[await read('play')];   // 여섯 마리를 잡아 둔 사람이 한 마리를 더 잡았다
     await api.deleteMember(mids[0]);steps.awayDeleted=[await own(),(await read('members'))[mids[0]]??null];steps.play.push(await read('play'));
     await api.runUndo();steps.awayRestored=[await own(),(await read('members'))[mids[0]]?.name];steps.play.push(await read('play'));
     // 같은 사람이 폰과 컴퓨터에서 같은 날을 적으면 둘 다 남는다. 동시에 적을 때도, 끊겼다가 다시 이어질 때도
@@ -188,14 +191,14 @@ try {
     steps.partial=await d.update(d.ref(db,'b/'+key),{['events/'+eid+'/title']:'유령'}).then(()=>'저장됨',()=>'거절');
     await a.deleteApp(firebaseApp);
     return {mids,messages,steps};
-  },{KEY,source,version,hostname,port,projectId,look:Art.formatLook(Art.TEMPLATES[0].look)});
+  },{KEY,source,version,hostname,port,projectId,look:Art.formatLook(Art.TEMPLATES[0].look),w:Bug.windowOf(Date.now())});
   const [garam,narae,daon]=club.mids,{steps}=club;
   assert.deepEqual([steps.members[garam].name,steps.members[garam].tier,steps.members[garam].gen],['가람','main',42]);
   assert.equal(steps.members[daon].tier,'train');
   assert.deepEqual(steps.gens,['main_39','ob_38']);assert.deepEqual([steps.moved41.tier,steps.moved41.gen],['main',42]);
   assert.ok(steps.away,club.messages.join('\n'));assert.equal(Object.keys(steps.away).length,52);assert.equal(steps.away['2026-09-15'],'00000000000f');assert.equal(steps.away['2026-09-16'],'c00000000000');assert.equal(steps.away['2027-03-09'],'00000000000f');
   assert.equal(steps.awayUndone,null);assert.deepEqual(steps.awayDeleted,[null,null]);assert.deepEqual(steps.awayRestored,[steps.away,'가람']);
-  assert.deepEqual(Object.keys(steps.play[0]).sort(),['at','best','looks','say']);assert.deepEqual(steps.play[1],{best:{rock:{[narae]:'50,12,bass,1,1790000000000'}}});assert.deepEqual(steps.play[2],steps.play[0]);
+  assert.deepEqual(Object.keys(steps.play[0]).sort(),['at','best','bug','hit','looks','say']);assert.equal(steps.play[0].bug.n[garam],7);assert.deepEqual(steps.play[1],{best:{rock:{[narae]:'50,12,bass,1,1790000000000'}},bug:{now:steps.play[0].bug.now}},'잡은 수도 함께 지운다');assert.deepEqual(steps.play[2],steps.play[0]);
   assert.deepEqual([steps.bothNow,steps.bothLate,steps.bothUndone],['00000c000ff0','000000cf0ff0','0000000f0ff0'],club.messages.join('\n'));
   assert.equal(steps.saved,true);
   assert.deepEqual(steps.event.people,{[garam]:true,[narae]:true});
@@ -209,7 +212,16 @@ try {
   assert.equal(await put('events/ok',good),200);assert.equal(await put('members/ok',{name:'가람',tier:'main'}),200);assert.equal(await put('gens/ob_7',1),200);assert.equal(await put('gens/train_120',1),200);
   const art={kind:'prop',name:'소파',by:'ok',px:Art.formatArt(Art.STARTERS[0].art),ts:1},song={kind:'song',name:'합주실 비',by:'',px:formatSong(SONGS[0].score),ts:1},patch=(path,value)=>fetch(at(path),{method:'PATCH',body:JSON.stringify(value)}).then(r=>r.status);
   for(const [path,value] of [['looks/ok',Art.formatLook(Art.TEMPLATES[3].look)],['at/ok',Core.formatAt({x:120,y:200,dir:'l',act:'slam',hop:3,where:'stage',when:Date.now()})],['at/ok',Core.formatAt({x:200,y:148,dir:'r',act:'play',hop:0,where:'club',when:Date.now()})],['at/ok','120,200,r,idle,0'],['say/ok',{text:'가'.repeat(60),ts:1}],['art/a_song1',song],['art/a_inst1',{...art,kind:'inst',hold:'strum'}],['show/song','a_song1'],['show/fx',Core.formatFx('wall',Date.now(),7)],['best/rock/ok',formatBest({score:1000,combo:400,part:'guitar',level:10,ts:Date.now()})],['looks/nobody',null],['at/nobody',null],['put/a_none',null]])assert.equal(await put('play/'+path,value),200,`놀이터 ${path}`);
+  for(const [path,value] of [['hit/ok',Core.formatHit('drum',3,99)],['hit/ok',Core.formatHit('mic',12,0)],['hit/ok',null],['hit/nobody',null]])assert.equal(await put('play/'+path,value),200,`손으로 친 음 ${path}`);
   assert.equal(await patch('play',{'art/a_x':art,'put/a_x':Core.formatPut({x:200,y:200,dir:'r'})}),200,'그린 것을 저장하면서 바로 놓는다');assert.equal(await patch('play',{'art/a_x':null,'put/a_x':null}),200);assert.equal(await patch('play',{'art/a_x':art,'put/a_x':Core.formatPut({x:200,y:200,dir:'l',where:'club'})}),200);assert.equal(await put('play/put/a_x','200,200,r'),200);
+  // 바퀴벌레: 한 칸에 한 번, 먼저 적은 사람만. 두 자리를 한 번에 적어야 하고 수는 하나씩만 는다
+  const w=Bug.windowOf(Date.now()),caught=(...a)=>patch('play/bug',Bug.record(...a)),reset=v=>admin(`b/${KEY}/play/bug`,v);assert.equal(await put('members/two',{name:'나래',tier:'main'}),200);await reset(null);
+  assert.equal(await caught(w,'ok',0),200,'처음 잡는다');assert.equal(await caught(w,'two',0),401,'한발 늦었다');assert.equal(await caught(w,'ok',1),401,'같은 것을 또 잡지 못한다');assert.deepEqual(await fetch(at('play/bug')).then(r=>r.json()),{now:{w,m:'ok'},n:{ok:1}});
+  await reset({now:{w:w-3,m:'two'},n:{ok:4,two:2}});for(const [value,why] of [[Bug.record(w,'nobody',0),'명부에 없는 사람'],[Bug.record(w-3,'ok',4),'지난 것'],[Bug.record(w-2,'ok',4),'놓친 지 오래된 것'],[Bug.record(w+2,'ok',4),'아직 나오지 않은 것'],[Bug.record(w+0.5,'ok',4),'반 칸'],[Bug.record(String(w),'ok',4),'글자'],[Bug.record(w,'ok',5),'두 마리를 한 번에'],[Bug.record(w,'ok',3),'그대로'],[Bug.record(w,'ok',0),'처음부터'],
+    [{now:{w,m:'ok'}},'수를 빼놓고'],[{'n/ok':5},'수만'],[{'n/two':3},'지난번에 잡은 사람이 수만'],[{now:{w,m:'ok'},'n/two':3},'남의 수'],[{...Bug.record(w,'ok',4),'n/two':3},'남의 수까지'],[{now:{w,m:'ok',x:1},'n/ok':5},'모르는 것'],[{now:{w},'n/ok':5},'누구인지 빼놓고'],[{now:null},'지우기'],[{n:null},'수를 모두 지우기'],[{'n/ok':null},'남아 있는 사람의 수를 지우기'],[{'now/m':'ok','n/ok':5},'이름만 바꾸기'],[{'now/w':w},'수는 그대로 두고 지나간 것으로 치기'],[{else:1},'모르는 자리'],[{'n/nobody':1},'명부에 없는 사람의 수']])assert.equal(await patch('play/bug',value),401,`바퀴벌레 ${why}`);
+  assert.equal(await put('play/bug',{now:{w,m:'ok'},n:{ok:5}}),401);assert.equal(await caught(w,'ok',4),200);assert.deepEqual(await fetch(at('play/bug')).then(r=>r.json()),{now:{w,m:'ok'},n:{ok:5,two:2}});
+  await reset({now:{w:w-1,m:'two'},n:{two:2}});assert.deepEqual((await Promise.all([caught(w,'ok',0),caught(w,'two',2)])).sort(),[200,401],'동시에 잡아도 한 사람만');
+  await reset({now:{w:w-1,m:'two'},n:{two:9}});assert.equal(await patch('',{'members/two':null,'play/bug/n/two':null}),200,'명부에서 지울 때 같이 지운다');assert.equal(await patch('',{'members/two':{name:'나래',tier:'main'},'play/bug/n/two':9}),200,'되돌리면 같이 돌아온다');assert.equal(await patch('',{'members/two':{name:'나래',tier:'main'},'play/bug/n/two':99}),401,'있는 사람의 수를 고치지는 못한다');
   const half='0000000000ff';assert.equal(await put('away/ok/2026-09-15',half),200);assert.equal(await put('away/ok',{'2026-09-15':half,'2026-09-16':half}),200);assert.equal(await put('away/ok',null),200);assert.equal(await put('away/ok/2026-09-15',half),200);assert.equal(await put('away/ok/2026-09-15',null),200);assert.equal(await put('away/nobody/2026-09-15',null),200);
   for(const [path,value] of [
     ['events/bad',{...good,end:1}],['events/bad',{...good,title:''}],['events/bad',{...good,place:'어디'}],['events/bad',{...good,people:{m:'x'}}],['events/bad',{...good,extra:1}],
@@ -218,17 +230,31 @@ try {
     ['members','전부 덮어쓰기'],['events','전부 덮어쓰기'],['gens','전부 덮어쓰기'],
     ['play','전부 덮어쓰기'],['play',null],['play/looks','전부 덮어쓰기'],['play/looks',null],['play/at',null],['play/art',null],['play/best',null],['play/anything',1],
     ['play/looks/nobody',Art.formatLook(Art.TEMPLATES[0].look)],['play/looks/ok',''],['play/looks/ok','x'.repeat(4001)],['play/looks/ok',{x:1}],['play/at/nobody','120,200,r,idle,0'],['play/at/ok','120,200'],['play/at/ok','120,200,x,idle,0'],['play/at/ok','120,200,r,idle,10'],['play/at/ok','120,200,r,<b>,0'],['play/at/ok','120,200,r,idle,0,x5'],['play/at/ok','120,200,r,idle,0,c'],['play/at/ok','120,200,r,idle,0,c1,2'],['play/at/ok','120,200,r,idle,0,c'+'1'.repeat(30)],
+    ['play/hit',null],['play/hit/nobody','drum,1,1'],['play/hit/ok','drum,4,1'],['play/hit/ok','keys,13,1'],['play/hit/ok','kazoo,1,1'],['play/hit/ok','drum,1,100'],['play/hit/ok','drum,1'],['play/hit/ok',7],
     ['play/say/nobody',{text:'안녕',ts:1}],['play/say/ok',{text:'',ts:1}],['play/say/ok',{text:'가'.repeat(61),ts:1}],['play/say/ok',{text:'안녕'}],['play/say/ok',{text:'안녕',ts:1,extra:1}],['play/say/ok','안녕'],
     ['play/art/A X',art],['play/art/a_y',{...art,kind:'virus'}],['play/art/a_y',{...art,name:''}],['play/art/a_y',{...art,name:'가'.repeat(21)}],['play/art/a_y',{...art,px:''}],['play/art/a_y',{...art,px:'x'.repeat(4001)}],['play/art/a_y',{...art,hold:'head'}],['play/art/a_y',{...art,extra:1}],['play/art/a_y',{kind:'prop',name:'소파'}],
     ['play/put/a_none','200,200,r'],['play/put/a_x','200,200'],['play/put/a_x','200,200,up'],['play/put/a_x','200,200,r,x'],['play/show/song','A B'],['play/show/fx','wall'],['play/show/else','x'],['play/best/rock','x'],['play/best/ROCK/ok','1,1,drum,1,1'],['play/best/rock/nobody','1,1,drum,1,1'],['play/best/rock/ok','만점'],['play/best/rock/ok',100],
     ['away/nobody/2026-09-15',half],['away/ok/2026-9-15',half],['away/ok/언젠가',half],['away/ok/2026-09-15',half+'0'],['away/ok/2026-09-15',half.slice(1)],['away/ok/2026-09-15',half.toUpperCase()],['away/ok/2026-09-15',true],['away/ok/2026-09-15/x',half],['away/ok','글자'],['away/ok',{'언젠가':half}],['away/ok',{'2026-09-15':half,'2026-09-16':'x'}],['away/nobody',{'2026-09-15':half}],['away','전부 덮어쓰기'],
   ]) assert.equal(await put(path,value),401,`${path} ${JSON.stringify(value)}`);
+  // 두 화면이 같은 순간에 잡는다. 둘 다 제가 잡은 줄 알다가, 늦은 쪽은 알림 없이 먼저 잡은 사람의 것으로 바뀐다
+  await admin(`b/${KEY}/members/two`,{name:'나래',tier:'main'});await admin(`b/${KEY}/play/bug`,{n:{ok:3}});const text=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8'),screens=await browser.newPage();
+  await screens.route('**/*',route=>[`http://${host}`,'https://www.gstatic.com'].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
+  const race=await screens.evaluate(async ({KEY,version,hostname,port,projectId,core,bug,w})=>{
+    const a=await import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`),d=await import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`),file=t=>URL.createObjectURL(new Blob([t],{type:'text/javascript'})),Bug=await import(file(bug.replace(/\.\/play-core\.js[^']*/,file(core))));
+    const p=Bug.plan(w),rest=p.legs.find(l=>!l.run&&l.ms>500&&l.t>1500),lost=[];addEventListener('unhandledrejection',e=>lost.push(String(e.reason)));
+    const sides=['ok','two'].map((mid,i)=>{
+      const db=d.getDatabase(a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`},'side'+i)),me={mid,x:0,y:0,where:'club',hopAt:-1e9};d.connectDatabaseEmulator(db,hostname,Number(port));
+      const one=Bug.createBug({toCanvas:x=>x,still:()=>false,folk:()=>[me],wake(){},band:{on:false},me:()=>me,name:id=>id,club:()=>true,sign:()=>null,clock:()=>p.start+rest.t+200});one.save=up=>d.update(d.ref(db,`b/${KEY}/play/bug`),up);return {one,came:new Promise(ok=>d.onValue(d.ref(db,`b/${KEY}/play/bug`),s=>{one.feed(s.val());ok();}))};
+    });
+    await Promise.all(sides.map(s=>s.came));const hit=sides.map(s=>s.one.tap(rest.b,true,1.3,false)),mine=sides.map(s=>s.one.flat.m);await new Promise(r=>setTimeout(r,700));return {hit,mine,after:sides.map(s=>s.one.flat?.m),alive:sides.map(s=>!!s.one.now),lost};
+  },{KEY,version,hostname,port,projectId,core:text('play-core.js'),bug:text('play-bug.js'),w:Bug.windowOf(Date.now())});
+  const kept=await fetch(at('play/bug')).then(r=>r.json()),who=kept.now.m;assert.deepEqual(race,{hit:[true,true],mine:['ok','two'],after:[who,who],alive:[false,false],lost:[]});assert.deepEqual(kept.n,who==='ok'?{ok:4}:{ok:3,two:1});await screens.close();
   await page.close();console.log(`PASS Firebase ${version}: members, gens, events, away, play and rules`);
 
   // 열쇠를 모르는 사람은 아무것도 읽지도 고치지도 못하고, 무엇이 있는지도 알 수 없다
   const OTHER='otherotherotherotherother2',status=(path,method='GET',body,more='')=>fetch(plain(path,more),{method,...(body===undefined?{}:{body:JSON.stringify(body)})}).then(r=>r.status);
   await put('projectIndex/P1',{name:'합주'});await put('whiteboard/posts/w1',{name:'가',text:'나',createdAt:1});
-  const nodes=['projectIndex','projects','roomBoard','members','gens','events','away','away/ok','whiteboard','whiteboard/posts','whiteboard/images/w1','whiteboard/comments/w1','play','play/looks','play/looks/ok','play/art/a_x','play/best/rock'];
+  const nodes=['projectIndex','projects','roomBoard','members','gens','events','away','away/ok','whiteboard','whiteboard/posts','whiteboard/images/w1','whiteboard/comments/w1','play','play/looks','play/looks/ok','play/art/a_x','play/best/rock','play/bug/n'];
   for(const path of ['','b','keys',`keys/${KEY}`,`b/${OTHER}`,`b/${KEY.slice(1)}`,...nodes,...nodes.map(n=>`b/${OTHER}/${n}`)]) {
     assert.equal(await status(path),401,`읽기 ${path}`);assert.equal(await status(path,'GET',undefined,'&shallow=true'),401,`목록 ${path}`);
     assert.equal(await status(path,'GET',undefined,'&orderBy=%22%24key%22&limitToFirst=1'),401,`찾기 ${path}`);
@@ -253,7 +279,7 @@ try {
   assert.deepEqual(await look(KEY),['landing',['P1'],'저장됨',KEY]);
   assert.deepEqual(await look(OTHER),['gate',[],'거절',null]);
   await admin(`keys/${KEY}`,'ro');assert.deepEqual(await look(KEY),['landing',['P1'],'거절',KEY]);
-  for(const [path,value] of [['projects/TEST',{x:1}],['roomBoard',{x:1}],['members/ok',{name:'가람',tier:'main'}],['gens/ob_7',1],['events/ok',good],['away/ok',null],['whiteboard/posts/w1',null],['whiteboard/images/w1','x'],['whiteboard/comments/w1',null],['play/looks/ok',null],['play/at/ok','120,200,r,idle,0'],['play/say/ok',null],['play/art/a_x',null],['play/put/a_x',null],['play/show/fx',Core.formatFx('wall',Date.now(),7)],['play/show/song',null],['play/best/rock/ok',null]])assert.equal(await put(path,value),401,`읽기 전용 ${path}`);
+  for(const [path,value] of [['projects/TEST',{x:1}],['roomBoard',{x:1}],['members/ok',{name:'가람',tier:'main'}],['gens/ob_7',1],['events/ok',good],['away/ok',null],['whiteboard/posts/w1',null],['whiteboard/images/w1','x'],['whiteboard/comments/w1',null],['play/looks/ok',null],['play/at/ok','120,200,r,idle,0'],['play/hit/ok','drum,1,1'],['play/say/ok',null],['play/art/a_x',null],['play/put/a_x',null],['play/show/fx',Core.formatFx('wall',Date.now(),7)],['play/show/song',null],['play/best/rock/ok',null]])assert.equal(await put(path,value),401,`읽기 전용 ${path}`);assert.equal(await patch('play/bug',Bug.record(Bug.windowOf(Date.now()),'ok',0)),401,'읽기 전용 바퀴벌레');
   await admin(`keys/${KEY}`,null);assert.deepEqual(await look(KEY),['gate',[],'거절',null]);
   await gatePage.close();console.log(`PASS Firebase ${version}: wrong, read-only and closed keys`);
 } finally { await browser.close(); }

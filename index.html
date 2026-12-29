@@ -53,7 +53,7 @@ select{padding-right:30px;appearance:none;-webkit-appearance:none;background:var
 .notice{margin:0 20px 12px;padding:11px 14px;border-radius:11px;background:var(--fill);font-size:14.5px;color:var(--ink2)}.notice.warn{background:var(--warn-s);color:var(--warn);font-weight:600}
 .empty{padding:56px 24px;color:var(--mut);text-align:center}
 .gate{max-width:440px;margin:0 auto;padding:clamp(40px,14vh,150px) 24px 60px}.gate h1{font-size:26px;font-weight:760;letter-spacing:-.045em;line-height:1.3}.gate p{margin-top:8px;color:var(--ink2)}.gate label{display:block;margin:34px 0 7px;font-size:14px;font-weight:650}
-.gate-in{display:flex;gap:8px}.gate-in input{flex:1;min-width:0}.gate .gate-no{font-size:14px;color:var(--hot)}
+.gate-in{display:flex;gap:8px}.gate-in input{flex:1;min-width:0}.gate .gate-no{font-size:14px;color:var(--hot)}.gate .gate-look{margin-top:34px;font-size:14.5px}
 
 /* ---- 틀: 왼쪽은 책상, 오른쪽은 종이 ---- */
 header{background:var(--desk)}
@@ -68,7 +68,7 @@ header{background:var(--desk)}
 .nw>*{position:absolute;width:26px;height:35px;margin:-35px 0 0 -2px;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAVgAAAAjBAMAAAAj0A/FAAAAMFBMVEX///////8UFBT2yaIXFBz/X6K7l4NDQkgdGyL/osnBSoNaHybtln37+va5tbvYRTx++YbTAAAAAXRSTlMAQObYZgAAA/ZJREFUeNqtmL9u2zAQxomALxA9QaS+QSh4SQIIIO12aDNFBdrVrofOBfwCHTx1yyO0L5DRQ4d0zNbOnTp06RN0aI9/RN0pPpI2wsSxPn303Y9HipIjRHmTopOHOoe3hm1nvgOk6rIU3dzczE3eodHY0Ew7OWVb5TrYVDdyT3hMIW/6Ofx2OYdGo6H5FpPmYGkyFJ4Ysr9909/2XcaZWHQcbJnHpFnY/o1N9zg85SsTk2hY8DOIkh4GiwSlmPfQboRIOwlYdgZxNwtbO7Smqf0RvFfwE9YsxUDhCcX889v+cxSsM7G40JOF9BjWvdujKvwMsJDr7b7whEJao+1yziQaEokFMia1sHafqiMsvOoRVmrbtdsbHlEs3oOxXmUdHG0SmiszSnoSanrKwC7WUKYv+3JhCrlev+tfr9ddzsHRiOBnECU9casVml2zzaNlwOcizmK9VL2aecBCh4bmZxAljbtBFStsL7A6wBZSLJbKttkq5UjkdFjYOx47gzhpM6zZETZU18OWUAihtT1uVZtytJkFZ2naUays07IziJLGwiLYCsHq1kXUSQohlwZUa9SsSzjaqBBNWVj7bvv5YeAym5Fc4qR+3mllq7AmKpsL8ihltKdA5IQPun1X6koHwTj+rI0GB3o4MM4hZUbkZExhy/I3hcYduastVFYu1Svo+WNIPJITPhiGB/DDYBw5a0M0iGCF7wfdrMBlxuRoTGSf3bNmYcYsX6BA5IRPvLy/2O3uLu+dYB29CtH0ygnfb3DGMuMFYt+HMeWeDfSD2u126sFTIHLKJ+H8Fby6pKPbB3Wxu1MPFlC3l/cQW11+8wuMlDmSuwmIY8rASp/KUxBywicWbuLCDsw5eqnVxb87uMxWXqivf8MwlpqUeSymXqEx5Z66JhQjOXGEhCt4bYZ7G+PI2S/nXLtFH8QqOKjMdmeL5Eszjin7iFhCgb4LJZ3rP875+UuMwoe+/qMtUuuujRkISx5FTJr8DkZy8aLGAyx0jhHpRnIlBOweVVPDg9ABzhEiA0tyceKkhmeJyj21VWeFzlEi/dUX5+LFs/Monp3zjkCOEJNhFIlkI7mSAhrc/+qkw8ESJylysISCF6eNjZh2IPHgOFgyjCKRgyUUjICZd6Kp/Mwzjqij4xcjHkaRyK3ZMRcvptcU4wjkEHFWKp5iNzhuH3vq3aB0/zvmDvH0+2zxnUVuNubTR7Hn3ite/DabTXdAtGPvYECx3Zrtttsjnm8+iBfbj8N/z4yMjj1r3eEznRn+pWipZUB33WKAQpGBhZIN0ScCnkEi0kAShyFNNz3thjT8Cd1igEKRaRDamL0iAFOSR2fpB8Tkw+OYygTf/gNIsQA6KCpeQAAAAABJRU5ErkJggg==);image-rendering:pixelated;pointer-events:none}
 .nw b{animation:nw-come var(--w) linear var(--t) backwards,nw-walk .48s steps(4) calc(var(--t) + .6s) 5,nw-jump .42s calc(var(--t) + var(--w)),nw-rock .48s steps(4) calc(var(--t) + var(--w) + .42s) 5,nw-nod 1.3s steps(2) calc(var(--t) + var(--w) + 2.82s) 6}
 .nw u{width:58px;height:21px;margin:-33px 0 0 26px;background-position:-286px 0;opacity:0;animation:nw-say 2.4s calc(var(--t) + var(--w) + .42s)}
-.nw-w i{display:inline-block;font-style:normal;animation:nw-hop .48s calc(var(--t) + var(--w) + .2s + var(--i)*.07s) 5}@media(hover:hover){.tab:hover .nw{animation:nw-hop .48s 2}.tab:hover .nw b{background-position-x:-156px}}
+.nw-w i{display:inline-block;font-style:normal;animation:nw-hop .48s calc(var(--t) + var(--w) + .2s + var(--i)*.07s) 5}@media(hover:hover){.tab:hover .nw{transform:translateY(-3px)}.tab:hover .nw b{background-position-x:-156px}}
 @keyframes nw-come{0%{transform:translateX(184px)}8%,20%{transform:translateX(168px)}100%{transform:none}}   /* PC: 종이 뒤에서 내다보고 걸어 나온다 */
 @keyframes nw-under{0%{transform:translate(-72vw,27px)}84%{transform:translate(0,27px)}90%,100%{transform:translate(0,36px)}}   /* 폰: 밑줄 아래로 머리 끝만 내놓고 지나가, 놀이터 옆에서 뛰어오른다 */
 @keyframes nw-jump{0%{transform:translateY(var(--up,0));animation-timing-function:ease-out}45%{transform:translateY(-7px);animation-timing-function:ease-in}0%,100%{background-position-x:-156px}}
@@ -397,7 +397,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./whiteboard.css?v=20261223">
-<link rel="stylesheet" href="./play.css?v=20261230">
+<link rel="stylesheet" href="./play.css?v=20261231">
 </head>
 <body>
 <header><div class="hbar" id="hbar"></div></header>
@@ -935,28 +935,30 @@ async function initFirebase(){
     const d=await import(`https://www.gstatic.com/firebasejs/${FB_VERSION}/firebase-database.js`);
     const app=a.initializeApp(firebaseConfig);
     DB=d.getDatabase(app);
-    FB={ref:d.ref,onValue:d.onValue,set:counted(d.set,1),get:counted(d.get),update:counted(d.update,1),remove:counted(d.remove,1),runTransaction:counted(d.runTransaction,1),push:d.push,query:d.query,limitToLast:d.limitToLast,send:d.set};   // send는 놀이터의 자리처럼 흘려보내는 값. 끝나기를 기다리지 않는다
+    FB={ref:d.ref,onValue:d.onValue,set:counted(d.set,1),get:counted(d.get),update:counted(d.update,1),remove:counted(d.remove,1),runTransaction:counted(d.runTransaction,1),push:d.push,query:d.query,limitToLast:d.limitToLast,send:d.set,post:d.update,look:d.get,stamp:d.serverTimestamp,onDisconnect:d.onDisconnect,sleep:()=>d.goOffline(DB),wake:()=>d.goOnline(DB)};   // send와 post는 놀이터의 자리나 게스트에게 보이는 사본처럼 흘려보내는 값, look은 그것을 견주려고 읽는 것. 끝나기를 기다리지 않는다
     fbReady=true; return 'ok';
   }catch(e){ console.error('Firebase load failed',e); return 'error'; }
 }
 /* ---------------- 열쇠 ----------------
    데이터는 모두 b/<열쇠>/ 아래에 있고, 열쇠를 모르면 읽지도 고치지도 못한다(database.rules.json).
-   열쇠는 단톡방에 올린 링크에만 있다. 이 저장소에는 적지 않는다 */
-let KEY='';
+   열쇠는 단톡방에 올린 링크에만 있다. 이 저장소에는 적지 않는다.
+   열쇠가 없으면 게스트다. 놀이터만 보고 게스트 캐릭터만 움직인다(guest-core.js) */
+let KEY='',GUEST=false;
 const KEY_IN=/(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/;   // 링크 바로 뒤에 글자나 마침표가 붙어 와도 알아본다
 const keyIn=text=>KEY_IN.exec(text||'')?.[1]||'',pidIn=text=>/[?&]p=([\w-]+)/.exec(text||'')?.[1]||'';
-const R=p=>{const at=KEY&&!p?.startsWith('.info/')?'b/'+KEY+(p?'/'+p:''):p;return at?FB.ref(DB,at):FB.ref(DB);};
+const R=p=>{const at=KEY&&!p?.startsWith('.info/')?'b/'+KEY+(p?'/'+p:''):p;return at?FB.ref(DB,at):FB.ref(DB);},TOP=p=>p?FB.ref(DB,p):FB.ref(DB);   // TOP은 열쇠 밖의 자리다: 게스트에게 보이는 사본(open)과 게스트의 자리(guest)
 /* 앱 안의 주소에는 늘 열쇠를 단다. 주소창을 복사해 보내거나 홈 화면에 추가해도 그대로 열린다 */
-const place=(pid='',key=KEY)=>{const q=[pid&&'p='+pid,key&&'k='+key].filter(Boolean).join('&');return location.pathname+(q?'?'+q:'');};
+const place=(pid='',key=KEY)=>{const q=[pid&&'p='+pid,key?'k='+key:asGuest()&&'guest'].filter(Boolean).join('&');return location.pathname+(q?'?'+q:'');};
+const asGuest=()=>/[?&]guest(?![\w-])/.test(location.search);   // 열쇠가 있는 기기에서도 게스트에게 보이는 화면을 볼 수 있다
 const showKey=()=>{if(KEY&&!keyIn(location.search))history.replaceState(history.state,'',place(pidIn(location.search))+location.hash);};
 /* 주소에 열쇠가 없으면 이 기기에 남아 있는 것을 쓴다. 예전에 저장해 둔 주소로 들어와도 열린다 */
 function findKey(){
-  const here=keyIn(location.search),kept=keyIn(lsGet('talendarKey'));KEY=here||kept;
-  if(here&&!kept)lsSet('talendarKey',here);          // 다른 열쇠를 기억하고 있으면, 이것으로 읽히는지 본 뒤에 바꾼다
-  showKey();
+  const here=keyIn(location.search),kept=keyIn(lsGet('talendarKey'));KEY=asGuest()?'':here||kept;GUEST=!KEY;
+  if(KEY&&here&&!kept)lsSet('talendarKey',here);          // 다른 열쇠를 기억하고 있으면, 이것으로 읽히는지 본 뒤에 바꾼다
+  showKey();if(here&&!KEY)history.replaceState(history.state,'',place()+location.hash);   // 게스트로 보는 주소를 복사해 보내도 열쇠가 딸려 가지 않게 뺀다
 }
-/* 링크를 물어보는 화면을 띄워 둔 사이에 다른 창에서 링크를 열었으면, 돌아왔을 때 이 창도 연다. 적던 일정이 있으면 옮겨 적을 수 있게 둔다 */
-function leaveGate(){if(state.screen==='gate'&&!state.aggEdit&&keyIn(lsGet('talendarKey')))location.reload();}
+/* 게스트로 보고 있거나 링크를 물어보는 화면을 띄워 둔 사이에 다른 창에서 링크를 열었으면, 돌아왔을 때 이 창도 연다. 적던 일정이 있으면 옮겨 적을 수 있게 둔다 */
+function leaveGate(){if((state.screen==='gate'||GUEST)&&!asGuest()&&!state.aggEdit&&keyIn(lsGet('talendarKey')))location.reload();}
 /* 맞지 않는 열쇠다. 옛 링크를 눌렀어도 이 기기가 새 열쇠를 알면 그것으로 다시 연다 */
 function keyDenied(){
   const kept=keyIn(lsGet('talendarKey'));
@@ -972,6 +974,47 @@ const wErr=e=>{
   console.error('write failed',e);
   toast(whyNot(e,'저장하지 못했습니다. 네트워크를 확인해 주세요'));
 };
+/* ---------------- 게스트에게 보이는 사본 ----------------
+   게스트는 b/<열쇠>/를 읽지 못한다. 부원의 화면이 누가 있고 지금 동방에 누가 있는지, 놀이터에서 무엇이 바뀌었는지를 이름과 제목 없이 open/에 적는다.
+   같은 update에서 b/<열쇠>/open에 때를 찍어야 규칙이 받아 준다. 열쇠를 모르면 그 자리를 짚을 수 없다. gate는 지금 쓰는 열쇠이고 아무도 읽지 못한다 */
+let Guest=null,guestLoading=null,openTimer=0,openLast='',openMirror=null,guestSeats=null,guestSkew=0,guestTimer=0;
+const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=20261231').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
+const openPost=up=>FB.post(TOP(),{gate:KEY,[`b/${KEY}/open`]:FB.stamp(),...Object.fromEntries(Object.entries(up).map(([p,v])=>['open/'+p,v]))});
+const guestsNow=()=>Guest&&guestSeats?Guest.visitors(guestSeats,Date.now()+guestSkew):{};
+/* 놀이터에서 저장한 것(at/…, looks/…)을 밖에도 적는다 */
+function openPlay(up){if(!KEY||!FB.post)return;loadGuest().then(()=>{openMirror??=Guest.createMirror({post:up=>openPost(Object.fromEntries(Object.entries(up).map(([p,v])=>['play/'+p,v]))),live:()=>Object.keys(guestsNow()).length>0});openMirror.put(up);}).catch(()=>{});}
+/* 여러 부원의 화면이 한꺼번에 적지 않게 저마다 다른 만큼 기다린다. 먼저 적은 것이 있으면 읽어 보고 그만둔다 */
+function openSoon(node){if(node)came.add(node);if(!KEY||!FB.post)return;clearTimeout(openTimer);openTimer=setTimeout(openNow,1500+Math.random()*3000);}
+async function openNow(){
+  if(!['index','members','events','board',...livePids().flatMap(p=>['config','schedule'].map(n=>p+'/'+n))].every(k=>came.has(k)))return;   // 덜 온 채로 적으면 동방이 빈 것처럼 보인다
+  if(writing()){openSoon();return;}
+  try{
+    await loadGuest();const who=Guest.openWho(state.members),club=Guest.openClub(clubSlots(),Date.now()),sum=JSON.stringify([who,club]);if(sum===openLast)return;
+    const [a,b]=(await Promise.all([FB.look(TOP('open/who')),FB.look(TOP('open/club'))])).map(s=>s.val()),up={...(JSON.stringify(Guest.openWho(state.members))===JSON.stringify(sortKeys(a))?{}:{who}),...(b===club?{}:{club})};
+    if(Object.keys(up).length)await openPost(up);openLast=sum;
+  }catch(e){console.warn('open copy skipped',e?.code||e);}   // 사본을 못 적어도 부원의 화면에는 아무 일도 없다. 다음에 바뀌거나 다시 열 때 또 적는다
+}
+const sortKeys=o=>Object.fromEntries(Object.keys(o||{}).sort().map(k=>[k,o[k]]));
+/* 놀이터를 열 때 한 번, 밖의 사본이 어긋나 있으면 맞춘다 */
+async function openCheck(){try{await loadGuest();const there=(await FB.look(TOP('open/play'))).val(),up=Guest.diffPlay(state.play,state.members,there);if(Object.keys(up).length)openPlay(up);}catch(e){console.warn('open copy skipped',e?.code||e);}}
+
+/* ---- 게스트의 화면 ---- */
+let Visit=null,visiting=null;
+const openRead=p=>fetch(`${firebaseConfig.databaseURL}/${p}.json`,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r.json();});
+async function guestLink(){
+  if(await initFirebase()!=='ok')throw new Error('sdk');
+  return {on:(p,fn,no)=>FB.onValue(TOP(p),s=>fn(s.val()),e=>{console.error('open read failed',e?.code);no?.(e);}),set:(p,v)=>FB.send(TOP(p),v),last:(p,v)=>FB.onDisconnect(TOP(p)).set(v).catch(()=>{}),stamp:FB.stamp(),sleep:FB.sleep,wake:FB.wake};
+}
+const guestBest=()=>{try{return JSON.parse(playPref('best')||'{}')||{};}catch{return {};}},GUEST_SEND={show:v=>Visit.cue(v),hit:v=>Visit.rap(v)};
+function guestStage(el){
+  visiting??=Promise.all([import('./play-ui.js?v=20261231'),loadGuest()]).then(([ui])=>{
+    Play=ui.createStage({guest:true,touch:coarse,send:(path,text)=>(GUEST_SEND[path.split('/')[0]]||Visit.move)(text),say(){},redraw(){},away(){},pref:playPref,nameOf:()=>'',club:now=>Guest.clubAt(Visit.club,now,k=>k)});
+    const show=o=>{Visit.club=o.club;Visit.play=o;if(!Play.root)return;Play.update({...o,names:Object.fromEntries(Object.keys(o.who).map(mid=>[mid,''])),parts:Object.fromEntries(Object.entries(o.who).map(([mid,k])=>[mid,CLUB_PART[k]||'']))});if(o.note!=='wait'||Object.keys(o.who).length)Play.bug.feed({now:o.bug.now?{w:o.bug.now,m:'member'}:null,n:{[o.me]:Number(playPref('bugs'))||0}},o.crush);};
+    Play.bug.save=up=>Visit.squash(up.now.w).then(()=>playPref('bugs',String((Number(playPref('bugs'))||0)+1)));
+    Visit=Guest.createGuest({read:openRead,link:guestLink,show,ring:(l,from)=>Play.hits(l,from),hidden:()=>document.hidden});document.addEventListener('visibilitychange',Visit.seen);const box=$('playBox');if(box)Play.mount(box);Visit.feed();Visit.start();
+  }).catch(e=>{console.error('play load failed',e);visiting=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});
+  if(Play&&Play.root!==el){Play.mount(el);Visit?.feed();}
+}
 /* 연결 상태 감시 — 최초 연결 후 끊기면 배너 표시, 복구 시 제거 */
 let _wasConnected=false,_netTimer=null;
 function watchConnection(){
@@ -989,7 +1032,7 @@ function watchConnection(){
 
 function subscribeIndex(){
   FB.onValue(R('projectIndex'),s=>{ state.index=s.val()||{};
-    lsSet('talendarKey',KEY);
+    lsSet('talendarKey',KEY);openSoon('index');
     syncAllScheduleSubs();
     if(state.screen==='landing') render(); },
   e=>{console.error('index read failed',e?.code);if(/denied/i.test(e?.code+' '+e?.message))keyDenied();});
@@ -2064,14 +2107,14 @@ function viewFbError(){
     <div class="note">미리보기 환경에서는 외부 연결이 막혀 이 화면이 보일 수 있습니다. 실제 GitHub Pages 배포본에서는 정상 작동합니다.</div>
   </div>`;
 }
-/* 열쇠 없이 들어온 사람이 보는 화면. 안에 무엇이 있는지는 적지 않는다 */
+/* 링크를 물어보는 화면. 게스트가 부원이라며 들어오려 하거나, 열쇠 없이 프로젝트 주소를 열거나, 옛 링크를 눌렀을 때 나온다 */
 function viewGate(){
   const old=state.gate==='old';
   return `<div class="gate"><h1>${old?'이 링크는 이제 쓰지 않습니다':'링크로 들어와 주세요'}</h1>
     <p>${old?'단톡방에 새로 올라온 링크를 눌러 주세요.':'단톡방에 올라온 링크를 누르면 바로 열립니다.'}</p>
     <label for="keyText">복사해 둔 링크가 있으면</label>
     <div class="gate-in"><input type="text" id="keyText" inputmode="url" enterkeyhint="go" placeholder="여기에 붙여 넣기" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="keyNo"><button type="button" class="btn" data-act="usekey">열기</button></div>
-    <p class="gate-no" id="keyNo" role="alert" hidden>맞는 링크가 아닙니다. 단톡방의 링크를 통째로 복사해 주세요.</p></div>`;
+    <p class="gate-no" id="keyNo" role="alert" hidden>맞는 링크가 아닙니다. 단톡방의 링크를 통째로 복사해 주세요.</p><p class="gate-look"><button type="button" class="linkish" data-act="lookin">링크 없이 놀이터 구경하기</button></p></div>`;
 }
 function viewMissing(){
   return `<div class="card"><div class="hero">프로젝트를 찾을 수 없습니다</div>
@@ -2107,7 +2150,7 @@ const BOARD_SH=9, BOARD_EH=BOARD_SH+24, BOARD_SM=30;   // 9:00 ~ 다음날 9:00,
 const bdTimes=()=>timeList(BOARD_SH,BOARD_EH,BOARD_SM);
 let _bdRenderTimer=null;
 function subscribeRoomBoard(){
-  FB.onValue(R('roomBoard'),s=>{ state.roomBoardData=s.val()||{};
+  FB.onValue(R('roomBoard'),s=>{ state.roomBoardData=s.val()||{};openSoon('board');
     clearTimeout(_bdRenderTimer);   // 연속 에코를 한 번의 렌더로 합침
     _bdRenderTimer=setTimeout(()=>{ if(state.screen==='landing'||state.screen==='project') render(); },60);
   });
@@ -2694,7 +2737,7 @@ function syncAllScheduleSubs(){
   wanted.forEach(pid=>{
     if(_allScheduleSubs[pid]) return;
     state.allSched[pid]={config:null,schedule:{}};
-    const listen=(node,read)=>FB.onValue(R('projects/'+pid+'/'+node),s=>{if(!state.allSched[pid])return;state.allSched[pid][node]=read(s.val());allSchedulesChanged();});
+    const listen=(node,read)=>FB.onValue(R('projects/'+pid+'/'+node),s=>{if(!state.allSched[pid])return;state.allSched[pid][node]=read(s.val());openSoon(pid+'/'+node);allSchedulesChanged();});
     _allScheduleSubs[pid]=[listen('config',v=>v),listen('schedule',normalizeSchedule),listen('done',v=>v||{}),listen('ignored',v=>v||{})];
   });
   allSchedulesChanged();
@@ -2771,34 +2814,42 @@ function viewHelp(){
     <h3>일정 추가</h3><ul><li><b>일정 추가</b>를 누르거나 시간표의 빈 곳을 ${w?'끌면':'누르면'} 창이 열립니다. 이름을 적고 참여 인원을 고르면 끝입니다.</li><li>이름 칸에 곡 이름을 치면 그 프로젝트의 합주로 들어갑니다. ‘개인 연습’이라고 치면 동방 사용표에 적힙니다.</li><li>고른 사람 중에 다른 일정이 있거나 안 된다고 적은 사람이 있으면 바로 보여 줍니다.</li></ul>
     <h3>합주 배정</h3><ul><li>프로젝트의 <b>배정</b>에는 모든 곡의 되는 시간이 곡마다 한 줄씩 색으로 보입니다. ${w?'누르면 거기부터 곡 길이만큼, 끌면 끈 만큼 잡힙니다.':'누르면 그 곡의 자리만 크게 보이고, 길게 눌러 끌면 끈 만큼 잡힙니다.'}</li><li><b>한 곡씩</b>으로 바꾸면 곡을 ${drag} 놓습니다. 집으면 <b>초록</b>은 전원 되는 자리, <b>노랑</b>은 한 명이 빠지는 자리입니다. 곡을 누른 다음 자리를 눌러도 됩니다. 마지막에 쓴 보기로 열립니다.</li><li>놓은 합주도 끌어서 옮길 수 있습니다. 시간표 밖에 놓으면 내려갑니다.</li><li>다른 프로젝트의 합주는 회색으로 보이고, 동방이 겹치거나 같은 사람이 겹치면 놓이지 않습니다.</li><li>꼭 와야 하는 사람이 아니면 <b>보기</b>에서 계산에서 뺄 수 있습니다.</li></ul>
     <h3>안 되는 시간 적기</h3><ul><li><b>내 시간</b>에서 ${drag} 칠합니다. 한 번 적으면 모든 프로젝트와 일정에 같이 쓰입니다.</li><li>‘매주’면 보고 있는 주부터 반년 동안 매주 같은 요일에 적히고, ‘이 주만’이면 그 주에만 적힙니다.</li><li><b>가능 현황</b>에는 곡마다 그 시간에 안 되는 사람의 이름이 나옵니다. <b>초록</b>은 모두 되는 시간입니다.</li></ul>
-    <h3>놀이터</h3><ul><li><b>꾸미기</b>에서 내 캐릭터를 만듭니다. 템플릿을 고르고, 머리와 옷과 악기를 바꾸고, 점을 직접 찍을 수도 있습니다. 한 사람에 하나입니다.</li><li>${w?'방향키로 걷고, 캐릭터와 소품은 마우스로 끌어 옮깁니다. 동작과 효과는 단추에 적힌 자판으로도 됩니다.':'바닥을 누르면 걸어가고, 캐릭터와 소품은 끌어서 옮깁니다.'}</li><li><b>동방</b>에는 지금 동방에 일정이 있는 사람이 들어와 있습니다. 합주면 같이 연주하고, 개인 연습이면 혼자 연습하고, 끝나면 나갑니다. 일정이 없어도 놀러 가서 움직이면 내 캐릭터가 들어가고, 한동안 가만히 있으면 무대로 돌아옵니다.</li><li>무대에서 <b>연주</b>하면 악기마다 소리가 더해지고 관객이 모여듭니다. 색이 있는 캐릭터는 부원이고, 흑백은 관객입니다.</li><li><b>월 오브 데스</b>와 <b>모쉬핏</b>은 무대 밑에 있는 모두가 같이 하고, 그동안 어울리는 음악이 나옵니다. <b>슬램</b>에 부딪힌 사람은 튕겨 나갑니다.</li><li><b>만들기</b>에서 소품, 악기, 곡을 만들면 모두가 쓸 수 있습니다. <b>리듬 게임</b>은 쉬움에서 록의 신까지 열 단계이고, 기록은 곡마다 순위로 남습니다.</li></ul>
-    <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
+    <h3>놀이터</h3><ul><li>명부에 있는 사람은 모두 캐릭터가 있고, <b>설정</b>에 적힌 세션의 악기를 들고 있습니다. <b>꾸미기</b>에서 템플릿을 고르고, 머리와 옷과 악기를 바꾸고, 점을 직접 찍을 수도 있습니다.</li><li>${w?'방향키로 걷고, 캐릭터와 소품은 마우스로 끌어 옮깁니다. 무대 양옆의 <b>동방</b> 표지판을 누르거나 그쪽으로 계속 걸으면 동방이고, 동방의 문으로 나오면 무대입니다. 동작과 효과는 단추에 적힌 자판으로도 됩니다.':'바닥을 누르면 걸어가고, 캐릭터와 소품은 끌어서 옮깁니다. 무대 양옆의 <b>동방</b> 표지판을 누르면 동방으로 가고, 동방의 문을 누르면 무대로 나옵니다.'}</li><li><b>동방</b>에는 지금 동방에 일정이 있는 사람이 들어와 있습니다. 합주면 같이 연주하고, 개인 연습이면 혼자 연습하고, 끝나면 나갑니다. 일정이 없어도 놀러 가서 움직이면 내 캐릭터가 들어가고, 한동안 가만히 있으면 무대로 돌아옵니다. 가끔 바퀴벌레가 나오는데, 누르거나 밟으면 잡습니다.</li><li>동방의 악기를 누르면 내 캐릭터가 걸어가서 연주합니다. 연주하는 동안 나오는 건반${w?'이나 숫자 자판으로':'을 누르면'} 직접 칠 수 있고, 같이 보고 있는 사람에게도 바로 들립니다. 검은 건반은 샵이고${w?'(숫자와 Shift)':''}, 점이 있는 건반은 지금 곡에 어울리는 음입니다.</li><li>무대에서 <b>연주</b>하면 악기마다 소리가 더해지고 관객이 모여듭니다. 색이 있는 캐릭터는 부원이고, 흑백은 관객입니다.</li><li><b>월 오브 데스</b>와 <b>모쉬핏</b>은 무대 밑에 있는 모두가 같이 하고, 그동안 어울리는 음악이 나옵니다. <b>슬램</b>에 부딪힌 사람은 튕겨 나갑니다.</li><li><b>만들기</b>에서 소품, 악기, 곡을 만들면 모두가 쓸 수 있습니다. <b>리듬 게임</b>은 쉬움에서 록의 신까지 열 단계이고, 기록은 곡마다 순위로 남습니다.</li></ul>
+    <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>링크가 없는 사람에게는 이름 없는 놀이터만 보입니다. 게스트 캐릭터로 무대와 동방을 돌아다니고, 악기와 모쉬핏과 리듬 게임도 할 수 있지만, 부원의 것은 바꾸지 못합니다. <a class="linkish" href="?guest">게스트 화면 보기</a></li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
     <h3>자판</h3><ul><li><kbd>/</kbd> 곡, 이름, 날짜 찾기. <kbd>${typeof navigator!=='undefined'&&/Mac/.test(navigator.platform||'')?'⌘':'Ctrl'} Z</kbd> 되돌리기. <kbd>Esc</kbd> 닫기</li></ul>
   </div></div></div>`;
 }
 
 /* ================= 놀이터 =================
    그림과 움직임은 play-*.js가 맡고, 여기서는 데이터를 주고받는다. 탭을 처음 열 때 불러온다 */
-let PlayUI=null,Play=null,playLoading=null,playOff=[],playFailed=0;
-const PLAY_HTML='<section class="main col play" id="play"><div class="empty" role="status">놀이터를 여는 중…</div></section>',PLAY_PARTS=['looks','at','say','art','put','show','best'];
+let openChecked=false,PlayUI=null,Play=null,playLoading=null,playOff=[],playFailed=0;
+// id가 주소의 #play와 같으면 브라우저가 거기로 스크롤해서 폰에서 윗단추가 가려진다
+const PLAY_HTML='<section class="main col play" id="playBox"><div class="empty" role="status">놀이터를 여는 중…</div></section>',PLAY_PARTS=['looks','at','say','art','put','show','best'];
+PLAY_PARTS.push('bug');   // 동방의 바퀴벌레를 누가 잡았나
 const playMe=()=>{const mid=midOf(state.who?.key);return state.members[mid]?mid:'';},playPref=(k,v)=>v===undefined?lsGet('play_'+k):lsSet('play_'+k,v);
 function viewPlay(){
   if(!state.playPick||playMe())return PLAY_HTML;
-  return askName('playwho',membersSorted().map(mid=>({key:'#'+mid,name:memberName(mid),sub:memberSub(mid)})),'명부에 없는 이름입니다. <button type="button" class="linkish" data-act="hometab" data-tab="members">설정</button>에서 넣을 수 있습니다.','캐릭터는 한 사람에 하나입니다. 이름을 고르면 바로 만들 수 있습니다.');
+  return askName('playwho',membersSorted().map(mid=>({key:'#'+mid,name:memberName(mid),sub:memberSub(mid)})),'명부에 없는 이름입니다. <button type="button" class="linkish" data-act="hometab" data-tab="members">설정</button>에서 넣을 수 있습니다.','모두의 캐릭터가 이미 놀이터에 있습니다. 이름을 고르면 내 캐릭터를 움직일 수 있습니다.');
 }
 function syncPlay(){
-  const el=$('play');if(!el){closePlay();return;}
+  const el=$('playBox');if(!el){closePlay();return;}
+  if(GUEST){guestStage(el);return;}
   if(!fbReady)return;
-  if(!PlayUI){playLoading??=import('./play-ui.js?v=20261230').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('play');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
-  Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>FB.send(R('play/'+path),text).catch(playErr),say:(mid,text)=>FB.set(R('play/say/'+mid),text?{text,ts:Date.now()}:null).catch(wErr),
+  if(!PlayUI){playLoading??=import('./play-ui.js?v=20261231').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
+  Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>{FB.send(R('play/'+path),text).catch(playErr);openPlay({[path]:text});},say:(mid,text)=>FB.set(R('play/say/'+mid),text?{text,ts:Date.now()}:null).catch(wErr),
     pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub});
+  const first=!playOff.length;
+  Play.bug.save??=up=>FB.update(R('play/bug'),up).then(()=>openPlay({'bug/now':up.now}));   // 먼저 잡은 사람이 있으면 규칙이 거절한다. 그때는 알리지 않고 그 사람의 이름을 보여 준다
+  if(first)Play.bug.feed(state.play.bug=null);   // 다시 받기 시작하면, 자리를 비운 사이에 잡힌 것을 방금 잡힌 것처럼 알리지 않는다
   if(!playOff.length)playOff=PLAY_PARTS.map(k=>FB.onValue(R('play/'+k),s=>{state.play[k]=s.val()||{};state.play.came[k]=true;feedPlay(k);},e=>{console.error('play read failed',e);state.play.came[k]=true;feedPlay(k);}));
   try{if(Play.root!==el)Play.mount(el);feedPlay();}catch(e){console.error('play failed',e);}   // 무대가 잘못되어도 시간표와 창은 그대로 그려져야 한다
+  if(first)playOff.push(FB.onValue(R('play/hit'),s=>Play?.hits(s.val()||{}),e=>console.error('play hit read failed',e)),FB.onValue(TOP('guest'),s=>{guestSeats=s.val()||{};if(Guest)Play?.hits(Guest.raps(guestSeats),'guest');guestTimer||=setTimeout(()=>{guestTimer=0;loadGuest().then(()=>feedPlay('at'),()=>{});},120);},()=>{}),FB.onValue(R('.info/serverTimeOffset'),s=>{guestSkew=Number(s.val())||0;}),(t=>()=>clearInterval(t))(setInterval(()=>{if(guestSeats)feedPlay('at');},60e3)));   // 손으로 친 음은 칠 때마다 온다. 무대 전체를 다시 살피지 않고 바로 넘긴다
 }
 /* 자리와 모습이 다 들어온 다음에 세운다. 모습부터 세우면 모두가 제자리까지 걸어가는 것처럼 보인다 */
 function feedPlay(k=''){
   if(!Play?.root||!state.clubIn||!PLAY_PARTS.every(k=>state.play.came[k]))return;
-  Play.update({...state.play,me:playMe(),names:Object.fromEntries(Object.keys(state.members).map(mid=>[mid,memberName(mid)])),next:playNext()});
+  const all=read=>Object.fromEntries(Object.keys(state.members).map(mid=>[mid,read(mid)]));Play.update({...state.play,me:playMe(),names:all(memberName),parts:all(playDesk.part),visitors:guestsNow(),cue:Guest?.cueOf(guestSeats,Date.now()+guestSkew)||'',next:playNext()});Play.bug.feed(state.play.bug,Guest?.crushOf(guestSeats));if(!openChecked){openChecked=true;openCheck();}
+  if(k==='bug')return;
   if(state.playBox&&k&&k!=='at'&&k!=='say')playTool()?.refresh();   // 누가 걷기만 해도 열어 둔 창을 새로 그리지는 않는다
 }
 /* 전광판에 흘리는 글: 앞으로 잡힌 합주 세 개 */
@@ -2806,16 +2857,22 @@ function playNext(){
   const now=Date.now(),l=busyAll().filter(o=>o.e>now&&o.kind!=='event').slice(0,3);
   return l.length?l.map(o=>`${o.s<=now?'지금':`${dayWord(fmtDate(new Date(o.s)))} ${aggHM(o.s)}`} ${itemName2(o)}`).join('   /   '):'';
 }
-/* 지금 동방에 있는 사람들. 동방에 잡힌 합주와 일정, 동방 사용표의 개인 연습에서 찾는다. ended는 방금 끝난 사람이 끝난 때 */
 const CLUB_PART={d:'drum',g:'guitar',b:'bass',k:'keys',v:'mic'};
-function playClub(now){
-  const list=new Map(),ended={},on=[],board=[],today=fmtDate(new Date(now)),idOf=k=>midOf(k)||'n:'+k;let next=null;
+/* 동방에 잡힌 합주와 일정, 동방 사용표의 개인 연습. who는 거기 오는 사람, act는 와서 하는 일 */
+function clubPlan(){
   const all=[...busyAll().filter(o=>!o.ext).map(o=>({s:o.s,e:o.e,o,name:itemName2(o),solo:false})),...practiceBlocks().map(p=>({s:p.abs,e:p.absEnd,p,name:p.names.join(', ')+(p.names.every(n=>midOf(personKey(n)))?' 연습':''),solo:true}))];
   const who=x=>x.p?x.p.names.map(name=>({key:personKey(name),name,part:CLUB_PART[x.p.col]})):x.o.kind==='event'?x.o.memberKeys.filter(key=>state.members[midOf(key)]).map(key=>({key,name:memberName(midOf(key))})):rehearsalPeople(x.o.pid,x.o.sid);
+  return {all,who,act:x=>x.o?.kind==='event'&&!/연습|합주|공연|리허설|잼/.test(x.name)?'sit':'play'};
+}
+/* 게스트에게 보이는 사본에 적을 것: 언제부터 언제까지 어느 파트의 누가 있나 */
+function clubSlots(){const {all,who,act}=clubPlan();return all.map(x=>({s:x.s,e:x.e,act:act(x),people:who(x).map(p=>({mid:midOf(p.key)&&state.members[midOf(p.key)]?midOf(p.key):'',part:p.part||CLUB_PART[state.members[midOf(p.key)]?.part]||''}))}));}
+/* 지금 동방에 있는 사람들. 동방에 잡힌 합주와 일정, 동방 사용표의 개인 연습에서 찾는다. ended는 방금 끝난 사람이 끝난 때 */
+function playClub(now){
+  const list=new Map(),ended={},on=[],board=[],today=fmtDate(new Date(now)),idOf=k=>midOf(k)||'n:'+k,{all,who,act:actOf}=clubPlan();let next=null;
   for(const x of all.sort((a,b)=>a.s-b.s||a.solo-b.solo)){
     if(x.e<=now){if(now-x.e<1800000)who(x).forEach(p=>{ended[idOf(p.key)]=x.e;});continue;}
     const live=x.s<=now,day=fmtDate(new Date(x.s));if(live||day===today)board.push({at:aggHM(x.s),name:x.name,now:live});if(!live){next??=x;if(day>today)break;continue;}
-    on.push(x);const act=x.o?.kind==='event'&&!/연습|합주|공연|리허설|잼/.test(x.name)?'sit':'play';
+    on.push(x);const act=actOf(x);
     for(const p of who(x)){const id=idOf(p.key),mid=midOf(p.key);if(p.key&&!list.has(id))list.set(id,{id,name:mid?memberName(mid):p.name,part:p.part||CLUB_PART[state.members[mid]?.part]||'',act,s:x.s});}
   }
   const [x]=on,reh=on.find(x=>x.o&&x.o.kind!=='event');
@@ -2823,10 +2880,13 @@ function playClub(now){
 }
 function closePlay(){if(Play?.root)Play.unmount();playOff.forEach(f=>f());playOff=[];}
 /* 꾸미기, 만들기, 게임 창. 안쪽은 play-make.js와 play-game.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
-const PLAY_LOAD={make:()=>import('./play-make.js?v=20261230').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=20261230').then(m=>m.createGame(playDesk))},playTools={},playWait={};
+const PLAY_LOAD={make:()=>import('./play-make.js?v=20261231').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=20261231').then(m=>m.createGame(GUEST?guestDesk:playDesk))},playTools={},playWait={};
 const playKind=()=>state.playBox?.view==='game'?'game':'make',playTool=()=>playTools[playKind()];
-const playDesk={me:playMe,part:mid=>({d:'drum',g:'guitar',b:'bass',k:'keys',v:'mic'}[state.members[mid]?.part]||''),nameOf:mid=>state.members[mid]?memberName(mid):'',get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
+const playDesk={me:playMe,part:mid=>CLUB_PART[state.members[mid]?.part]||'',nameOf:mid=>state.members[mid]?memberName(mid):'',get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
   title(t,back){$('plBoxT').textContent=t;$('plBack').hidden=!back;},close:closePlayBox,needMe(){const mid=playMe();playTool()?.unmount();state.playBox=null;if(!mid)state.playPick=true;again();if(mid)openPlayEdit();}};
+/* 게스트의 게임. 부원의 것과 같고, 최고 기록은 이 기기에만 남는다 */
+const guestDesk=Object.assign(Object.create(playDesk),{me:()=>'me',part:()=>'',nameOf:mid=>mid==='me'?'나':'',look:()=>Play?.look,data:()=>({looks:{},show:{},...Visit?.play,best:Object.fromEntries(Object.entries(guestBest()).map(([id,v])=>[id,{me:v}]))}),
+  async save(up){const best=guestBest();for(const [p,v] of Object.entries(up)){const id=/^best\/([a-z0-9_]+)\/me$/.exec(p)?.[1];if(id)best[id]=v;}playPref('best',JSON.stringify(best));return true;}});
 function openPlayBox(box){
   state.playBox=box;state.playPick=false;again();const k=playKind();
   playWait[k]??=PLAY_LOAD[k]().then(t=>{playTools[k]=t;}).catch(e=>{console.error('play window failed',e);playWait[k]=null;const el=$('plBox');if(el)el.innerHTML='<p class="empty">창을 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.</p>';});
@@ -2849,7 +2909,8 @@ const playAt=p=>{let v=state.play;for(const k of p.split('/'))v=v?.[k];return v?
 async function playSave(up,message){
   const was=Object.fromEntries(Object.keys(up).map(p=>[p,playAt(p)])),mine=Object.fromEntries(Object.entries(up).filter(([p])=>/^(looks|art)\//.test(p)));
   try{await FB.update(R('play'),up);}catch(e){wErr(e);return false;}
-  if(message)done(message,async()=>{if(!untouched(mine,playAt))return leftAlone();try{await FB.update(R('play'),was);toast('되돌렸습니다');}catch(e){wErr(e);}});
+  openPlay(up);
+  if(message)done(message,async()=>{if(!untouched(mine,playAt))return leftAlone();try{await FB.update(R('play'),was);openPlay(was);toast('되돌렸습니다');}catch(e){wErr(e);}});
   return true;
 }
 /* 소품을 무대에 놓거나 치운다 */
@@ -2862,8 +2923,8 @@ function playErr(e){if(Date.now()-playFailed>9000)wErr(e);playFailed=Date.now();
 /* ================= 명부 · 일정 저장 ================= */
 function subscribeClub(){
   const fail=e=>{console.error('club read failed',e);state.clubError=true;render();};
-  FB.onValue(R('members'),s=>{state.members=s.val()||{};state.clubError=false;state.clubIn=true;rosterChanged();syncWho();if(state.pid&&state.config)autoMe();if(state.pick?.kind==='reh')state.pick.people=rehearsalPeople(state.pick.pid,state.pick.sid);watchAway();render();},fail);
-  FB.onValue(R('events'),s=>{state.events=s.val()||{};referenceInvalidate();render();},fail);
+  FB.onValue(R('members'),s=>{state.members=s.val()||{};state.clubError=false;state.clubIn=true;openSoon('members');rosterChanged();syncWho();if(state.pid&&state.config)autoMe();if(state.pick?.kind==='reh')state.pick.people=rehearsalPeople(state.pick.pid,state.pick.sid);watchAway();render();},fail);
+  FB.onValue(R('events'),s=>{state.events=s.val()||{};openSoon('events');referenceInvalidate();render();},fail);
   FB.onValue(R('gens'),s=>{state.gens=s.val()||{};state.gensError=false;if(state.homeTab==='members')render();},e=>{console.error('gens read failed',e);state.gensError=true;if(state.screen==='landing')render();});
 }
 const putLocal=(root,id,value)=>{root[id]=value;if(value===null)delete root[id];};
@@ -2920,6 +2981,8 @@ async function playOf(mid){
   const read=async p=>(await FB.get(R('play/'+p)))?.val?.()??null,[look,at,say,best]=await Promise.all(['looks/'+mid,'at/'+mid,'say/'+mid,'best'].map(read)),out={};
   for(const [k,v] of [['looks',look],['at',at],['say',say]])if(v)out[`play/${k}/${mid}`]=v;
   for(const id in best||{})if(best[id]?.[mid])out[`play/best/${id}/${mid}`]=best[id][mid];
+  const hit=await read('hit/'+mid);if(hit)out['play/hit/'+mid]=hit;
+  const bugs=await read('bug/n/'+mid);if(bugs)out['play/bug/n/'+mid]=bugs;
   return out;
 }
 async function deleteMember(mid){
@@ -2929,7 +2992,8 @@ async function deleteMember(mid){
   putLocal(state.members,mid,null);evs.forEach(e=>{state.events[e]={...state.events[e],people:{...state.events[e].people}};delete state.events[e].people[mid];});
   state.memberEdit=null;rosterChanged();render();let away={},play={};
   try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;play=await playOf(mid);Object.keys(play).forEach(p=>{updates[p]=null;});await FB.update(R(),updates);}catch(e){wErr(e);return;}
-  done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away,...play};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}});
+  const shut=['looks','at','hit'].map(k=>[`${k}/${mid}`,play[`play/${k}/${mid}`]??null]);openPlay(Object.fromEntries(shut.map(([p])=>[p,null])));
+  done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away,...play};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);openPlay(Object.fromEntries(shut));state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}});
 }
 /* 해가 바뀌면 한 번에: 실기수는 OB로, 연습기수는 실기수로 */
 let promotedAt=0;
@@ -3485,7 +3549,7 @@ const whoSelect=cls=>`<select data-act="setwho" class="${cls}" aria-label="내 �
    머리띠는 누가 무엇을 고칠 때마다 새로 그려진다. 떠난 때를 기억해 두고 거기서부터 이어 가게 해서, 다시 걸어오지 않는다 */
 const NEW_LAST='2027-01-31',newWord=l=>`<span class="nw-w">${[...l].map((c,i)=>`<i style="--i:${i}">${c}</i>`).join('')}</span><i class="nw" aria-hidden="true"><u></u><b></b></i>`;let newAt;
 function newTime(on){
-  const seen=playPref('seen');if(on&&!seen)playPref('seen','1');if(on||seen||fmtDate(new Date())>NEW_LAST)return '';
+  const seen=playPref('seen');if(on&&!seen)playPref('seen','1');if(on||seen||PlayUI||fmtDate(new Date())>NEW_LAST)return '';   // 저장이 막힌 브라우저에서도 한 번 열었으면(PlayUI) 다시 나오지 않는다
   const now=document.timeline?.currentTime||0;
   if(newAt===undefined){const day=fmtDate(new Date());newAt=playPref('came')===day?-1e6:now+400;playPref('came',day);}   // 걸어오는 것은 하루에 한 번이고, 그 뒤에 열면 벌써 와서 서 있다
   return Math.round(newAt-now)+'ms';
@@ -3496,6 +3560,10 @@ function renderHeader(){
   const brand='<button type="button" class="brand" data-act="home" aria-label="홈으로 이동">TALENDAR<span class="dot">.</span></button>',back='<button type="button" class="backlink" data-act="home">‹ 전체 시간표</button>';
   const c=state.config,nm=project?esc(c.name||'프로젝트'):'';
   const ready=state.screen==='landing'||state.screen==='project';
+  if(state.screen==='guest'){
+    const enter=`<button type="button" class="${w?'linkish':'btn ghost sm'}" data-act="enter">${asGuest()&&keyIn(lsGet('talendarKey'))?'부원 화면으로':w?'부원이면 링크 넣기':'링크 넣기'}</button>`;
+    $('hbar').innerHTML=w?`${brand}<div><p>게스트로 보는 중입니다.</p><p style="margin-top:6px">${enter}</p></div>`:`${brand}<span class="sub">게스트</span><span class="sp"></span>${enter}`;return;
+  }
   if(!ready){$('hbar').innerHTML=brand;return;}
   if(!w){
     $('hbar').innerHTML=(project?`<button type="button" class="sq" data-act="home" aria-label="전체 시간표로">‹</button><span class="pjn" title="${nm}">${nm}</span><button type="button" class="btn ghost sm" data-act="copylink">초대 링크</button>`:`${brand}<span class="sp"></span>${whoSelect('m-who')}`)+`<button type="button" class="sq" data-act="find" aria-label="찾기" style="font-size:16px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button><button type="button" class="sq" data-act="help" aria-label="사용 방법" style="font-size:17px;font-weight:650">?</button><nav class="m-tabs" aria-label="${project?'프로젝트':'홈'} 화면">${tabs}</nav>`;
@@ -3520,7 +3588,7 @@ function syncHash(){
   const h=state.screen==='landing'?homeHash():state.screen==='project'&&state.config&&state.tab?'#'+state.tab:'';if(h!==location.hash&&h.length>1&&!h.endsWith('/undefined')&&!h.endsWith('/'))history.replaceState(history.state,'',location.pathname+location.search+h);
 }
 /* 창이 열리면 방문 기록을 한 칸 쌓는다. 폰의 뒤로 가기가 앱을 나가지 않고 그 창부터 닫고, 창을 직접 닫으면 그 칸을 도로 걷는다 */
-let leaving=false,layered=false,layerBack=0,skipPop=false,autoBack=0,popWait=0,nextEntry='';
+let gateFrom=false,leaving=false,layered=false,layerBack=0,skipPop=false,autoBack=0,popWait=0,nextEntry='';
 /* 칸을 걷으라고 한 뒤 다 걷힐 때까지(skipPop)는 새 칸을 쌓지 않는다. 그 몇 밀리초 사이에 쌓으면 사파리는 미리 정해 둔 칸으로 가 버려,
    다음에 창을 닫을 때 앱을 아예 나가게 된다. 그동안 바뀐 것은 다 걷힌 뒤에 쌓는다 */
 function pushEntry(hash){const url=location.pathname+location.search+hash;if(skipPop)nextEntry=url;else history.pushState(null,'',url);}
@@ -3539,6 +3607,7 @@ function syncLayer(){
   if(layered)layerBack=setTimeout(()=>{if(!layered||layerOpen())return;layered=false;walkBack();},60);   // 바로 다른 화면으로 옮겨 가는 중이면 걷지 않는다
 }
 function onPopState(){
+  if(gateFrom){gateFrom=false;state.screen='guest';doRender();return;}   // 링크를 넣는 화면에서 뒤로 가면 놀이터다
   showKey();   // 열쇠를 받기 전에 쌓인 칸으로 돌아왔을 수 있다
   clearTimeout(autoBack);
   if(skipPop||layered)autoBack=setTimeout(()=>{if(!layered)history.scrollRestoration='auto';},600);   // 창만 닫힌 것이면 보던 자리에 그대로 둔다. 사파리는 이 함수가 끝난 뒤에 옛 스크롤 자리를 되살린다
@@ -5169,6 +5238,7 @@ function renderBody(){
   else if(state.screen==='no-config')html=`<section class="main">${viewNoConfig()}</section>`;
   else if(state.screen==='fb-error')html=`<section class="main">${viewFbError()}</section>`;
   else if(state.screen==='gate')html=`<section class="main">${viewGate()}</section>`;
+  else if(state.screen==='guest')html=PLAY_HTML;
   else if(state.screen==='landing')html=viewLanding();
   else if(state.screen==='project'){
     if(state.projectLoading)html=emptyMain('프로젝트를 불러오는 중…');
@@ -5180,7 +5250,7 @@ function renderBody(){
     else html=viewResults();
   }
   const composer=$('wb-composer');
-  if(!(html===PLAY_HTML&&$('play')))$('screen-content').innerHTML=html;   // 놀이터는 스스로 그린다. 다른 것이 바뀌었다고 무대를 새로 만들지 않는다
+  if(!(html===PLAY_HTML&&$('playBox')))$('screen-content').innerHTML=html;   // 놀이터는 스스로 그린다. 다른 것이 바뀌었다고 무대를 새로 만들지 않는다
   syncPlay();
   if(composer&&state.whiteboard.composer===renderedWhiteboardComposer&&!forceWhiteboardRefresh)$('wb-composer')?.replaceWith(composer);
   renderedWhiteboardComposer=state.whiteboard.composer;
@@ -5299,13 +5369,14 @@ const CLICK={
   aggtext(){copyScheduleText();},projtext(){copyProjectText();},
   // 프로젝트
   new(){createProject();},open(d){rememberProject(d.pid);leave(place(d.pid));},
-  copylink(){copyProjectLink();},usekey(){const t=$('keyText');if(!openWith(t.value)){$('keyNo').hidden=false;t.focus();}},previewclose(){state.previewMember=null;render();},
+  copylink(){copyProjectLink();},usekey(){const t=$('keyText');if(!openWith(t.value)){$('keyNo').hidden=false;t.focus();}},
+  enter(){const kept=asGuest()&&keyIn(lsGet('talendarKey'));if(kept){leaving=true;location.replace(place('',kept)+'#play');return;}if(GUEST&&state.screen==='guest'){gateFrom=true;history.pushState(null,'');}state.gate='';state.screen='gate';render();$('keyText')?.focus();},lookin(){if(gateFrom)history.back();else if(GUEST){state.screen='guest';render();}else{leaving=true;location.replace(location.pathname+'?guest');}},previewclose(){state.previewMember=null;render();},
   pickweek(d){state.activeWeek=Math.max(0,Number(d.w));state.pop=null;doRender();},
   pickmebtn(d){pickMe(d.uid);},pickmember(d){state.previewMember=d.uid===state.me?null:d.uid;doRender();},
   paintall(d){state.paintAll=d.v==='1';doRender();},toggledone(){toggleDone();},alldone(){tellDone();},
   // 놀이터
   playmake(){if(playMe())openPlayEdit();else{state.playPick=true;doRender();window.scrollTo(0,0);}},playedit(){openPlayEdit();},playshelf(){openPlayBox({view:'shelf'});},playgame(){openPlayBox({view:'game'});},playphoto(){playPhoto(true);},picgather(d){playPhoto(d.v==='1');},piccopy(){copyPicture();},playclose(){closePlayBox();},playback(){playBack();},
-  playwho(d){state.meQ='';state.playPick=false;setWho(d.uid,memberName(midOf(d.uid)));doRender();if(!state.play.looks[playMe()])openPlayEdit();},
+  playwho(d){state.meQ='';state.playPick=false;setWho(d.uid,memberName(midOf(d.uid)));doRender();},
   myweek(d){state.myWeek=Number(d.d)?bdShiftDate(myMonday(),7*Number(d.d)):'';doRender();},pickwho(d){state.meQ='';setWho(d.uid,memberName(midOf(d.uid)));render({refreshModal:true});},
   availrange(d){saveAvailabilityRange(d.mode);},
   resultsmode(d){if(d.v!=='final')lsSet('assignView',d.v);state.resultsMode=d.v;state.pick=state.pop=null;doRender();},
@@ -5423,6 +5494,7 @@ function handleKeys(e){
   const t=e.target,mod=e.metaKey||e.ctrlKey,modal=$('modal-host')?.querySelector('.modal'),typing=/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   if(t.dataset?.ppin&&e.key==='Enter'&&e.isComposing){whenComposed(t,()=>pickerEnter(t.dataset.ppin));return;}
   if(pickerKey(e))return;
+  if(GUEST&&t.id!=='keyText'&&!(state.playBox&&e.key==='Escape'))return;   // 찾기와 되돌리기는 부원의 것이다
   if(e.key==='Escape'){if(escape())e.preventDefault();return;}
   if(mod&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(!modal)openFind();return;}
   if(mod&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!typing){e.preventDefault();if(!modal)runUndo().then(ok=>{if(ok===null)toast('되돌릴 것이 없습니다');});return;}
@@ -5572,7 +5644,7 @@ function followGoto(){
   const o=itemById(gotoWait.id);if(o){gotoWait=null;gotoItem(o,true);}
 }
 async function start(){
-  loadWho();findKey();if(!KEY)state.screen='gate';
+  loadWho();findKey();if(!KEY)state.screen=pidIn(location.search)?'gate':'guest';
   bindEvents();render();if(!KEY)return;
   const [status,boardReady]=await Promise.all([initFirebase(),initWhiteboard()]);
   if(status==='no-config'){state.screen='no-config';render();return;}

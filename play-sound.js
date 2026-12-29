@@ -61,18 +61,32 @@ export function noteAt(track, i) {
   let len = 1; while (len < track.length - at && track[at + len] === '-') len++; return { n: ch === 'x' ? 0 : NOTE.indexOf(ch), len };
 }
 
+/* 손으로 치는 칸. 드럼은 북 네 개, 나머지는 피아노처럼 흰 건반 여덟과 그 사이의 검은 건반(샵) 다섯이다. 낮은 음부터 {track, n, name, black, fit}.
+   곡의 으뜸음에서 한 옥타브이고, 으뜸음이 샵이면 바로 아래 흰 건반에서 시작한다. fit은 지금 곡의 어디에서 쳐도 어울리는 음이다:
+   곡 만들기의 마이너와 메이저처럼 으뜸음에서 시작하는 다섯 음 음계이고, 둘 가운데 그 곡의 음이 더 많이 들어가는 쪽을 쓴다 */
+export const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const MINOR = [0, 3, 5, 7, 10], MAJOR = [0, 2, 4, 7, 9], SHARP = [1, 3, 6, 8, 10], LINE = { bass: 'bass', guitar: 'guitar', keys: 'keys', mic: 'voice' }, scales = new WeakMap();
+export function scaleOf(song) {
+  if (scales.has(song)) return scales.get(song); let minor = 0, major = 0; for (const t of Object.values(LINE)) for (let i = 0; i < (song[t] || '').length; i++) { const x = noteAt(song[t], i); if (!x) continue; if (MINOR.includes(x.n % 12)) minor += x.len; if (MAJOR.includes(x.n % 12)) major += x.len; }
+  const scale = major > minor ? MAJOR : MINOR; scales.set(song, scale); return scale;
+}
+export const padsOf = (part, song) => (part === 'drum' ? TRACKS.slice(0, 4).map(([track, name]) => ({ track, n: 0, name })) : LINE[part] ? Array.from({ length: 13 }, (_, i) => { const n = i - (SHARP.includes(song.key % 12) ? 1 : 0), at = (song.key + n) % 12; return { track: LINE[part], n, name: NAMES[at], black: SHARP.includes(at), fit: scaleOf(song).includes((n + 12) % 12) }; }) : []);
+
 /* ---------------- 소리 ---------------- */
 export function createBand(make = () => new (globalThis.AudioContext || globalThis.webkitAudioContext)({ latencyHint: 'interactive' })) {
-  let ctx = null, bus = null, amp = null, out = null, gut = null, noise = null, timer = 0, next = 0, alone = false, song = normalizeSong(SONGS[0].score), key = song.key, scene = null, crew = {}, on = false;
+  let ctx = null, bus = null, amp = null, out = null, gut = null, doors = {}, noise = null, timer = 0, next = 0, alone = false, song = normalizeSong(SONGS[0].score), key = song.key, scene = null, crew = {}, on = false, held = null;
   function open() {
-    if (ctx) return; ctx = make();
+    if (ctx) return; ctx = make(); ctx.onstatechange = () => { if (ctx.state === 'running') { held?.(); held = null; } };
     const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 5; bus = ctx.createGain(); bus.gain.value = 0.5; bus.connect(squash); squash.connect(ctx.destination);
     const drive = ctx.createWaveShaper(), box = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), level = ctx.createGain(); drive.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 511.5 - 1) * 5)); box.type = 'lowpass'; box.frequency.value = 2900; low.type = 'highpass'; low.frequency.value = 90; level.gain.value = 0.3;
     amp = ctx.createGain(); amp.connect(drive); drive.connect(low); low.connect(box); box.connect(level); level.connect(bus);   // 기타 앰프: 모든 줄이 한 앰프에서 일그러진다
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); let r = 1; for (let i = 0; i < d.length; i++) { r = Math.imul(r, 48271) % 2147483647; d[i] = r / 1073741823.5 - 1; if (d[i] < -1) d[i] += 2; } fresh();
   }
   /* 소리가 지나가는 문을 새로 단다. 먼저 울리던 것은 여기서 뚝 끊긴다 */
-  function fresh() { for (const g of [out, gut]) if (g) { g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(() => g.disconnect(), 300); } out = ctx.createGain(); out.connect(bus); gut = ctx.createGain(); gut.connect(amp); }
+  const gate = to => { const g = ctx.createGain(); g.connect(to); return g; }, shut = g => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(() => g.disconnect(), 300); };
+  function fresh() { for (const g of [out, gut]) if (g) shut(g); out = gate(bus); gut = gate(amp); doors = {}; }
+  /* 저절로 나오는 소리는 파트마다 제 문을 지난다. 손으로 치기 시작하면 앞서 걸어 둔 것까지 그 파트만 끊는다 */
+  function through(part, sound) { const was = [out, gut]; [out, gut] = doors[part] ||= [gate(out), gate(gut)]; sound(); [out, gut] = was; }
   const tone = (type, f, at, len, vol, to = out, a = 0.004) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + a); g.gain.setValueAtTime(vol, Math.max(at + a, at + len - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g); g.connect(to); o.start(at); o.stop(at + len + 0.02); return { o, g }; };
   const hiss = (at, len, vol, type, f, q = 0.8) => { const s = ctx.createBufferSource(), g = ctx.createGain(), b = ctx.createBiquadFilter(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(b); b.connect(g); g.connect(out); s.start(at, (at * 7.3) % 0.5); s.stop(at + len + 0.02); };
   const VOICES = {
@@ -99,7 +113,7 @@ export function createBand(make = () => new (globalThis.AudioContext || globalTh
   function play(i, at) {
     if (scene) { key = scene.key; for (const t of LINES) { const x = scene[t] && noteAt(scene[t], i); if (x) VOICES[t](at, x.n, x.len * stepMs(scene) / 1000 * 0.97); } return; }
     const ms = stepMs(song), late = song.swing && i % 4 === 2 ? ms * 0.00066 : 0; key = song.key;
-    for (const [t] of TRACKS) { if (!crew[PART[t]]) continue; const x = noteAt(song[t], i); if (x) VOICES[t](at + late, x.n, x.len * ms / 1000 * 0.97); }
+    for (const [t] of TRACKS) { if (!crew[PART[t]]) continue; const x = noteAt(song[t], i); if (x) through(PART[t], () => VOICES[t](at + late, x.n, x.len * ms / 1000 * 0.97)); }
     if (crew.clap && i % 8 === 4) VOICES.clap(at + 0.01); if (crew.tick && i % 4 === 0) VOICES.tick(at, i % 16 === 0);   // 혼자 연습할 때는 메트로놈을 켠다
   }
   function loop() {
@@ -112,10 +126,10 @@ export function createBand(make = () => new (globalThis.AudioContext || globalTh
   function cut(s = null) { if (!s && !scene) return; scene = s; next = 0; if (ctx) { fresh(); loop(); } }
   /* 브라우저는 누른 다음에만 소리를 허락한다. 단추를 누른 그 자리에서 부른다 */
   function start() { try { open(); } catch { return false; } on = true; ctx.resume?.(); clearInterval(timer); timer = setInterval(loop, 40); return true; }
-  function stop() { on = false; clearInterval(timer); timer = 0; ctx?.suspend?.(); }
-  return { start, stop, cut, get on() { return on; }, get ctx() { return ctx; }, setSong(s) { if (s === song) return; song = s; if (!scene) next = 0; }, setCrew(c) { crew = c; }, render(from, count, at = 0) { open(); for (let k = 0; k < count; k++) play(from + k, at + k * stepMs(song) / 1000); },
-    /* 리듬 게임은 박을 스스로 세서 친다 */
-    manual(v) { alone = v; }, tap(track, n, at = 0, len = 0.2) { key = song.key; if (on && ctx) VOICES[track]?.(Math.max(ctx.currentTime, at), n || 0, len); },
+  function stop() { on = false; held = null; clearInterval(timer); timer = 0; ctx?.suspend?.(); }
+  return { start, stop, cut, get on() { return on; }, get ctx() { return ctx; }, setSong(s) { if (s === song) return; song = s; if (!scene) next = 0; }, setCrew(c) { for (const k of PARTS) if (crew[k] && !c[k] && doors[k]) { doors[k].forEach(shut); delete doors[k]; } crew = c; }, render(from, count, at = 0) { open(); for (let k = 0; k < count; k++) play(from + k, at + k * stepMs(song) / 1000); },
+    /* 리듬 게임은 박을 스스로 세서 친다. 브라우저가 아직 소리를 막고 있으면 마지막에 친 음만 들고 있다가 풀릴 때 낸다. 쌓아 두면 한꺼번에 울린다 */
+    manual(v) { alone = v; }, tap(track, n, at = 0, len = 0.2) { if (!on || !ctx) return; const sound = () => { key = song.key; VOICES[track]?.(Math.max(ctx.currentTime, at), n || 0, len); }; if (ctx.state === 'running') sound(); else held = sound; },
     /* 악보를 그리다 누른 한 음을 바로 들려준다 */
     peek(track, n) { if (!on || !ctx) return; key = song.key; VOICES[track]?.(ctx.currentTime + 0.01, n || 0, 0.22); } };
 }

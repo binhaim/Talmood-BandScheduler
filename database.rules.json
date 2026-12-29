@@ -1,8 +1,139 @@
 {
   "rules": {
+    "open": {
+      ".read": true,
+      ".write": "newData.parent().child('b').child(newData.parent().child('gate').val()).child('open').val() === now && root.child('b').child(newData.parent().child('gate').val()).child('open').val() !== now",
+      "who": {
+        "$memberId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[dgbkvx]$/)"
+        }
+      },
+      "club": {
+        ".validate": "newData.isString() && newData.val().length <= 40000"
+      },
+      "play": {
+        "looks": {
+          "$memberId": {
+            ".validate": "newData.isString() && newData.val().length <= 4000"
+          }
+        },
+        "at": {
+          "$memberId": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          }
+        },
+        "art": {
+          "$artId": {
+            ".validate": "newData.hasChildren(['kind', 'px'])",
+            "kind": {
+              ".validate": "newData.isString() && newData.val().matches(/^(prop|inst|song)$/)"
+            },
+            "px": {
+              ".validate": "newData.isString() && newData.val().length <= 4000"
+            },
+            "hold": {
+              ".validate": "newData.isString() && newData.val().matches(/^(strum|hand|stand)$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "put": {
+          "$artId": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          }
+        },
+        "show": {
+          "song": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "fx": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "hit": {
+          "$memberId": {
+            ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^(drum,[0-3]|(bass|guitar|keys|mic),([0-9]|1[0-2])),[0-9][0-9]?$/)"
+          }
+        },
+        "bug": {
+          "now": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "gate": {
+      ".write": "newData.isString() && root.child('keys').child(newData.val()).val() === 'rw' && newData.getPriority() === null"
+    },
+    "guest": {
+      ".read": true,
+      "fx": {
+        ".write": "newData.child('t').val() === now && (!data.exists() || data.child('t').val() < now - (data.child('v').val().matches(/^(wall|pit),/) ? 11000 : 2500))",
+        ".validate": "newData.hasChildren(['v', 't']) && newData.getPriority() === null",
+        "v": {
+          ".validate": "newData.isString() && newData.val().length <= 30 && newData.val().matches(/^(fire|smoke|paper|wall|pit),[0-9]+,[0-9]+$/) && newData.getPriority() === null"
+        },
+        "t": {
+          ".validate": "newData.val() === now && newData.getPriority() === null"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "bug": {
+        ".write": "newData.child('t').val() === now && newData.child('w').val() !== data.child('w').val()",
+        ".validate": "newData.hasChildren(['w', 't']) && newData.getPriority() === null",
+        "w": {
+          ".validate": "newData.isNumber() && newData.val() % 1 === 0 && (!data.exists() || newData.val() > data.val()) && newData.val() * 330000 + 45000 <= now && newData.val() * 330000 > now - 390000 && root.child('b').child(root.child('gate').val()).child('play/bug/now/w').val() !== newData.val() && newData.getPriority() === null"
+        },
+        "t": {
+          ".validate": "newData.val() === now && newData.getPriority() === null"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "$slot": {
+        ".write": "$slot.matches(/^g([0-9]|1[0-9])$/) && newData.child('t').val() === now && (!data.exists() || (data.child('t').val() <= now - 60 && (!data.child('at').exists() || data.child('u').val() === newData.child('u').val() || data.child('t').val() < now - 90000)))",
+        ".validate": "newData.hasChildren(['u', 't']) && newData.getPriority() === null",
+        "u": {
+          ".validate": "newData.isString() && newData.val().length === 8 && newData.val().matches(/^[a-z0-9]+$/) && newData.getPriority() === null"
+        },
+        "at": {
+          ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr],(idle|walk|held|play|cheer|sit|mosh|dive|slam),[0-9],[sc][0-9]+$/) && newData.getPriority() === null"
+        },
+        "hit": {
+          ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^(drum,[0-3]|(bass|guitar|keys|mic),([0-9]|1[0-2])),[0-9][0-9]?$/) && newData.getPriority() === null"
+        },
+        "t": {
+          ".validate": "newData.val() === now && newData.getPriority() === null"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "b": {
       "$key": {
         ".read": "root.child('keys').child($key).exists()",
+        "open": {
+          ".write": "root.child('keys').child($key).val() === 'rw'",
+          ".validate": "newData.val() === now"
+        },
         "projectIndex": {
           ".write": "root.child('keys').child($key).val() === 'rw'"
         },
@@ -126,7 +257,13 @@
           "at": {
             "$memberId": {
               ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
-              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[0-9]+,[0-9]+,[lr],[a-z]+,[0-9](,[sc][0-9]+)?$/)"
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr],[a-z]+,[0-9](,[sc][0-9]+)?$/)"
+            }
+          },
+          "hit": {
+            "$memberId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
+              ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^(drum,[0-3]|(bass|guitar|keys|mic),([0-9]|1[0-2])),[0-9][0-9]?$/)"
             }
           },
           "say": {
@@ -174,7 +311,7 @@
           "put": {
             "$artId": {
               ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().child('art').child($artId).exists())",
-              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[0-9]+,[0-9]+,[lr](,c)?$/)"
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr](,c)?$/)"
             }
           },
           "show": {
@@ -194,6 +331,30 @@
               "$memberId": {
                 ".validate": "newData.parent().parent().parent().parent().child('members').child($memberId).exists() && newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[0-9]+,[0-9]+,[a-z]+,[0-9]+,[0-9]+$/)"
               }
+            }
+          },
+          "bug": {
+            "now": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (newData.exists())",
+              ".validate": "newData.hasChildren(['w', 'm']) && newData.parent().child('n').child(newData.child('m').val()).val() === (data.parent().child('n').child(newData.child('m').val()).exists() ? data.parent().child('n').child(newData.child('m').val()).val() + 1 : 1)",
+              "w": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && (!data.exists() || newData.val() > data.val()) && newData.val() * 330000 <= now + 60000 && newData.val() * 330000 > now - 390000"
+              },
+              "m": {
+                ".validate": "newData.isString() && newData.parent().parent().parent().parent().child('members').child(newData.val()).exists()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "n": {
+              "$memberId": {
+                ".write": "root.child('keys').child($key).val() === 'rw' && (newData.exists() ? newData.parent().parent().parent().parent().child('members').child($memberId).exists() : !newData.parent().parent().parent().parent().child('members').child($memberId).exists())",
+                ".validate": "newData.isNumber() && (newData.val() === (data.exists() ? data.val() + 1 : 1) && newData.parent().parent().child('now/m').val() === $memberId && newData.parent().parent().child('now/w').val() !== data.parent().parent().child('now/w').val() || newData.val() % 1 === 0 && newData.val() > 0 && !data.exists() && !data.parent().parent().parent().parent().child('members').child($memberId).exists())"
+              }
+            },
+            "$other": {
+              ".validate": false
             }
           }
         }

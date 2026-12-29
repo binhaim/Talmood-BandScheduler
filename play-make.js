@@ -1,9 +1,9 @@
 // 놀이터의 만들기 창: 캐릭터 꾸미기, 직접 찍기, 소품과 악기 그리기, 곡 만들기, 우리가 만든 것.
 // 여기서는 고르고 그리는 일만 한다. 저장은 cb.save로 넘기고, 되돌리기도 그쪽이 맡는다.
-import * as Art from './play-art.js?v=20261230';
-import * as Sound from './play-sound.js?v=20261230';
-import { formatPut } from './play-core.js?v=20261230';
-import { esc, still, toCanvas, songById } from './play-ui.js?v=20261230';
+import * as Art from './play-art.js?v=20261231';
+import * as Sound from './play-sound.js?v=20261231';
+import { formatPut, hash } from './play-core.js?v=20261231';
+import { esc, still, toCanvas, songById } from './play-ui.js?v=20261231';
 
 const TABS = [['base', '기본'], ['hair', '머리'], ['face', '얼굴'], ['hat', '모자'], ['top', '옷'], ['legs', '하의'], ['inst', '악기'], ['dots', '직접 찍기']];
 /* 탭마다 고르는 것: [부위, 이름, [[색 자리, 이름, 색 묶음]]] */
@@ -19,12 +19,12 @@ const INSTS = [['none', 'x', '맨손'], ['guitar', 's', '스트랫 기타'], ['g
 const CROP = { hair: [-3, -5, 30, 27, 2], hat: [-3, -9, 30, 31, 2], eyes: [3, 5, 18, 14, 3], mouth: [3, 5, 18, 14, 3], face: [2, 3, 20, 16, 3], neck: [2, 11, 20, 16, 3], top: [1, 13, 22, 17, 3], legs: [2, 22, 20, 12, 3], shoes: [2, 24, 20, 10, 3], inst: [-9, -6, 43, 41, 2], all: [-5, -8, 34, 42, 2] };
 const PALETTE = ['#17141c', '#4b4a55', '#8d8f99', '#c9ccd4', '#fbfaf6', '#9c2b2b', '#d8453c', '#ff7a5c', '#e9762b', '#f2c230', '#ffe58a', '#1f6b3f', '#2f9a5c', '#8fd06a', '#28438a', '#3b62c4', '#4fb8c4', '#a9def0', '#5a2e91', '#a56bff', '#ff6fa8', '#8a5228', '#f6c9a2'];
 const ACTS = [['idle', '가만히'], ['walk', '걷기'], ['play', '연주']], TOOLS = [['pen', '연필'], ['wipe', '지우개'], ['fill', '채우기'], ['pick', '색 집기']];
-const FIRST = { drum: 8, guitar: 0, bass: 1, keys: 10, mic: 3 }, MANY = 120;
+const MANY = 120;
 const KIND = { prop: '소품', inst: '악기', song: '곡', look: '템플릿' };
 /* 곡 만들기 */
 const PARTS = [['drum', '드럼'], ['bass', '베이스'], ['guitar', '기타'], ['keys', '키보드'], ['voice', '보컬']], DRUMS = [['crash', '크래시'], ['hat', '하이햇'], ['snare', '스네어'], ['kick', '킥']], STEPS = Sound.MAX_STEPS, ALL = { drum: 1, bass: 1, guitar: 1, keys: 1, mic: 1 };
 const SCALES = [['minor', '마이너', [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24]], ['major', '메이저', [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]], ['all', '모든 음', Array.from({ length: 25 }, (_, i) => i)]];
-const NOTE = '0123456789abcdefghijklmnopqrstuvwxyz', NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const NOTE = '0123456789abcdefghijklmnopqrstuvwxyz', NAMES = Sound.NAMES;
 
 /* ---------------- 그림판의 규칙 ---------------- */
 const board = (w, h) => ({ w, h, data: new Int32Array(w * h).fill(-1) });
@@ -85,25 +85,25 @@ export function createMaker(cb) {
     const a = document.activeElement, d = el.contains(a) && a.dataset.mk ? { ...a.dataset } : null; el.innerHTML = html;
     if (d) [...el.querySelectorAll('[data-mk]')].find(x => x.dataset.mk === d.mk && x.dataset.v === d.v && x.dataset.k === d.k && x.dataset.id === d.id && !x.disabled)?.focus({ preventScroll: true });
   }
-  const myLook = () => Art.parseLook(data().looks[me()]) || Art.TEMPLATES[0].look;
+  /* 꾸미지 않았으면 무대에 서 있는 처음 모습에서 시작한다 */
+  const startLook = mid => Art.parseLook(data().looks[mid]) || (mid ? Art.plainLook(hash(mid), cb.part(mid)) : Art.TEMPLATES[0].look), myLook = () => startLook(me());
 
   /* ---------------- 캐릭터 꾸미기 ---------------- */
-  function startLook(mid) { return Art.parseLook(data().looks[mid]) || { ...Art.TEMPLATES[FIRST[cb.part(mid)] ?? 0].look, dots: {} }; }
   function lookView() {
-    const mid = me(); slot('look:' + mid, () => ({ now: startLook(mid), isNew: !data().looks[mid] })); cb.title(cur.isNew ? '내 캐릭터 만들기' : '캐릭터 꾸미기', trail.length > 0);
+    const mid = me(); slot('look:' + mid, () => ({ now: startLook(mid) })); cb.title('캐릭터 꾸미기', trail.length > 0);
     root.innerHTML = `<div class="mk look"><div class="mk-see"><canvas id="mkSee" role="img" aria-label="내 캐릭터"></canvas><div id="mkActs"></div></div><div class="mk-main"><div class="mk-tabs" id="mkTabs" role="group" aria-label="고칠 곳"></div><div class="mk-body" id="mkBody"></div></div><div class="mk-foot" id="mkFoot"></div></div>`; lookFresh();
   }
   /* 이 색을 바꾸면 보이는 것이 달라질 때만 색을 고르게 한다 */
   function matters(l, k, p) { const a = { ...l, dots: {}, ...(p === 'neck' ? { face: 'none' } : p === 'face' ? { neck: 'none' } : {}) }, x = Art.drawFrame({ ...a, [k]: '#0000ff' }).data, y = Art.drawFrame({ ...a, [k]: '#ff0000' }).data; return x.some((v, i) => v !== y[i]); }
   const partHTML = (l, [p, name, cs = []]) => `<h3>${name}</h3><div class="mk-grid ${p}">${Art.PARTS[p].map(([v, t]) => opt('part', v, t, thumb(body(() => figure({ ...l, [p]: v, inst: 'none', shape: 'x', dots: {} })), CROP[p]), l[p] === v, `data-k="${p}"`)).join('')}</div>${cs.filter(([k]) => matters(l, k, p)).map(([k, t, set]) => { const label = t || Art.ACCENT[l.top]; return `<h4>${label}</h4>${colors(k, l[k], Art.COLORS[set], label)}`; }).join('')}`;
-  const wear = t => ({ ...t, dots: { ...t.dots }, ...(cur.isNew && !cb.part(me()) || now().inst === 'none' ? {} : { inst: now().inst, shape: now().shape, instC: now().instC }) }), sameWear = (a, b) => Art.formatLook({ ...a, inst: 'none', instC: '#000000' }) === Art.formatLook({ ...b, inst: 'none', instC: '#000000' });
+  const wear = t => ({ ...t, dots: { ...t.dots }, ...(now().inst === 'none' ? {} : { inst: now().inst, shape: now().shape, instC: now().instC }) }), sameWear = (a, b) => Art.formatLook({ ...a, inst: 'none', instC: '#000000' }) === Art.formatLook({ ...b, inst: 'none', instC: '#000000' });
   const lookBody = {
     base(l) {
       const ours = made('look');
       return `<h3>템플릿</h3><div class="mk-grid all">${Art.TEMPLATES.map((t, i) => opt('tpl', i, t.name, thumb(body(() => figure(wear(t.look))), CROP.all), sameWear(t.look, l))).join('')}</div>
         ${ours.length ? `<h3>우리가 만든 템플릿</h3><div class="mk-grid all">${ours.map(x => opt('tpl', x.id, x.name, thumb(body(() => figure(wear(x.look))), CROP.all), sameWear(x.look, l))).join('')}</div>` : ''}
         <h3>피부</h3>${colors('skin', l.skin, Art.COLORS.skin, '피부 색')}
-        <p class="mk-more"><button type="button" class="linkish" data-mk="share">지금 모습을 템플릿으로 나누기</button>${cur.isNew ? '' : '<button type="button" class="linkish" data-mk="leave">무대에서 내려오기</button>'}</p>`;
+        <p class="mk-more"><button type="button" class="linkish" data-mk="share">지금 모습을 템플릿으로 나누기</button>${data().looks[me()] ? '<button type="button" class="linkish" data-mk="leave">처음 모습으로</button>' : ''}</p>`;
     },
     inst(l) {
       const own = made('inst');
@@ -116,12 +116,12 @@ export function createMaker(cb) {
     const dots = tab === 'dots', el = $('mkBody'); root.firstElementChild.classList.toggle('paint', dots);
     if (dots) { if (!$('mkPad')) { el.innerHTML = padHTML(); openPad('look'); } else { fill($('mkTools'), toolsHTML()); drawPad(); } }
     else { pad = null; fill(el, `<div class="mk-list">${lookBody[tab] ? lookBody[tab](l) : PICK[tab].map(p => partHTML(l, p)).join('')}</div>`); paintThumbs(); }
-    fill($('mkFoot'), `${undoHTML()}<button type="button" class="btn ghost" data-mk="random">아무거나</button><span class="sp"></span><button type="button" class="btn" data-mk="savelook" ${busy ? 'disabled' : ''}>${cur.isNew ? '무대에 올리기' : '저장'}</button>`); see();
+    fill($('mkFoot'), `${undoHTML()}<button type="button" class="btn ghost" data-mk="random">아무거나</button><span class="sp"></span><button type="button" class="btn" data-mk="savelook" ${busy ? 'disabled' : ''}>저장</button>`); see();
   }
   async function saveLook() {
-    const mid = me(), isNew = cur.isNew, up = { ['looks/' + mid]: Art.formatLook(cur.now) }; if (!mid) return; if (!data().at[mid]) up['at/' + mid] = cb.stage.spotFor(mid);
+    const mid = me(), up = { ['looks/' + mid]: Art.formatLook(cur.now) }; if (!mid) return;
     if (up['looks/' + mid].length > Art.MAX_TEXT) { cb.tell('찍은 점이 너무 많아 저장할 수 없습니다. 색을 조금 줄여 주세요'); return; }
-    if (await save(up, isNew ? '무대에 올라갔습니다' : '캐릭터를 저장했습니다')) { kept.delete('look:' + mid); cb.close(); }
+    if (await save(up, '캐릭터를 저장했습니다')) { kept.delete('look:' + mid); cb.close(); }
   }
 
   /* ---- 움직이는 모습 ---- */
@@ -199,7 +199,7 @@ export function createMaker(cb) {
     const id = cur.id || cb.id(), name = $('mkName').value.trim().slice(0, 20) || (inst ? '새 악기' : '새 소품'), px = Art.formatArt(inst ? art : Art.trim(art)); if (px.length > Art.ART_TEXT) { cb.tell('점이 너무 잘게 나뉘어 저장할 수 없습니다. 조금만 단순하게 그려 주세요'); return; }
     const up = { ['art/' + id]: { kind: cur.kind, name, by: me(), px, ts: Date.now(), ...(inst ? { hold: art.hold } : {}) } }, back = trail.at(-1)?.view === 'look'; let say = `${it(name)} 고쳤습니다`;
     if (!inst && !data().put[id]) { up['put/' + id] = formatPut({ ...cb.stage.middle(), dir: 'r' }); say = `${it(name)} ${cb.stage.here()}에 놓았습니다`; }
-    if (inst && !back && data().looks[me()] && !cur.id) { up['looks/' + me()] = Art.formatLook({ ...myLook(), inst: 'my', shape: id }); say = `${it(name)} 들었습니다`; }
+    if (inst && !back && me() && !cur.id) { up['looks/' + me()] = Art.formatLook({ ...myLook(), inst: 'my', shape: id }); say = `${it(name)} 들었습니다`; }
     const key = cur.key; if (!await save(up, say)) return; kept.delete(key); kept.delete('look:' + (back ? '' : me()));
     if (back) { goBack(); change({ inst: 'my', shape: id }); } else cb.close();
   }
@@ -211,7 +211,7 @@ export function createMaker(cb) {
     thumbs = []; const d = data(), by = x => { const n = cb.nameOf(x.by); return n ? `<small>${esc(n)}</small>` : ''; };
     const flat = art => thumb(() => ({ f: art, x: 0, y: 0 }), [0, 0, art.w, art.h, Math.max(1, Math.min(3, Math.floor(Math.min(108 / art.w, 72 / art.h))))]);
     const card = (x, pic, [mk, label, on], edit = true) => `<li><div class="mk-pic">${pic}</div><p><b>${esc(x.name)}</b>${by(x)}</p><div class="mk-do"><button type="button" class="${on ? 'on' : ''}" data-mk="${mk}" data-id="${x.id}">${label}</button>${edit ? `<button type="button" data-mk="go" data-view="${x.kind === 'song' ? 'song' : 'draw'}" data-id="${x.id}">고치기</button>` : ''}<button type="button" data-mk="drop" data-id="${x.id}">지우기</button></div></li>`;
-    const list = (name, l) => (l.length ? `<h3>${name}</h3><ul class="mk-shelf">${l.join('')}</ul>` : ''), playingId = d.show.song, mine = Art.parseLook(d.looks[me()]);
+    const list = (name, l) => (l.length ? `<h3>${name}</h3><ul class="mk-shelf">${l.join('')}</ul>` : ''), playingId = d.show.song, mine = me() ? myLook() : null;
     fill($('mkBody'), `<div class="mk-list"><div class="mk-new"><button type="button" data-mk="go" data-view="draw" data-kind="prop"><b>소품 그리기</b><span>포스터, 가구, 간식, 마스코트</span></button><button type="button" data-mk="go" data-view="draw" data-kind="inst"><b>악기 그리기</b><span>내 악기를 그려서 들고 연주</span></button><button type="button" data-mk="go" data-view="song"><b>곡 만들기</b><span>칸을 눌러 드럼부터 보컬까지</span></button></div>
       ${list('우리가 만든 소품', made('prop').map(x => card(x, flat(x.art), d.put[x.id] ? ['away', '치우기', 1] : ['put', '놓기'])))}
       ${list('우리가 만든 악기', made('inst').map(x => card(x, thumb(body(() => Art.drawFrame({ ...(mine || Art.TEMPLATES[0].look), inst: 'my', shape: x.id }, 'idle', 0, { own: x.art })), CROP.inst), mine?.inst === 'my' && mine.shape === x.id ? ['lay', '내려놓기', 1] : ['hold', '들기'])))}
@@ -227,7 +227,7 @@ export function createMaker(cb) {
     try(x) { if (!me()) { cb.needMe(); return; } go({ view: 'look' }); tab = 'base'; set({ ...wear(x.look) }); },
     drop(x) { const up = { ['art/' + x.id]: null }; if (data().put[x.id]) up['put/' + x.id] = null; if (data().best?.[x.id]) up['best/' + x.id] = null; if (data().show.song === x.id) up['show/song'] = null; return save(up, `${it(x.name)} 지웠습니다`); },
   };
-  function wearInst(id, say) { const mid = me(), l = Art.parseLook(data().looks[mid]); if (!l) { cb.needMe(); return; } const first = INSTS.find(([k]) => k === cb.part(mid)); kept.delete('look:' + mid); return save({ ['looks/' + mid]: Art.formatLook({ ...l, inst: id ? 'my' : first?.[0] || 'none', shape: id || first?.[1] || 'x' }) }, say); }
+  function wearInst(id, say) { const mid = me(), l = startLook(mid); if (!mid) { cb.needMe(); return; } const first = INSTS.find(([k]) => k === cb.part(mid)); kept.delete('look:' + mid); return save({ ['looks/' + mid]: Art.formatLook({ ...l, inst: id ? 'my' : first?.[0] || 'none', shape: id || first?.[1] || 'x' }) }, say); }
   async function putStock(i) { if (full()) return; const s = Art.STARTERS[i], id = cb.id(); await save({ ['art/' + id]: { kind: 'prop', name: s.name, by: me(), px: Art.formatArt(s.art), ts: Date.now() }, ['put/' + id]: formatPut({ ...cb.stage.middle(), dir: 'r' }) }, `${it(s.name)} ${cb.stage.here()}에 놓았습니다`); }
   async function shareLook() { if (full()) return; const id = cb.id(), l = cur.now, name = (cb.nameOf(me()) || '우리') + ' 스타일'; await save({ ['art/' + id]: { kind: 'look', name: name.slice(0, 20), by: me(), px: Art.formatLook({ ...l, ...(l.inst === 'my' ? { inst: 'none', shape: 'x' } : {}) }), ts: Date.now() } }, '이제 모두가 이 모습을 입어 볼 수 있습니다'); }
   async function save(up, say) { if (busy) return false; busy = true; try { return await cb.save(up, say); } finally { busy = false; if (root && cur !== undefined) refresh(); } }
@@ -298,7 +298,7 @@ export function createMaker(cb) {
     color(d) { if (d.k === 'ink') { ink = d.v; if (tool !== 'fill') tool = 'pen'; inkFresh(); } else change({ [d.k]: d.v }); }, random() { set(Art.randomLook(Math.random, { inst: cur.now.inst, shape: cur.now.shape, instC: cur.now.instC })); }, undo() { step('past', 'next'); }, redo() { step('next', 'past'); },
     tool(d) { tool = d.v; fill($('mkTools'), toolsHTML()); }, mirror() { mirror = !mirror; fill($('mkTools'), toolsHTML()); drawPad(); }, clear() { set(pad.laws.clear(cur.now)); }, hold(d) { change({ hold: d.v }); }, size(d) { const s = Number(d.v); if (s !== cur.now.w) set({ ...cur.now, ...onto(cur.now, s) }); },
     go(d) { if (d.kind === 'inst' && !me()) { cb.needMe(); return; } go({ view: d.view, kind: d.kind, id: d.id, ...(d.from !== undefined ? { from: Number(d.from) } : {}) }); }, savelook: saveLook, savedraw: saveDraw, savesong: saveSong, share: shareLook, stock(d) { putStock(Number(d.v)); },
-    async leave() { const mid = me(); if (await save({ ['looks/' + mid]: null, ['at/' + mid]: null, ['say/' + mid]: null }, '무대에서 내려왔습니다')) { kept.delete('look:' + mid); cb.close(); } },
+    async leave() { const mid = me(); if (await save({ ['looks/' + mid]: null }, '처음 모습으로 되돌렸습니다')) { kept.delete('look:' + mid); cb.close(); } },
     partof(d) { part = d.v; fresh(); }, bar(d) { bar = Number(d.v); fresh(); }, listen() { listen(); }, clearbar() { set(eachTrack(v => clean(v.slice(0, bar * 16) + '.'.repeat(16) + v.slice(bar * 16 + 16)))); },
     copybar() { set(eachTrack(v => clean(bar ? v.slice(0, bar * 16) + v.slice(bar * 16 - 16, bar * 16) + v.slice(bar * 16 + 16) : v.slice(0, 16).repeat(4)))); },
   };

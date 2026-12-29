@@ -56,8 +56,9 @@ test('그림판: 크기를 바꾸면 바닥 가운데에 맞추고, 채우기는
 });
 
 test('어디로 가든 설 수 있는 자리에 서고, 무대와 객석 사이는 뛰어서 건넌다', () => {
-  const free = y => y >= Core.FLOOR.top && y <= Core.FLOOR.lip || y >= Core.FLOOR.floor && y <= Core.FLOOR.bottom;
-  for (const [x, y] of [[-50, -50], [9999, 9999], [NaN, NaN], [200, 148], [200, 150], ['x', null]]) { const p = Core.spot(x, y); assert.ok(p.x >= Core.FLOOR.side && p.x <= Core.WORLD.w - Core.FLOOR.side && free(p.y), JSON.stringify([x, y, p])); }
+  const free = y => y >= Core.FLOOR.top && y <= Core.FLOOR.lip || y >= Core.FLOOR.floor && y <= Core.FLOOR.bottom, inClub = y => y >= Core.CLUB.top && y <= Core.CLUB.bottom;
+  for (const where of ['stage', 'club']) for (const [x, y] of [[-50, -50], [-9999, -9999], [9999, 9999], [NaN, NaN], [200, 148], [200, 150], ['x', null]]) { const p = Core.spot(x, y, where), r = Core.roomOf(where); assert.ok(p.x >= r.x + Core.FLOOR.side && p.x <= r.x + r.w - Core.FLOOR.side && (where === 'club' ? inClub : free)(p.y), JSON.stringify([where, x, y, p])); }
+  for (const [x, y] of [[15, 110], [385, 139], [15, 158], [385, 233]]) assert.deepEqual(Core.spot(x, y), { x, y }, '좁던 때에 저장한 자리는 그대로 맞는다');
   let p = { x: 100, y: Core.FLOOR.lip }, leaps = 0; for (let i = 0; i < 120; i++) { p = Core.walk(p, 0, 62, 1 / 60); if (p.leap) leaps++; assert.ok(free(p.y)); } assert.equal(leaps, 1); assert.ok(p.y > Core.FLOOR.floor);
   p = { x: 30, y: 230 }; const to = Core.spot(360, 112); let steps = 0; while (!p.there && steps++ < 2000) p = Core.toward(p, to, 1 / 60); assert.deepEqual([p.x, p.y], [to.x, to.y]);
   const both = Core.velocity(new Set(['l', 'd'])), one = Core.velocity(new Set(['l'])); assert.ok(Math.abs(both.vx) < Math.abs(one.vx)); assert.deepEqual(Core.velocity(new Set(['l', 'r'])), { vx: 0, vy: 0 });
@@ -67,12 +68,13 @@ test('자리를 적은 글은 규칙을 통과하고, 이상한 글은 읽지 �
   const when = Date.UTC(2026, 11, 29, 7, 4, 31), minute = Math.floor(when / 60e3) * 60e3;
   for (const where of ['stage', 'club']) for (const act of [...Core.POSES, 'walk', 'held', 'dive', 'slam', 'bump']) {
     const text = Core.formatAt({ x: 384.6, y: 232.4, dir: 'l', act, hop: 13, where, when }); assert.ok(allowed(play.at.$memberId['.validate'], text), text); assert.deepEqual(Core.parseAt(text), { x: 385, y: 232, dir: 'l', act, hop: 3, where, when: minute });
+    const left = Core.formatAt({ x: -74.6, y: 300, dir: 'r', act, hop: 0, where, when }); assert.ok(allowed(play.at.$memberId['.validate'], left), left); assert.deepEqual([Core.parseAt(left).x, Core.parseAt(left).y], where === 'club' ? [15, 233] : [-75, 300], '넓힌 데는 음수로 적힌다');
   }
   assert.deepEqual(Core.parseAt('120,200,r,idle,0'), { x: 120, y: 200, dir: 'r', act: 'idle', hop: 0, where: 'stage', when: 0 }, '곳을 적지 않은 자리는 무대다'); assert.ok(allowed(play.at.$memberId['.validate'], '120,200,r,idle,0'));
   assert.equal(Core.parseAt('120,148,r,idle,0,c1').y, 148, '동방에는 턱이 없다'); assert.notEqual(Core.parseAt('120,148,r,idle,0,s1').y, 148);
   for (const bad of ['', 'a,b,l,idle,0', '1,2,x,idle,0', '1,2,l,idle', '1,2,l,<b>,0', '1,2,l,idle,0,x5', '1,2,l,idle,0,c', '1,2,l,idle,0,c1,2', null, 5]) assert.equal(Core.parseAt(bad), null, String(bad));
   for (const bad of ['1,2,l,idle,0,x5', '1,2,l,idle,0,c', '1,2,l,idle,0,c1,2']) assert.equal(allowed(play.at.$memberId['.validate'], bad), false, bad);
-  for (const where of ['stage', 'club']) { const put = Core.formatPut({ x: 3, y: 999, dir: 'r', where }); assert.ok(allowed(play.put.$artId['.validate'], put)); assert.deepEqual(Core.parsePut(put), { ...Core.place(3, 999), dir: 'r', where }); } assert.equal(Core.parsePut('200,200,r').where, 'stage'); assert.equal(Core.parsePut('200,200,r,x'), null);
+  for (const where of ['stage', 'club']) { for (const [x, y] of [[3, 999], [-999, -999], [-60, 40]]) { const put = Core.formatPut({ x, y, dir: 'r', where }); assert.ok(allowed(play.put.$artId['.validate'], put)); assert.deepEqual(Core.parsePut(put), { ...Core.place(x, y, where), dir: 'r', where }); } } assert.equal(Core.parsePut('200,200,r').where, 'stage'); assert.equal(Core.parsePut('200,200,r,x'), null);
   for (const kind of Object.keys(Core.FX)) { const text = Core.formatFx(kind, 1790000000000.7, 99999); assert.ok(allowed(play.show.fx['.validate'], text), text); assert.equal(Core.parseFx(text).kind, kind); } assert.equal(Core.parseFx('boom,1790000000000,1'), null);
 });
 
@@ -97,17 +99,103 @@ test('동방의 자리: 누가 보아도 같고, 겹치지 않고, 드럼과 건
 
 test('동방 그림은 색이 없고, 캐릭터가 없는 사람도 파트에 맞는 악기를 들고 나온다', () => {
   const grey = a => a.data.every(v => v < 0 || (v >> 16) === (v >> 8 & 255) && (v & 255) === (v >> 8 & 255)), room = Art.drawClub(), box = Art.CLUB_AT;
-  for (const [name, a] of [['방', room], ['문', Art.drawDoor(false)], ['열린 문', Art.drawDoor(true)], ...[0, 1, 2].map(i => ['메트로놈', Art.drawBeat(i)]), ...[0, 7, 12, 18, 23].map(h => ['창밖', Art.drawSky(h)]), ...['drum', 'keys', 'mic'].map(k => [k, Art.drawSpare(k)]), ...Art.drawFurniture().map(o => ['가구', o.art])]) assert.ok(a.w > 0 && grey(a), name);
+  for (const [name, a] of [['방', room], ['문', Art.drawDoor(false)], ['열린 문', Art.drawDoor(true)], ...[0, 1, 2].map(i => ['메트로놈', Art.drawBeat(i)]), ...[0, 7, 12, 18, 23].map(h => ['창밖', Art.drawSky(h)]), ...['drum', 'keys', 'mic', 'guitar', 'bass'].map(k => [k, Art.drawSpare(k)]), ...['guitar', 'bass'].map(k => ['벽에 걸린 ' + k, Art.drawHung(k)]), ...Art.drawFurniture().map(o => ['가구', o.art])]) assert.ok(a.w > 0 && grey(a), name);
   assert.equal(room.w, Art.ROOM.w); assert.equal(room.h, Art.ROOM.h); assert.notDeepEqual(Art.drawSky(12).data, Art.drawSky(23).data, '밤에는 창밖이 어둡다'); assert.ok(box.board.w >= 100 && box.door.x < Core.CLUB.door.x && Core.CLUB.door.x < box.door.x + 28, '문 앞에서 나온다');
   for (const part of ['drum', 'guitar', 'bass', 'mic', 'keys']) for (const seed of [1, 77, 123456789, Core.hash('n:바람결')]) { const look = Art.plainLook(seed, part); assert.equal(Art.soundOf(look, null), part); assert.deepEqual(Art.plainLook(seed, part), look, '볼 때마다 같은 모습이다'); assert.ok(Art.parseLook(Art.formatLook(look))); for (const act of ACTS) for (let n = 0; n < 4; n++) assert.ok(Art.drawFrame(look, act, n).data.some(v => v >= 0)); }
   assert.ok(Art.parseLook(Art.formatLook(Art.plainLook(5, 'sit'))), '회의에 온 사람도 모습이 있다');
 });
 
+test('동방의 악기: 자리에 서서 연주하는 사람이 들고, 멈추거나 비키면 놓인다', () => {
+  for (const [part, l] of Object.entries(Core.SEATS)) l.forEach(([x, y], n) => {
+    assert.deepEqual(Core.seatAt(x, y), { part, n }); const c = { where: 'club', act: 'play', x, y }, want = part === 'sit' ? '' : part; assert.equal(Core.holds(c), want);
+    for (const o of [{ act: 'idle' }, { act: 'cheer' }, { where: 'stage' }, { x: x + 2 }, { y: y - 1 }]) assert.equal(Core.holds({ ...c, ...o }), '', JSON.stringify(o)); assert.equal(Core.holds({ ...c, ...Core.parseAt(Core.formatAt({ ...c, dir: 'r', hop: 0, when: 0 })) }), want, '저장했다 읽어도 같은 악기다');
+  });
+  const [a, b] = Core.SEATS.drum; assert.deepEqual(Core.openSeat('drum', []), { x: a[0], y: a[1], dir: a[2] }); assert.deepEqual(Core.openSeat('drum', [{ x: a[0] + 4, y: a[1] }]), { x: b[0], y: b[1], dir: b[2] }, '누가 서 있으면 다음 자리다'); assert.equal(Core.openSeat('guitar', [], 1).x, Core.SEATS.guitar[1][0], '벽에 걸린 것은 다음 자리부터다'); assert.equal(Core.openSeat('drum', Core.SEATS.drum.map(([x, y]) => ({ x, y }))), null); assert.equal(Core.openSeat('sit', Core.SEATS.sit.slice(0, 2).map(([x, y]) => ({ x, y })), 0, 2), null, '소파에는 둘이 앉는다');
+});
+
+test('한 악기에 둘이 서지 않는다: 일정이 있는 사람, 먼저 온 사람이 갖고, 누가 보아도 같다', () => {
+  const [[x, y]] = Core.SEATS.drum, at = (id, when, o) => ({ id, x, y, dir: 'r', act: 'play', when, ...o }), seat = p => Core.seatAt(p.x, p.y), way = l => { const out = Core.giveWay(l); assert.deepEqual([...Core.giveWay([...l].reverse())].sort(), [...out].sort(), '적힌 차례가 달라도 같다'); return out; };
+  assert.equal(way([at('a', 1)]).size, 0); let out = way([at('a', 5), at('b', 9)]); assert.deepEqual([...out.keys()], ['b'], '나중에 온 사람이 비킨다'); assert.deepEqual(seat(out.get('b')), { part: 'drum', n: 1 }); assert.deepEqual([...way([at('a', 5), at('b', 9, { due: true })]).keys()], ['a'], '일정이 잡힌 사람이 먼저다'); assert.deepEqual([...way([at('b', 5), at('a', 5)]).keys()], ['b'], '같은 때면 이름표 순이다');
+  const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => at(id, i)); out = way(many); assert.equal(out.size, 5); const end = many.map(o => ({ ...o, ...out.get(o.id) })), kits = end.map(o => seat(o)).filter(Boolean).map(s => s.part + s.n); assert.equal(kits.length, 3); assert.equal(new Set(kits).size, 3, '드럼 하나에 한 사람이다'); assert.equal(way(end).size, 0, '비킨 다음에는 그대로다');
+  for (const o of end) assert.deepEqual(Core.spot(o.x, o.y, 'club'), { x: o.x, y: o.y }, '설 수 있는 자리다'); assert.equal(way([at('a', 1), at('b', 2, { x: x + 12 }), at('c', 3, { act: 'walk' }), at('d', 3, { act: 'held' })]).size, 0, '옆에 있거나 지나가는 사람은 건드리지 않는다');
+  out = way([at('a', 9), at('b', 1, { act: 'idle', x: x + 3 })]); assert.deepEqual([...out.keys()], ['b'], '치지 않고 서 있던 사람이 비켜선다'); assert.ok(Math.abs(out.get('b').x - x) > 20); const [[sx, sy]] = Core.SEATS.sit, sit = (id, when) => ({ id, x: sx, y: sy, dir: 'l', act: 'sit', when }); assert.deepEqual(seat(way([sit('a', 1), sit('b', 2)]).get('b')), { part: 'sit', n: 1 }, '소파에서도 겹쳐 앉지 않는다');
+  for (const id of ['m_ga', 'm_na', 'm_bo', 'x', 'y1', 'zz']) { const p = Core.clearSpot(id, []); for (const k of ['drum', 'bass', 'guitar', 'keys', 'mic']) { const [kx, ky] = Core.SEATS[k][0]; assert.ok(!(Math.abs(p.x - kx) < 20 && p.y > ky && p.y < ky + 28), `${id}가 ${k} 앞을 가린다`); } }
+});
+
+test('모든 부원이 처음 서는 자리: 누가 보아도 같고, 겹치지 않고, 무대에는 밴드가 선다', () => {
+  const PARTS = ['mic', 'guitar', 'drum', 'bass', 'keys', ''], roster = n => Array.from({ length: n }, (_, i) => ({ id: 'm_' + Core.hash('부원' + i).toString(36), part: PARTS[i % 6] }));
+  for (const n of [0, 1, 5, 14, 44, 58, 90]) {
+    const list = roster(n), out = Core.homes(list), l = [...out.values()]; assert.equal(out.size, n); assert.deepEqual([...Core.homes([...list].reverse())].sort(), [...out].sort(), '명부가 적힌 차례와 상관없다');
+    l.forEach((p, i) => { assert.deepEqual(Core.spot(p.x, p.y), { x: p.x, y: p.y }, '설 수 있는 자리다'); assert.equal(p.dir, p.x < 200 ? 'r' : 'l', '가운데를 본다'); for (const q of l.slice(0, i)) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > (n > 45 ? 6 : 34), `${n}명일 때 겹친다`); });
+    if (n === 44) { const up = list.filter(o => Core.onStage(out.get(o.id).y)); assert.deepEqual(up.map(o => o.part).sort(), ['bass', 'bass', 'drum', 'guitar', 'guitar', 'guitar', 'keys', 'mic', 'mic', 'mic']); assert.ok(l.every(p => Core.onStage(p.y) || p.y - 34 >= 155), '머리가 전광판을 가리지 않는다'); }
+  }
+  for (const part of PARTS) { const a = Art.plainLook(Core.hash('m_ga'), part), b = Art.plainLook(Core.hash('m_ga'), part); assert.deepEqual(a, b); assert.equal(Art.soundOf(a, null), part || 'none', '맡은 세션의 악기를 든다'); }
+});
+
+test('끝에서 바깥으로 걸을 때만 옆 동네로 건너간다', () => {
+  const s = (x, y = 200) => ({ where: 'stage', x, y }), c = (x, y) => ({ where: 'club', x, y }); const [L, R] = Core.EDGE; assert.deepEqual([Core.spot(-999, 200).x, Core.spot(999, 200).x], [L, R]); assert.ok(Core.crossing(s(L), -88, 0)); assert.ok(Core.crossing(s(R), 88, 0)); assert.ok(Core.crossing(s(L, 120), -60, 40)); for (const [p, x, y] of [[s(L + 1), -88, 0], [s(15), -88, 0], [s(L), 88, 0], [s(L), 0, 62], [s(R), -88, 0], [s(200, 110), 0, -62]]) assert.ok(!Core.crossing(p, x, y), JSON.stringify([p, x, y]));
+  assert.ok(Core.crossing(c(34, 112), 0, -62)); assert.ok(Core.crossing(c(45, 112), 60, -40)); for (const [p, x, y] of [[c(34, 112), 0, 62], [c(34, 130), 0, -62], [c(80, 112), 0, -62], [c(15, 200), -88, 0]]) assert.ok(!Core.crossing(p, x, y), JSON.stringify([p, x, y]));
+});
+
+test('넓은 무대는 PC에서 거의 다 보이고, 폰에서는 도트가 작아지지 않는다. 동방의 크기는 그대로다', () => {
+  for (const [w, h, dpr] of [[1180, 710, 2], [1180, 710, 1], [1250, 670, 2], [1020, 530, 2], [1660, 890, 1], [2300, 1250, 1]]) { const z = Core.zoomFor(w, h, dpr, 'stage'), r = Core.ROOMS.stage; assert.ok(Number.isInteger(z)); assert.ok(w * dpr / z >= r.w * 0.8 && h * dpr / z >= r.h * 0.8, `${w}x${h}@${dpr} ${z}`); }
+  for (const dpr of [2, 3]) { const z = Core.zoomFor(390, 460, dpr, 'stage') / dpr; assert.ok(z >= 1.5 && z <= 2, `폰 ${dpr} ${z}`); assert.equal(Core.zoomFor(390, 480, dpr, 'club') / dpr, 2); }
+  const { x, w } = Core.ROOMS.stage; assert.deepEqual(Core.cameraRange(200, w, x), [x, x + w - 200]); assert.deepEqual(Core.cameraRange(w + 20, w, x), [x - 10, x - 10]);
+});
+
+test('손으로 치는 건반은 샵까지 한 옥타브이고, 점은 지금 곡에 나오는 음에만 있다', () => {
+  assert.deepEqual(Sound.padsOf('drum', Sound.normalizeSong(Sound.SONGS[0].score)).map(p => p.name), ['킥', '스네어', '하이햇', '크래시']); assert.deepEqual(Sound.padsOf('sit', {}), []);
+  for (const { name, score } of Sound.SONGS) {
+    const song = Sound.normalizeSong(score), used = new Set(['bass', 'guitar', 'keys', 'voice'].flatMap(t => Array.from(song[t] || '', (_, i) => Sound.noteAt(song[t], i)).filter(Boolean).map(x => x.n % 12)));
+    for (const [part, track] of [['bass', 'bass'], ['guitar', 'guitar'], ['keys', 'keys'], ['mic', 'voice']]) { const l = Sound.padsOf(part, song); assert.equal(l.filter(p => p.fit).length, l[0].fit ? 6 : 5); l.forEach(p => { assert.equal(p.track, track); assert.ok(!p.fit || used.has((p.n + 12) % 12), `${name}에 없는 음 ${p.name}`); }); }
+  }
+  for (let key = 24; key < 44; key++) {
+    const l = Sound.padsOf('keys', { ...Sound.normalizeSong(Sound.SONGS[0].score), key }), names = l.map(p => p.name); assert.equal(l.length, 13); assert.equal(new Set(names).size, 12, '열두 음이 다 있다'); assert.equal(names[0], names[12]); assert.equal(l.filter(p => !p.black).length, 8); assert.equal(l[0].black || l[12].black, false, '흰 건반에서 시작하고 끝난다');
+    l.forEach((p, i) => { assert.ok(!i || p.n === l[i - 1].n + 1, '반음씩 높다'); assert.equal(p.black, p.name.endsWith('#')); assert.equal(p.name, Sound.NAMES[(key + p.n) % 12]); });
+  }
+});
+
+test('친 음을 적은 글은 규칙을 통과하고, 이상한 글은 읽지 않는다', () => {
+  const rule = play.hit.$memberId['.validate']; assert.equal(play.hit.$memberId['.write'], play.at.$memberId['.write'], '자리와 같은 사람만 쓴다');
+  for (const [part, notes] of [['drum', 4], ['bass', 13], ['guitar', 13], ['keys', 13], ['mic', 13]]) for (let note = 0; note < notes; note++) for (const count of [0, 9, 99, 100, 731]) { const text = Core.formatHit(part, note, count); assert.ok(allowed(rule, text), text); assert.deepEqual(Core.parseHit(text), { part, note, count: count % 100 }); }
+  assert.notEqual(Core.formatHit('drum', 1, 4), Core.formatHit('drum', 1, 5), '같은 북을 또 쳐도 글이 달라진다'); for (const bad of ['', 'drum', 'drum,1', 'keys,13,1', 'keys,01,1', 'drum,4,1', 'kazoo,1,1', 'drum,1,100', 'drum,1,1,1', 'sit,1,1', ' drum,1,1', '<b>,1,1']) { assert.equal(Core.parseHit(bad), null, bad); assert.ok(!allowed(rule, bad), bad); } for (const bad of [null, undefined, 7, {}, 'drum,5,1']) assert.equal(Core.parseHit(bad), null);
+});
+
+test('손으로 치면 그 파트가 2초 쉬고, 아무리 빨리 쳐도 마지막 음은 꼭 보낸다', async () => {
+  assert.equal(Core.byHand(null, 0), false); assert.equal(Core.byHand({ at: 1000 }, 1000), true); assert.equal(Core.byHand({ at: 1000 }, 2990), true); assert.equal(Core.byHand({ at: 1000 }, 3000), false);
+  const sent = [], send = Core.paced(v => sent.push([v, performance.now()]), 60), wait = ms => new Promise(r => setTimeout(r, ms)); send(0); assert.equal(sent.length, 1, '처음 친 것은 바로 나간다'); for (let i = 1; i <= 5; i++) send(i); assert.equal(sent.length, 1); await wait(110); assert.deepEqual(sent.map(x => x[0]), [0, 5]); assert.ok(sent[1][1] - sent[0][1] >= 55, '그 사이는 기다린다'); await wait(60); send(6); assert.equal(sent.at(-1)[0], 6, '쉬었다 치면 다시 바로 나간다'); await wait(90); assert.equal(sent.length, 3);
+});
+
+test('손으로 치기 시작하면 앞서 걸어 둔 음까지 그 파트만 끊기고, 친 음은 들린다', () => {
+  const played = [], param = o => new Proxy({}, { get: (_, k) => (k === 'setTargetAtTime' ? v => { if (!v) o.shut = true; } : () => {}), set: () => true }), node = () => { const o = { to: [], connect: n => { o.to.push(n); return n; }, disconnect() {}, start: () => played.push(o), stop() {}, getChannelData: () => new Float32Array(8) }; for (const k of ['gain', 'frequency', 'Q', 'threshold', 'ratio']) o[k] = param(o); return o; }, end = node();
+  const ctx = new Proxy({}, { get: (_, k) => (k === 'state' ? 'running' : k === 'sampleRate' ? 8 : k === 'currentTime' ? 0 : k === 'destination' ? end : k === 'resume' || k === 'suspend' ? () => {} : node) }), heard = o => o === end || !o.shut && o.to.some(heard), band = Sound.createBand(() => ctx); band.setSong(Sound.normalizeSong(Sound.SONGS[0].score));
+  const lay = crew => { played.length = 0; band.setCrew(crew); band.render(0, 32); return played.splice(0); }, bass = lay({ bass: 1 }), both = lay({ bass: 1, guitar: 1 }); assert.ok(bass.length && both.length > bass.length && both.every(heard));
+  band.setCrew({ bass: 1 }); assert.equal(both.filter(heard).length, bass.length, '베이스는 그대로 들린다'); assert.ok(bass.every(heard)); band.start(); band.tap('guitar', 3); band.stop(); assert.ok(played.length && played.every(heard), '직접 친 음은 막히지 않는다'); assert.ok(lay({ bass: 1, guitar: 1 }).every(heard), '다시 들어오면 들린다');
+});
+
+test('브라우저가 소리를 막고 있는 동안 친 것은 쌓이지 않고, 풀리면 마지막 음만 난다', () => {
+  const played = [], node = () => new Proxy({}, { get: (_, k) => (k === 'start' ? () => played.push(1) : k === 'getChannelData' ? () => new Float32Array(8) : node()), set: () => true, apply: () => node() }), any = () => new Proxy(function () {}, { get: (_, k) => (k === 'start' ? () => played.push(1) : k === 'getChannelData' ? () => new Float32Array(8) : k === Symbol.toPrimitive ? () => 0 : any()), set: () => true, apply: () => any() });
+  let state = 'suspended'; const own = {}, ctx = new Proxy(own, { get: (_, k) => (k === 'state' ? state : k === 'sampleRate' ? 8 : k === 'currentTime' ? 0 : k === 'resume' || k === 'suspend' ? () => {} : any()) }), band = Sound.createBand(() => ctx), one = () => { played.length = 0; band.tap('keys', 0); return played.length; };
+  band.start(); for (let i = 0; i < 40; i++) band.tap('keys', i % 8); assert.equal(played.length, 0); state = 'running'; own.onstatechange(); const once = played.length; assert.equal(once, one(), '한 음만 난다'); own.onstatechange(); assert.equal(played.length, once, '두 번 나지 않는다');
+  state = 'suspended'; band.tap('keys', 1); band.stop(); band.start(); state = 'running'; played.length = 0; own.onstatechange(); assert.equal(played.length, 0, '끄면 들고 있던 음도 버린다'); band.stop();
+});
+
+test('치는 칸이 나와도 덮인 데가 빈 바닥이면 방이 움직이지 않고, 가려지는 만큼만 올라간다', () => {
+  for (let all = 240; all < 480; all += 7) { const rest = (240 - all) / 2; assert.deepEqual(Core.riseRange(all, all), [rest, rest], '칸이 없으면 가운데다'); for (const pad of [15, 30, 45]) { const seen = all - pad, [a, b] = Core.riseRange(all, seen), need = Core.CLUB.bottom + 6 - seen; assert.ok(b >= rest && (b === rest || b === need), '모자란 만큼만 올린다'); assert.ok(b + seen >= Core.CLUB.bottom, '맨 앞의 사람까지 보인다'); assert.ok(a === b || a === 0, '방이 다 들어오면 카메라가 사람을 따라다니지 않는다'); } }
+  assert.deepEqual(Core.riseRange(360, 330), [-60, -60]);
+});
+
+test('들고 있는 악기를 누르면 누른 데의 음이 나고, 고른 물건에는 한 칸짜리 테두리가 둘린다', () => {
+  for (const flip of [false, true]) { const k = flip ? -1 : 1; assert.deepEqual(Art.PIECE.map(([x, y]) => Art.noteOn('drum', x * k, y, flip)), [0, 1, 2, 3], '킥, 스네어, 하이햇, 크래시'); assert.equal(Art.noteOn('drum', 0, -26, flip), -1, '머리는 악기가 아니다'); }
+  for (const part of ['bass', 'guitar', 'keys', 'mic']) { const l = Array.from({ length: 25 }, (_, i) => Art.noteOn(part, i - 12, -8, i % 2 > 0)); assert.equal(l[0], 0); assert.equal(l.at(-1), 7); l.forEach((n, i) => assert.ok(!i || n >= l[i - 1], '왼쪽이 낮다')); assert.equal(Art.noteOn(part, 0, -26), -1); assert.equal(Art.noteOn(part, 40, -8), -1); assert.equal(Art.noteOn(part, 0, 12), -1); for (let note = 0; note < 13; note++) for (const hit of [true, false]) { const n = Art.strikeFrame(part, note, hit); assert.ok(Number.isInteger(n) && n >= 0 && n < 16); } }
+  for (const a of [Art.drawSpare('drum'), Art.drawHung('bass'), Art.drawCat(true, 1)]) { const e = Art.edge(a), solid = (x, y) => x >= 0 && y >= 0 && x < a.w && y < a.h && a.data[y * a.w + x] >= 0; assert.deepEqual([e.w, e.h], [a.w + 2, a.h + 2]); e.data.forEach((v, i) => { const x = i % e.w - 1, y = Math.floor(i / e.w) - 1; assert.equal(v >= 0, !solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))); }); const [l, t, r, b] = Art.boundsOf(a); assert.ok(l >= 0 && t >= 0 && r < a.w && b < a.h && r > l && b > t); }
+});
+
 test('월 오브 데스와 모쉬핏: 끊기지 않게 움직이고, 객석을 벗어나지 않고, 제자리로 돌아온다', () => {
   for (const kind of Object.keys(Core.PIT)) for (let i = 0; i < 160; i++) {
-    const n = Core.hash('사람' + i), from = Core.spot(15 + n % 370, 158 + (n >>> 7) % 75), p = { from, back: i % 2 ? from : Core.spot(200, 170), seed: n, k: i / 160, side: i % 2 ? 1 : -1 }; let was = null, clash = 1e9;
+    const n = Core.hash('사람' + i), from = Core.spot(Core.EDGE[0] + n % 550, 158 + (n >>> 7) % 149), p = { from, back: i % 2 ? from : Core.spot(200, 170), seed: n, k: i / 160, side: i % 2 ? 1 : -1 }; let was = null, clash = 1e9;
     for (let ms = 0; ms <= Core.PIT[kind]; ms += 16) {
-      const at = Core.pitAt(kind, ms, p); assert.ok(at.x >= 4 && at.x <= 396 && at.y >= 150 && at.y <= 238 && at.up >= 0, `${kind} ${ms}ms ${JSON.stringify(at)}`); assert.ok(ACTS.includes(at.act));
+      const at = Core.pitAt(kind, ms, p); assert.ok(at.x >= Core.EDGE[0] - 11 && at.x <= Core.EDGE[1] + 11 && at.y >= 150 && at.y <= Core.FLOOR.bottom + 5 && at.up >= 0, `${kind} ${ms}ms ${JSON.stringify(at)}`); assert.ok(ACTS.includes(at.act));
       if (was) assert.ok(Math.hypot(at.x - was.x, at.y - was.y) < 10, `${kind} ${ms}ms에 순간 이동`); was = at; if (kind === 'wall' && Math.abs(ms - Core.WALL.clash) < 9) clash = Math.abs(at.x - 200);
     }
     if (kind === 'wall') assert.ok(clash < 30, '가운데에서 만난다'); assert.ok(Math.hypot(was.x - p.back.x, was.y - p.back.y) < 1, '제자리로');
@@ -118,7 +206,7 @@ test('월 오브 데스와 모쉬핏: 끊기지 않게 움직이고, 객석을 �
 test('슬램은 보는 쪽에 있는 사람만 밀어낸다', () => {
   const me = { x: 200, y: 200, dir: 'r' }, ahead = { x: 210, y: 204 }, behind = { x: 188, y: 200 }, far = { x: 230, y: 200 }, lower = { x: 208, y: 220 };
   assert.deepEqual(Core.slamHits(me, [ahead, behind, far, lower]), [ahead]); assert.deepEqual(Core.slamHits({ ...me, dir: 'l' }, [ahead, behind, far, lower]), [behind]);
-  assert.equal(Core.slamSpot(me).x, 200 + Core.SLAM.far); assert.ok(Core.bumpSpot(ahead, 'r').x > ahead.x); assert.deepEqual(Core.slamSpot({ x: 380, y: 200, dir: 'r' }), { x: 385, y: 200 });
+  assert.equal(Core.slamSpot(me).x, 200 + Core.SLAM.far); assert.ok(Core.bumpSpot(ahead, 'r').x > ahead.x); assert.deepEqual(Core.slamSpot({ x: 380, y: 200, dir: 'r', where: 'club' }), { x: 385, y: 200 }); assert.deepEqual(Core.slamSpot({ x: 470, y: 200, dir: 'r' }), { x: Core.EDGE[1], y: 200 });
   const b = { from: ahead, to: Core.bumpSpot(ahead, 'r', 1) }; assert.equal(Core.bumpAt(b, 0).x, ahead.x); assert.ok(Core.bumpAt(b, Core.SLAM.fall / 2).up > 5); assert.deepEqual(Core.bumpAt(b, 9999), { ...b.to, up: 0 });
 });
 
@@ -185,7 +273,7 @@ test('무대 턱의 전광판은 글자가 잘리지 않고 위아래로 자리�
   for (let i = 0; i < h; i++) assert.equal(row(y + i), 0x1c1c1c, `전광판 ${i}번째 줄`); assert.equal(row(y - 1), 0xf4f4f4); assert.notEqual(row(y + h), 0x1c1c1c);
 });
 test('놀이터의 파일은 같은 판끼리 불러오고, 배포와 미리보기에 빠짐없이 들어간다', () => {
-  const files = readdirSync(new URL('../', import.meta.url)).filter(f => /^play[-.].*\.?(js|css)$/.test(f)), deploy = read('.github/workflows/deploy-pages.yml'), preview = read('tests/preview-server.mjs'), check = JSON.parse(read('package.json')).scripts.check; assert.equal(files.length, 7);
+  const files = readdirSync(new URL('../', import.meta.url)).filter(f => /^play[-.].*\.?(js|css)$/.test(f)), deploy = read('.github/workflows/deploy-pages.yml'), preview = read('tests/preview-server.mjs'), check = JSON.parse(read('package.json')).scripts.check; assert.equal(files.length, 8);
   const versions = new Set([read('index.html'), ...files.map(read)].flatMap(s => [...s.matchAll(/play(?:-\w+)?\.(?:js|css)\?v=(\d+)/g)].map(m => m[1]))); assert.equal(versions.size, 1, [...versions].join(', '));
   for (const f of files) { assert.ok(deploy.includes(f), `배포: ${f}`); assert.ok(preview.includes(`'/${f}'`), `미리보기: ${f}`); if (f.endsWith('.js')) assert.ok(check.includes(f), `검사: ${f}`); }
 });

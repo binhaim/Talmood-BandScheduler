@@ -1,8 +1,9 @@
 // 놀이터의 리듬 게임. 지금 트는 곡에서 내 악기의 줄을 네 칸짜리 악보로 바꾸고, 맞게 치면 그 음이 난다.
 // 나머지 파트는 밴드가 연주한다. 기록은 cb.save로 넘긴다.
-import * as Art from './play-art.js?v=20261230';
-import * as Sound from './play-sound.js?v=20261230';
-import { esc, toCanvas, songById, still } from './play-ui.js?v=20261230';
+import * as Art from './play-art.js?v=20261231';
+import * as Sound from './play-sound.js?v=20261231';
+import { hash } from './play-core.js?v=20261231';
+import { esc, toCanvas, songById, still } from './play-ui.js?v=20261231';
 
 export const PARTS = [['drum', '드럼'], ['bass', '베이스'], ['guitar', '기타'], ['keys', '키보드'], ['mic', '보컬']];
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 }, LABEL = ['D', 'F', 'J', 'K'], INKS = ['#ff4470', '#ffc933', '#35b8ff', '#57e08a'], LANES = 4;
@@ -69,7 +70,7 @@ export function parseBest(text) { const m = /^(\d{1,4}),(\d{1,4}),([a-z]{3,6}),(
 
 export function createGame(cb) {
   let root = null, off = [], raf = 0, timer = 0, band = null, part = '', level = levelOf(cb.pref('level')).no, late = Number(cb.pref('late')) || 0, songId = '', g = null, W = 0, H = 0, dpr = 1, resume = false, faces = [], fingers = new Map();
-  const $ = id => root?.querySelector('#' + id), song = () => songById(songId, cb.stage.shelf), me = () => cb.me(), look = () => Art.parseLook(cb.data().looks[me()]) || Art.TEMPLATES[0].look;
+  const $ = id => root?.querySelector('#' + id), song = () => songById(songId, cb.stage.shelf), me = () => cb.me(), look = () => cb.look?.() || Art.parseLook(cb.data().looks[me()]) || (me() ? Art.plainLook(hash(me()), cb.part(me())) : Art.TEMPLATES[0].look);
   const mine = () => { const l = look(), own = l.inst === 'my' ? cb.stage.shelf.get(l.shape)?.art : null, k = Art.soundOf(l, own); return PARTS.some(([p]) => p === k) ? k : 'guitar'; };
   const songName = () => cb.stage.shelf.get(songId)?.name || Sound.SONGS.find(s => s.id === songId)?.name || Sound.SONGS[0].name, parts = () => PARTS.filter(([k]) => TRACK[k].some(t => song()[t]));
 

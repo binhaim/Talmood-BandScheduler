@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { sampleData } from './sample-data.mjs';
 
 const ROOT = new URL('../', import.meta.url);
-const FILES = new Set(['/index.html', '/whiteboard-core.js', '/whiteboard-ui.js', '/whiteboard.css', '/play-art.js', '/play-core.js', '/play-sound.js', '/play-ui.js', '/play-make.js', '/play-game.js', '/play.css']);
+const FILES = new Set(['/index.html', '/guest-core.js', '/whiteboard-core.js', '/whiteboard-ui.js', '/whiteboard.css', '/play-art.js', '/play-core.js', '/play-sound.js', '/play-ui.js', '/play-bug.js', '/play-make.js', '/play-game.js', '/play.css']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 export const SAMPLE_KEY = 'samplesamplesamplesample22';   // 가상의 데이터를 여는 열쇠. 실제 데이터와는 아무 상관이 없다
 export const keyIn = text => /(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/.exec(text || '')?.[1] || '';
@@ -82,19 +82,22 @@ const limited=(ref,value)=>{if(!ref.limit||!value||typeof value!=='object')retur
 const subs=new Set();
 async function pull(s){const value=limited(s.ref,(await load(s.ref.path)).value),text=JSON.stringify(value);if(!subs.has(s)||text===s.last)return;s.last=text;s.fn(snap(s.ref.path,value));}
 const again=s=>pull(s).catch(()=>{});   // 페이지를 떠나며 끊긴 읽기는 오류가 아니다
-const events=new EventSource(api+'events');
+const events=new EventSource(api+'events'+location.search);
 events.onmessage=e=>{const paths=JSON.parse(e.data);for(const s of subs)if(paths.some(p=>p===''||s.ref.path===''||p===s.ref.path||p.startsWith(s.ref.path+'/')||s.ref.path.startsWith(p+'/')))again(s);};
 let seen=false;events.onopen=()=>{if(seen)for(const s of subs)again(s);seen=true;};
 export const initializeApp=()=>({}),getDatabase=()=>({}),ref=(db,path='')=>({path});
 export const query=(ref,...rules)=>Object.assign({},ref,...rules),limitToLast=limit=>({limit});
 export function onValue(ref,fn,fail){
-  if(ref.path==='.info/connected'){queueMicrotask(()=>fn(snap(ref.path,true)));return()=>{};}
+  if(ref.path.startsWith('.info/')){queueMicrotask(()=>fn(snap(ref.path,ref.path==='.info/connected'?true:0)));return()=>{};}
   const s={ref,fn,last:undefined};subs.add(s);pull(s).catch(e=>fail?.(e));return()=>subs.delete(s);
 }
 export const get=async ref=>snap(ref.path,limited(ref,(await load(ref.path)).value));
 export const update=async(ref,patch)=>{await post('write',{updates:Object.fromEntries(Object.entries(patch).map(([k,v])=>[(ref.path?ref.path+'/':'')+k,v]))});};
 export const set=async(ref,value)=>{await post('write',{updates:{[ref.path]:value}});};
 export const remove=ref=>set(ref,null);
+export const serverTimestamp=()=>({'.sv':'timestamp'}),goOffline=()=>{},goOnline=()=>{};
+const last=new Map();addEventListener('pagehide',()=>{for(const [path,value] of last)navigator.sendBeacon(api+'write',JSON.stringify({updates:{[path]:value}}));});
+export const onDisconnect=ref=>({set:async value=>{last.set(ref.path,value);},cancel:async()=>{last.delete(ref.path);}});
 export function push(ref){const c='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';let t=Date.now(),id='';for(let i=0;i<8;i++){id=c[t%64]+id;t=Math.floor(t/64);}for(let i=0;i<12;i++)id+=c[Math.floor(Math.random()*64)];return{key:id,path:ref.path+'/'+id};}
 export async function runTransaction(ref,change){
   for(let i=0;i<20;i++){
@@ -115,11 +118,19 @@ export async function startPreview({ sample = false, port = 5190, badge = true, 
   const keep = await keepRoster(roster, data);
   // 앱이 보낸 경로에서 b/<열쇠>/를 뗀다. 열쇠가 없거나 다르면 null: 실제 규칙처럼 거절한다
   const own = path => { const [b, k, ...rest] = split(path); return b === 'b' && k === key ? rest.join('/') : null; };
-  const streams = new Set(); let version = 1;
+  // 열쇠 밖에 열려 있는 자리: 공개 사본(open)과 게스트의 자리(guest). 실제 규칙처럼 open은 같은 저장에 열쇠의 도장이 찍혀 있을 때만 적힌다
+  const outer = {}, isOuter = path => ['open', 'guest', 'gate'].includes(split(path)[0]), stamp = v => (v?.['.sv'] === 'timestamp' ? Date.now() : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, stamp(x)])) : v);
+  const allowed = (path, value, all) => {
+    const [top, id, more] = split(path); if (top === 'guest' && (id === 'fx' || id === 'bug')) { const was = outer.guest?.[id]; return !more && (id === 'fx' ? /^(fire|smoke|paper|wall|pit),\d+,\d+$/.test(value?.v) && !(was?.t >= Date.now() - (/^(wall|pit)/.test(was?.v) ? 11000 : 2500)) : Number.isInteger(value?.w) && !(was?.w >= value.w) && data.play?.bug?.now?.w !== value.w); }
+    return top === 'open' ? all[`b/${key}/open`]?.['.sv'] === 'timestamp' : top === 'gate' ? value === key : top === 'guest' ? /^g1?\d$/.test(id) && !more && /^[a-z0-9]{8}$/.test(value?.u) && (!outer.guest?.[id] || !outer.guest[id].at || outer.guest[id].u === value.u || outer.guest[id].t < Date.now() - 90000) : own(path) !== null;
+  };
+  const streams = new Map(); let version = 1;
   const commit = updates => {
-    for (const [path, value] of Object.entries(updates)) writeAt(data, path, value);
-    version++; keep?.(Object.keys(updates));
-    for (const res of streams) res.write(`data: ${JSON.stringify(Object.keys(updates).map(path => `b/${key}${path && `/${path}`}`))}\n\n`);
+    const mine = Object.keys(updates).filter(path => !isOuter(path));
+    for (const [path, value] of Object.entries(updates)) if (isOuter(path)) writeAt(outer, path, value); else writeAt(data, own(path), value);
+    version++; keep?.(mine.map(own));
+    const paths = Object.keys(updates).map(path => split(path).join('/')), open = paths.filter(path => /^(open|guest)(\/|$)/.test(path));   // 열쇠 없이 보는 화면에는 열쇠가 든 경로를 알리지 않는다
+    for (const [res, inside] of streams) { const l = inside ? paths : open; if (l.length) res.write(`data: ${JSON.stringify(l)}\n\n`); }
   };
   const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => { s += d; }); req.on('end', () => { try { ok(JSON.parse(s)); } catch (e) { no(e); } }); });
   const json = (res, value) => { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)); };
@@ -128,24 +139,27 @@ export async function startPreview({ sample = false, port = 5190, badge = true, 
       const url = new URL(req.url, 'http://localhost'), name = url.pathname === '/' ? '/index.html' : url.pathname;
       if (name === '/__preview/firebase.js') { res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-store' }); res.end(CLIENT); return; }
       if (name === '/__preview/read') {
-        const path = own(url.searchParams.get('path')); if (path === null) { res.writeHead(401); res.end(); return; }
+        const asked = url.searchParams.get('path'), path = own(asked); if (path === null && isOuter(asked) && split(asked)[0] !== 'gate') { json(res, { value: clone(readAt(outer, asked)), version }); return; }
+        if (path === null) { res.writeHead(401); res.end(); return; }
         if (readAt(data, path) === null) { const value = await lazy(path); if (value) writeAt(data, path, value); }
         json(res, { value: clone(readAt(data, path)), version }); return;
       }
       if (name === '/__preview/write') {
-        const updates = Object.entries((await body(req)).updates).map(([path, value]) => [own(path), value]); if (updates.some(([path]) => path === null)) { res.writeHead(401); res.end(); return; }
-        commit(Object.fromEntries(updates)); json(res, { ok: true }); return;
+        const all = (await body(req)).updates, updates = Object.entries(all); if (updates.some(([path, value]) => !allowed(path, value, all))) { res.writeHead(401); res.end(); return; }
+        commit(Object.fromEntries(updates.map(([path, value]) => [path, stamp(value)]))); json(res, { ok: true }); return;
       }
-      if (name === '/__preview/swap') { const b = await body(req), path = own(b.path), ok = b.version === version; if (path === null) { res.writeHead(401); res.end(); return; } if (ok) commit({ [path]: b.value }); json(res, { ok }); return; }
+      if (name.startsWith('/__preview/rest/')) { const path = name.slice(16).replace(/\.json$/, ''), open = split(path)[0] === 'open' || split(path)[0] === 'guest'; if (!open) { res.writeHead(401); res.end(); return; } json(res, clone(readAt(outer, path))); return; }
+      if (name === '/__preview/swap') { const b = await body(req), path = own(b.path), ok = b.version === version; if (path === null) { res.writeHead(401); res.end(); return; } if (ok) commit({ [b.path]: b.value }); json(res, { ok }); return; }
       if (name === '/__preview/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); res.write(':\n\n');
-        streams.add(res); req.on('close', () => streams.delete(res)); return;
+        streams.set(res, url.searchParams.get('k') === key); req.on('close', () => streams.delete(res)); return;
       }
       if (!FILES.has(name)) { res.writeHead(404); res.end(); return; }
       let text = name === '/index.html' ? await source() : await readFile(new URL(`.${name}`, ROOT), 'utf8');
       if (name === '/index.html') {
         text = text.replace(/`https:\/\/www\.gstatic\.com\/firebasejs\/\$\{FB_VERSION\}\/firebase-(?:app|database)\.js`/g, "'/__preview/firebase.js'");
-        if (text.includes('gstatic.com/firebasejs')) throw new Error('Firebase 주소가 남아 있어 미리보기를 열지 않습니다');
+        text = text.replace(databaseURL, '/__preview/rest');   // 게스트 화면은 SDK 없이 주소로 바로 읽는다
+        if (text.includes('gstatic.com/firebasejs') || text.includes(databaseURL)) throw new Error('Firebase 주소가 남아 있어 미리보기를 열지 않습니다');
         if (badge) text = text.replace('</body>', `${BADGE(!sample, !!keep)}</body>`);
       }
       res.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-store',
@@ -160,12 +174,12 @@ export async function startPreview({ sample = false, port = 5190, badge = true, 
     if (failed.code !== 'EADDRINUSE' || tries > 20) throw failed;
   }
   const lan = phone ? Object.values(networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)?.address : null;
-  return { url: `http://localhost:${server.address().port}/`, phoneUrl: lan ? `http://${lan}:${server.address().port}/` : null, key, data, close: () => { for (const s of streams) s.end(); server.close(); server.closeAllConnections?.(); } };
+  return { url: `http://localhost:${server.address().port}/`, phoneUrl: lan ? `http://${lan}:${server.address().port}/` : null, key, data, outer, close: () => { for (const s of streams.keys()) s.end(); server.close(); server.closeAllConnections?.(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sample = process.argv.includes('--sample'), phone = process.argv.includes('--phone');
   const kept = await readFile(new URL('.preview/key', ROOT), 'utf8').catch(() => '');
   const { url, phoneUrl, key } = await startPreview({ sample, phone, roster: sample ? null : fileURLToPath(new URL('.preview/roster.json', ROOT)), ...(sample ? {} : { key: keyIn(process.env.TALENDAR_KEY || kept) }) });
-  console.log(`\n  ${keyed(url, key)}${phoneUrl ? `\n  ${keyed(phoneUrl, key)}  폰에서. 끌 때까지 같은 와이파이의 다른 사람도 열 수 있습니다` : ''}\n\n  ${sample ? '가상의 데이터입니다.' : '실제 데이터를 한 번 읽어 온 사본입니다.'} 여기서 바꾼 것은 실제로 저장되지 않습니다.${sample ? '' : ' 명부만 .preview/roster.json에 남습니다.'} 끄려면 Ctrl+C\n`);
+  console.log(`\n  ${keyed(url, key)}${phoneUrl ? `\n  ${keyed(phoneUrl, key)}  폰에서. 끌 때까지 같은 와이파이의 다른 사람도 열 수 있습니다` : ''}\n\n  ${sample ? '가상의 데이터입니다.' : '실제 데이터를 한 번 읽어 온 사본입니다.'} 여기서 바꾼 것은 실제로 저장되지 않습니다. 게스트에게 보이는 화면은 이 주소를 한 번 연 다음 ${url}?guest 에서 봅니다.${sample ? '' : ' 명부만 .preview/roster.json에 남습니다.'} 끄려면 Ctrl+C\n`);
 }

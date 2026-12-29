@@ -6,13 +6,13 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "node --check calendar/calendar.js && node --check calendar/generate.js && node --check whiteboard-core.js && node --check whiteboard-ui.js && node --check play-art.js && node --check play-core.js && node --check play-sound.js && node --check play-ui.js && node --check play-make.js && node --check play-game.js && node --check tools/new-key.mjs",
+    "check": "node --check calendar/calendar.js && node --check calendar/generate.js && node --check whiteboard-core.js && node --check whiteboard-ui.js && node --check guest-core.js && node --check play-art.js && node --check play-core.js && node --check play-sound.js && node --check play-ui.js && node --check play-bug.js && node --check play-make.js && node --check play-game.js && node --check tools/new-key.mjs",
     "preview": "node tests/preview-server.mjs",
     "generate:feeds": "node calendar/generate.js",
     "new-key": "node tools/new-key.mjs",
     "test": "node --test calendar/*.test.js tests/*.test.js",
     "test:browser": "node tests/browser-smoke.mjs",
-    "test:firebase": "firebase emulators:exec --only database --project demo-talmood-tests \"node tests/rehearsal-firebase.mjs\""
+    "test:firebase": "firebase emulators:exec --only database --project demo-talmood-tests \"node tests/rehearsal-firebase.mjs && node tests/guest-firebase.mjs\""
   },
   "dependencies": {
     "ical-generator": "^11.1.0"

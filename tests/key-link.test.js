@@ -29,6 +29,7 @@ test('주소의 열쇠를 쓰고, 없으면 남아 있던 열쇠를 주소에 �
     const again = app(address, SAMPLE_KEY); again.findKey(); assert.equal(again.key(), SAMPLE_KEY); assert.equal(again.address(), now);
   }
   const both = app(`?k=${OTHER}`, SAMPLE_KEY); both.findKey(); assert.equal(both.key(), OTHER, '주소의 열쇠가 먼저다'); assert.equal(both.storage.get('talendarKey'), SAMPLE_KEY, '읽히는지 보기 전에는 기억하던 열쇠를 바꾸지 않는다');
+  const guest = app('?guest', SAMPLE_KEY); guest.findKey(); assert.equal(guest.key(), '', '열쇠가 있는 기기에서도 게스트 화면을 볼 수 있다'); assert.equal(guest.storage.get('talendarKey'), SAMPLE_KEY); guest.leaveGate(); assert.deepEqual(guest.moves, []); assert.equal(guest.place('', SAMPLE_KEY), `/app/?k=${SAMPLE_KEY}`);
   const none = app('?p=AB1#results'); none.findKey(); assert.equal(none.key(), ''); assert.equal(none.address(), '/app/?p=AB1#results');
 });
 
@@ -43,7 +44,8 @@ test('모든 경로는 열쇠 아래에 있고, 앱 안의 주소에는 열쇠�
   const x = app(`?k=${SAMPLE_KEY}`); x.findKey();
   assert.equal(x.R(), `b/${SAMPLE_KEY}`); assert.equal(x.R(''), `b/${SAMPLE_KEY}`); assert.equal(x.R('projects/P1/config'), `b/${SAMPLE_KEY}/projects/P1/config`); assert.equal(x.R('.info/connected'), '.info/connected');
   assert.equal(x.place(), `/app/?k=${SAMPLE_KEY}`); assert.equal(x.place('P1'), `/app/?p=P1&k=${SAMPLE_KEY}`);
-  assert.doesNotMatch(source.replace(/const R=.*/, ''), /FB\.ref\(/, '경로는 R로만 만든다');
+  assert.doesNotMatch(source.replace(/const R=.*/, ''), /FB\.ref\(/, '경로는 R과 TOP으로만 만든다');
+  for (const [, what] of source.replace(/TOP=p=>/, '').matchAll(/TOP\(([^)]*)\)/g)) assert.ok(['', 'p', "'guest'", "'open/who'", "'open/club'", "'open/play'"].includes(what), `열쇠 밖의 자리: ${what}`);
   assert.doesNotMatch(source, /leave\(location/, '앱 안에서 옮겨 갈 때 열쇠를 떨어뜨리지 않는다');
   assert.equal(keyed('?p=P1#results', 'K'), '?p=P1&k=K#results'); assert.equal(keyed('#mine', 'K'), '?k=K#mine'); assert.equal(keyed('http://a/', 'K'), 'http://a/?k=K');
 });
@@ -71,10 +73,17 @@ test('링크를 물어보는 사이에 다른 창에서 링크를 열었으면 �
 
 test('데이터베이스 규칙은 열쇠 밖에 아무것도 열어 두지 않는다', () => {
   const { rules } = JSON.parse(read('database.rules.json')), READ = "root.child('keys').child($key).exists()", WRITE = "root.child('keys').child($key).val() === 'rw'";
-  assert.deepEqual(Object.keys(rules), ['b']); assert.deepEqual(Object.keys(rules.b), ['$key'], 'keys와 b에는 규칙을 주지 않는다. 주면 열쇠가 모두 드러난다');
+  assert.deepEqual(Object.keys(rules), ['open', 'gate', 'guest', 'b']); assert.deepEqual(Object.keys(rules.b), ['$key'], 'keys와 b에는 규칙을 주지 않는다. 주면 열쇠가 모두 드러난다');
+  /* 밖에서 읽히는 것은 게스트에게 보이는 사본과 게스트의 자리뿐이고, 사본은 열쇠를 아는 화면만 적는다. gate에는 열쇠가 적히므로 읽기를 열지 않는다 */
+  assert.equal(rules.gate['.read'], undefined); assert.equal(rules.open['.read'], true); assert.match(rules.open['.write'], /^newData\.parent\(\)\.child\('b'\)\.child\(newData\.parent\(\)\.child\('gate'\)\.val\(\)\)\.child\('open'\)\.val\(\) === now && /);
+  const shut = (node, path) => { for (const [k, v] of Object.entries(node)) if (v && typeof v === 'object') { assert.equal(v['.write'], undefined, `${path}/${k}`); shut(v, `${path}/${k}`); } }; shut(rules.open, 'open'); assert.deepEqual(Object.keys(rules.open).sort(), ['$other', '.read', '.write', 'club', 'play', 'who']);
   const { '.read': open, ...nodes } = rules.b.$key; assert.equal(open, READ);
   const walk = (node, path) => { for (const [k, v] of Object.entries(node)) { if (k === '.read') assert.fail(`${path}: 읽기는 한 곳에서만 연다`); if (k === '.write') assert.ok(v === WRITE || v.startsWith(`${WRITE} && (`), `${path}: ${v}`); if (typeof v === 'object') walk(v, `${path}/${k}`); if (typeof v === 'string') assert.doesNotMatch(v, /root\.child\('(?!keys'|b')/, `${path}: 옛 경로를 본다`); } };
+  /* 게스트가 먼저 잡은 바퀴벌레만은 밖을 본다 */
   walk(nodes, ''); assert.equal(rules.b.$key['.write'], undefined);
+  /* 게스트가 적는 자리에는 정해진 칸만 있고, 딸린 값(.priority)으로 아무거나 넣지 못한다. 자리는 때를 새로 찍어야 고친다 */
+  assert.deepEqual(Object.keys(rules.guest), ['.read', 'fx', 'bug', '$slot']); assert.match(rules.gate['.write'], /getPriority\(\) === null$/);
+  for (const node of [rules.guest.fx, rules.guest.bug, rules.guest.$slot]) { assert.match(node['.write'], /newData\.child\('t'\)\.val\(\) === now/); assert.equal(node.$other['.validate'], false); for (const v of [node, ...Object.entries(node).filter(([k]) => !/^[.$]/.test(k)).map(([, v]) => v)]) assert.match(v['.validate'], /getPriority\(\) === null$/); }
 });
 
 test('저장소에는 진짜 열쇠가 없다', () => {
