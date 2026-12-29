@@ -1,4 +1,5 @@
 // 화면을 확인할 때 쓰는 가상의 밴드. 실제 사람, 곡과 관계없다.
+import { STARTERS, TEMPLATES, formatArt, formatLook } from '../play-art.js';
 const pad = n => String(n).padStart(2, '0');
 const time = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -57,6 +58,16 @@ const slots = (...blocks) => Object.fromEntries(blocks.flatMap(([date, from, to,
 }));
 const practice = (name, from, to) => Object.fromEntries(Array.from({ length: (to - from) / 30 }, (_, i) => [time(from + i * 30), { [name]: 1 }]));
 
+/* 놀이터에 올라가 있는 사람과 물건. 자리는 '가로,세로,보는 쪽,하는 일,뛴 횟수' */
+const PLAY = { ga: [3, '196,128,r,play,0'], na: [0, '118,124,r,play,0'], da: [1, '276,124,l,play,0'], ra: [8, '226,112,l,play,0'], bo: [6, '88,186,r,idle,0'], ha: [5, '312,190,l,cheer,0'], id: [9, '150,212,r,idle,0'], sw: [4, '262,214,l,sit,0'], yn: [7, '206,186,r,idle,0'] };
+function playground(now) {
+  const put = o => Object.fromEntries(Object.entries(PLAY).map(([id, v]) => [`m_${id}`, o(v, id)]));
+  return {
+    looks: put(([i]) => formatLook(TEMPLATES[i].look)), at: put(([, at]) => at), say: { m_na: { text: '소리 질러!', ts: now } }, show: { song: 'rock' }, best: { rock: { m_na: '142,64,guitar,2,' + now, m_ra: '440,120,drum,5,' + now } },
+    art: { a_sofa01: { kind: 'prop', name: '소파', by: 'm_na', px: formatArt(STARTERS[0].art), ts: 1 }, a_dog001: { kind: 'prop', name: '강아지', by: 'm_ga', px: formatArt(STARTERS[6].art), ts: 2 } }, put: { a_sofa01: '344,206,l' },
+  };
+}
+
 /* today가 있는 주의 월요일을 첫 주로 하는 데이터 */
 export function sampleData(today = iso(new Date())) {
   const w = mondayOf(today), day = n => shift(w, n), at = (n, minutes) => new Date(`${day(n)}T00:00:00`).getTime() + minutes * 60000;
@@ -92,6 +103,7 @@ export function sampleData(today = iso(new Date())) {
     members: Object.fromEntries(listed.map((id, i) => { const [name, tier, gen, part] = PEOPLE[id]; return [`m_${id}`, { name, tier, gen, part, ts: i + 1 }]; })),
     away: Object.fromEntries(listed.filter(id => !['sa', 'ta', 'ch'].includes(id)).map(id => [`m_${id}`, awayDays(id, day(-7), day(41))])),
     events: { e1: { title: '운영진 회의', people: { m_ga: true, m_bo: true, m_id: true }, start: at(3, 1140), end: at(3, 1200), place: 'ext', where: '학생회관 2층', ts: 1 }, e2: { title: '43기 오리엔테이션', people: { m_sw: true, m_yn: true, m_ch: true, m_ta: true }, start: at(4, 1080), end: at(4, 1200), place: 'room', ts: 2 } },
+    play: playground(new Date(`${today}T00:01:00`).getTime()),
     whiteboard: { posts: { p1: { name: '마루', text: '키보드 페달은 앰프 뒤에 있어요', color: 'butter', createdAt: at(0, 700) }, p2: { name: '라온', text: '드럼 스틱 두고 가신 분 찾아가세요', color: 'mint', createdAt: at(1, 900) }, p3: { name: '', text: '수요일 저녁에 베이스 줄 교체합니다. 앰프 쓰실 분은 그 전에 써 주세요.', color: 'lilac', createdAt: at(1, 1300) } } },
   };
 }

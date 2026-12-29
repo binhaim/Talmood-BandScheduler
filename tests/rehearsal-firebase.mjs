@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 import {SAMPLE_KEY as KEY} from './preview-server.mjs';
+import * as Art from '../play-art.js';
+import * as Core from '../play-core.js';
+import {SONGS,formatSong} from '../play-sound.js';
+import {formatBest} from '../play-game.js';
 
 // Only the Firebase CLI's local demo emulator is accepted; no production fallback.
 const host = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -138,7 +142,7 @@ try {
     const url = new URL(route.request().url());
     return url.origin === `http://${host}` || url.origin === 'https://www.gstatic.com' ? route.continue() : route.abort();
   });
-  const club = await page.evaluate(async ({KEY:key,source,version,hostname,port,projectId})=>{
+  const club = await page.evaluate(async ({KEY:key,source,version,hostname,port,projectId,look})=>{
     const a = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`);
     const d = await import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`);
     const firebaseApp = a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`});
@@ -160,8 +164,10 @@ try {
     const own=()=>read('away/'+mids[0]),paint=async()=>{const n=messages.length;api.writeAvail(api.myBoard(),['2026-09-15'],22*60,25*60,true,'화');for(let i=0;i<100&&messages.length===n;i++)await new Promise(r=>setTimeout(r,30));return own();};
     Object.assign(api.state,{who:{key:'#'+mids[0],name:'가람'},homeTab:'mine',myWeek:'2026-09-14'});api.watchAway();await new Promise(r=>setTimeout(r,300));
     steps.away=await paint();await api.runUndo();steps.awayUndone=await own();await paint();
-    await api.deleteMember(mids[0]);steps.awayDeleted=[await own(),(await read('members'))[mids[0]]??null];
-    await api.runUndo();steps.awayRestored=[await own(),(await read('members'))[mids[0]]?.name];
+    // 놀이터에 남긴 캐릭터, 자리, 말, 게임 기록도 사람과 함께 사라지고 함께 돌아온다
+    await d.update(d.ref(db,own_+'play'),{['looks/'+mids[0]]:look,['at/'+mids[0]]:'120,200,r,idle,0',['say/'+mids[0]]:{text:'소리 질러!',ts:1790000000000},['best/rock/'+mids[0]]:'142,40,guitar,2,1790000000000',['best/rock/'+mids[1]]:'50,12,bass,1,1790000000000'});steps.play=[await read('play')];
+    await api.deleteMember(mids[0]);steps.awayDeleted=[await own(),(await read('members'))[mids[0]]??null];steps.play.push(await read('play'));
+    await api.runUndo();steps.awayRestored=[await own(),(await read('members'))[mids[0]]?.name];steps.play.push(await read('play'));
     // 같은 사람이 폰과 컴퓨터에서 같은 날을 적으면 둘 다 남는다. 동시에 적을 때도, 끊겼다가 다시 이어질 때도
     const phoneApp=a.initializeApp({apiKey:'demo-key',projectId,databaseURL:`https://${projectId}-default-rtdb.firebaseio.com`},'phone'),phone=d.getDatabase(phoneApp);d.connectDatabaseEmulator(phone,hostname,Number(port));
     const day='away/'+mids[0]+'/2026-09-17',also=h=>d.set(d.ref(phone,own_+day),h),thu=(from,to)=>{const n=messages.length;api.writeAvail(api.myBoard(),['2026-09-17'],from*60,to*60,true,'목');return new Promise(async r=>{for(let i=0;i<150&&messages.length===n;i++)await new Promise(x=>setTimeout(x,30));r();});};
@@ -182,13 +188,14 @@ try {
     steps.partial=await d.update(d.ref(db,'b/'+key),{['events/'+eid+'/title']:'유령'}).then(()=>'저장됨',()=>'거절');
     await a.deleteApp(firebaseApp);
     return {mids,messages,steps};
-  },{KEY,source,version,hostname,port,projectId});
+  },{KEY,source,version,hostname,port,projectId,look:Art.formatLook(Art.TEMPLATES[0].look)});
   const [garam,narae,daon]=club.mids,{steps}=club;
   assert.deepEqual([steps.members[garam].name,steps.members[garam].tier,steps.members[garam].gen],['가람','main',42]);
   assert.equal(steps.members[daon].tier,'train');
   assert.deepEqual(steps.gens,['main_39','ob_38']);assert.deepEqual([steps.moved41.tier,steps.moved41.gen],['main',42]);
   assert.ok(steps.away,club.messages.join('\n'));assert.equal(Object.keys(steps.away).length,52);assert.equal(steps.away['2026-09-15'],'00000000000f');assert.equal(steps.away['2026-09-16'],'c00000000000');assert.equal(steps.away['2027-03-09'],'00000000000f');
   assert.equal(steps.awayUndone,null);assert.deepEqual(steps.awayDeleted,[null,null]);assert.deepEqual(steps.awayRestored,[steps.away,'가람']);
+  assert.deepEqual(Object.keys(steps.play[0]).sort(),['at','best','looks','say']);assert.deepEqual(steps.play[1],{best:{rock:{[narae]:'50,12,bass,1,1790000000000'}}});assert.deepEqual(steps.play[2],steps.play[0]);
   assert.deepEqual([steps.bothNow,steps.bothLate,steps.bothUndone],['00000c000ff0','000000cf0ff0','0000000f0ff0'],club.messages.join('\n'));
   assert.equal(steps.saved,true);
   assert.deepEqual(steps.event.people,{[garam]:true,[narae]:true});
@@ -200,20 +207,28 @@ try {
   assert.equal(steps.gone,null);assert.equal(steps.partial,'거절');
   const good={title:'회의',start:1,end:2,place:'room'};
   assert.equal(await put('events/ok',good),200);assert.equal(await put('members/ok',{name:'가람',tier:'main'}),200);assert.equal(await put('gens/ob_7',1),200);assert.equal(await put('gens/train_120',1),200);
+  const art={kind:'prop',name:'소파',by:'ok',px:Art.formatArt(Art.STARTERS[0].art),ts:1},song={kind:'song',name:'합주실 비',by:'',px:formatSong(SONGS[0].score),ts:1},patch=(path,value)=>fetch(at(path),{method:'PATCH',body:JSON.stringify(value)}).then(r=>r.status);
+  for(const [path,value] of [['looks/ok',Art.formatLook(Art.TEMPLATES[3].look)],['at/ok',Core.formatAt({x:120,y:200,dir:'l',act:'slam',hop:3,where:'stage',when:Date.now()})],['at/ok',Core.formatAt({x:200,y:148,dir:'r',act:'play',hop:0,where:'club',when:Date.now()})],['at/ok','120,200,r,idle,0'],['say/ok',{text:'가'.repeat(60),ts:1}],['art/a_song1',song],['art/a_inst1',{...art,kind:'inst',hold:'strum'}],['show/song','a_song1'],['show/fx',Core.formatFx('wall',Date.now(),7)],['best/rock/ok',formatBest({score:1000,combo:400,part:'guitar',level:10,ts:Date.now()})],['looks/nobody',null],['at/nobody',null],['put/a_none',null]])assert.equal(await put('play/'+path,value),200,`놀이터 ${path}`);
+  assert.equal(await patch('play',{'art/a_x':art,'put/a_x':Core.formatPut({x:200,y:200,dir:'r'})}),200,'그린 것을 저장하면서 바로 놓는다');assert.equal(await patch('play',{'art/a_x':null,'put/a_x':null}),200);assert.equal(await patch('play',{'art/a_x':art,'put/a_x':Core.formatPut({x:200,y:200,dir:'l',where:'club'})}),200);assert.equal(await put('play/put/a_x','200,200,r'),200);
   const half='0000000000ff';assert.equal(await put('away/ok/2026-09-15',half),200);assert.equal(await put('away/ok',{'2026-09-15':half,'2026-09-16':half}),200);assert.equal(await put('away/ok',null),200);assert.equal(await put('away/ok/2026-09-15',half),200);assert.equal(await put('away/ok/2026-09-15',null),200);assert.equal(await put('away/nobody/2026-09-15',null),200);
   for(const [path,value] of [
     ['events/bad',{...good,end:1}],['events/bad',{...good,title:''}],['events/bad',{...good,place:'어디'}],['events/bad',{...good,people:{m:'x'}}],['events/bad',{...good,extra:1}],
     ['members/bad',{name:'가람'}],['members/bad',{name:'',tier:'main'}],['members/bad',{name:'가람',tier:'boss'}],['members/bad',{name:'가람',tier:'ob',part:'z'}],['members/bad',{name:'가람',tier:'ob',gen:'42'}],
     ['gens/ob_0',1],['gens/ob_1234',1],['gens/boss_41',1],['gens/ob_41','기수'],['gens/ob_41x',1],
     ['members','전부 덮어쓰기'],['events','전부 덮어쓰기'],['gens','전부 덮어쓰기'],
+    ['play','전부 덮어쓰기'],['play',null],['play/looks','전부 덮어쓰기'],['play/looks',null],['play/at',null],['play/art',null],['play/best',null],['play/anything',1],
+    ['play/looks/nobody',Art.formatLook(Art.TEMPLATES[0].look)],['play/looks/ok',''],['play/looks/ok','x'.repeat(4001)],['play/looks/ok',{x:1}],['play/at/nobody','120,200,r,idle,0'],['play/at/ok','120,200'],['play/at/ok','120,200,x,idle,0'],['play/at/ok','120,200,r,idle,10'],['play/at/ok','120,200,r,<b>,0'],['play/at/ok','120,200,r,idle,0,x5'],['play/at/ok','120,200,r,idle,0,c'],['play/at/ok','120,200,r,idle,0,c1,2'],['play/at/ok','120,200,r,idle,0,c'+'1'.repeat(30)],
+    ['play/say/nobody',{text:'안녕',ts:1}],['play/say/ok',{text:'',ts:1}],['play/say/ok',{text:'가'.repeat(61),ts:1}],['play/say/ok',{text:'안녕'}],['play/say/ok',{text:'안녕',ts:1,extra:1}],['play/say/ok','안녕'],
+    ['play/art/A X',art],['play/art/a_y',{...art,kind:'virus'}],['play/art/a_y',{...art,name:''}],['play/art/a_y',{...art,name:'가'.repeat(21)}],['play/art/a_y',{...art,px:''}],['play/art/a_y',{...art,px:'x'.repeat(4001)}],['play/art/a_y',{...art,hold:'head'}],['play/art/a_y',{...art,extra:1}],['play/art/a_y',{kind:'prop',name:'소파'}],
+    ['play/put/a_none','200,200,r'],['play/put/a_x','200,200'],['play/put/a_x','200,200,up'],['play/put/a_x','200,200,r,x'],['play/show/song','A B'],['play/show/fx','wall'],['play/show/else','x'],['play/best/rock','x'],['play/best/ROCK/ok','1,1,drum,1,1'],['play/best/rock/nobody','1,1,drum,1,1'],['play/best/rock/ok','만점'],['play/best/rock/ok',100],
     ['away/nobody/2026-09-15',half],['away/ok/2026-9-15',half],['away/ok/언젠가',half],['away/ok/2026-09-15',half+'0'],['away/ok/2026-09-15',half.slice(1)],['away/ok/2026-09-15',half.toUpperCase()],['away/ok/2026-09-15',true],['away/ok/2026-09-15/x',half],['away/ok','글자'],['away/ok',{'언젠가':half}],['away/ok',{'2026-09-15':half,'2026-09-16':'x'}],['away/nobody',{'2026-09-15':half}],['away','전부 덮어쓰기'],
   ]) assert.equal(await put(path,value),401,`${path} ${JSON.stringify(value)}`);
-  await page.close();console.log(`PASS Firebase ${version}: members, gens, events, away and rules`);
+  await page.close();console.log(`PASS Firebase ${version}: members, gens, events, away, play and rules`);
 
   // 열쇠를 모르는 사람은 아무것도 읽지도 고치지도 못하고, 무엇이 있는지도 알 수 없다
   const OTHER='otherotherotherotherother2',status=(path,method='GET',body,more='')=>fetch(plain(path,more),{method,...(body===undefined?{}:{body:JSON.stringify(body)})}).then(r=>r.status);
   await put('projectIndex/P1',{name:'합주'});await put('whiteboard/posts/w1',{name:'가',text:'나',createdAt:1});
-  const nodes=['projectIndex','projects','roomBoard','members','gens','events','away','away/ok','whiteboard','whiteboard/posts','whiteboard/images/w1','whiteboard/comments/w1'];
+  const nodes=['projectIndex','projects','roomBoard','members','gens','events','away','away/ok','whiteboard','whiteboard/posts','whiteboard/images/w1','whiteboard/comments/w1','play','play/looks','play/looks/ok','play/art/a_x','play/best/rock'];
   for(const path of ['','b','keys',`keys/${KEY}`,`b/${OTHER}`,`b/${KEY.slice(1)}`,...nodes,...nodes.map(n=>`b/${OTHER}/${n}`)]) {
     assert.equal(await status(path),401,`읽기 ${path}`);assert.equal(await status(path,'GET',undefined,'&shallow=true'),401,`목록 ${path}`);
     assert.equal(await status(path,'GET',undefined,'&orderBy=%22%24key%22&limitToFirst=1'),401,`찾기 ${path}`);
@@ -238,7 +253,7 @@ try {
   assert.deepEqual(await look(KEY),['landing',['P1'],'저장됨',KEY]);
   assert.deepEqual(await look(OTHER),['gate',[],'거절',null]);
   await admin(`keys/${KEY}`,'ro');assert.deepEqual(await look(KEY),['landing',['P1'],'거절',KEY]);
-  for(const [path,value] of [['projects/TEST',{x:1}],['roomBoard',{x:1}],['members/ok',{name:'가람',tier:'main'}],['gens/ob_7',1],['events/ok',good],['away/ok',null],['whiteboard/posts/w1',null],['whiteboard/images/w1','x'],['whiteboard/comments/w1',null]])assert.equal(await put(path,value),401,`읽기 전용 ${path}`);
+  for(const [path,value] of [['projects/TEST',{x:1}],['roomBoard',{x:1}],['members/ok',{name:'가람',tier:'main'}],['gens/ob_7',1],['events/ok',good],['away/ok',null],['whiteboard/posts/w1',null],['whiteboard/images/w1','x'],['whiteboard/comments/w1',null],['play/looks/ok',null],['play/at/ok','120,200,r,idle,0'],['play/say/ok',null],['play/art/a_x',null],['play/put/a_x',null],['play/show/fx',Core.formatFx('wall',Date.now(),7)],['play/show/song',null],['play/best/rock/ok',null]])assert.equal(await put(path,value),401,`읽기 전용 ${path}`);
   await admin(`keys/${KEY}`,null);assert.deepEqual(await look(KEY),['gate',[],'거절',null]);
   await gatePage.close();console.log(`PASS Firebase ${version}: wrong, read-only and closed keys`);
 } finally { await browser.close(); }

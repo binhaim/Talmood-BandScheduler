@@ -115,6 +115,87 @@
               ".validate": false
             }
           }
+        },
+        "play": {
+          "looks": {
+            "$memberId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 4000"
+            }
+          },
+          "at": {
+            "$memberId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[0-9]+,[0-9]+,[lr],[a-z]+,[0-9](,[sc][0-9]+)?$/)"
+            }
+          },
+          "say": {
+            "$memberId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
+              ".validate": "newData.hasChildren(['text', 'ts'])",
+              "text": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "ts": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "art": {
+            "$artId": {
+              ".write": "root.child('keys').child($key).val() === 'rw'",
+              ".validate": "$artId.length <= 24 && $artId.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['kind', 'name', 'px', 'ts'])",
+              "kind": {
+                ".validate": "newData.isString() && newData.val().matches(/^(prop|inst|song|look)$/)"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+              },
+              "by": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "px": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 4000"
+              },
+              "hold": {
+                ".validate": "newData.isString() && newData.val().matches(/^(strum|hand|stand)$/)"
+              },
+              "ts": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "put": {
+            "$artId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().child('art').child($artId).exists())",
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[0-9]+,[0-9]+,[lr](,c)?$/)"
+            }
+          },
+          "show": {
+            "song": {
+              ".write": "root.child('keys').child($key).val() === 'rw'",
+              ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^[a-z0-9_]+$/)"
+            },
+            "fx": {
+              ".write": "root.child('keys').child($key).val() === 'rw'",
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[a-z]+,[0-9]+,[0-9]+$/)"
+            }
+          },
+          "best": {
+            "$songId": {
+              ".write": "root.child('keys').child($key).val() === 'rw'",
+              ".validate": "$songId.length <= 24 && $songId.matches(/^[a-z0-9_]+$/) && newData.hasChildren()",
+              "$memberId": {
+                ".validate": "newData.parent().parent().parent().parent().child('members').child($memberId).exists() && newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[0-9]+,[0-9]+,[a-z]+,[0-9]+,[0-9]+$/)"
+              }
+            }
+          }
         }
       }
     }

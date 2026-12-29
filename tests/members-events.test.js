@@ -27,7 +27,7 @@ function app(options = {}) {
   });
   vm.runInContext(`globalThis.Date=class extends Date{constructor(...a){a.length?super(...a):super(${at(TODAY, '15:00')});}static now(){return ${at(TODAY, '15:00')};}};`, context);   // 앱의 시계는 늘 이 날 오후 3시다
   vm.runInContext(`${source}\nFB=mock;render=()=>{};doRender=()=>{};paintQuick=()=>{};toast=say;
-    globalThis.api={state,textHit,searchPeople,parseNames,personKey,judge,rosterChanged,referenceInvalidate,addMembers,updateMembers,deleteMember,promoteTiers,tierGens,makeGens,moveGen,memberDrop,splitGen,defaultGen,CLICK,unlistedNames,saveEvent,deleteEvent,moveEvent,openQuickAdd,openEventEdit,quickSave,quickJudge,roomFreeAt,runUndo,busyAll,rehearsalPeople,zonesFor,pickOf,itemById,membersSorted,whoOptions,addToSong,addSongs,renameMember,renamePerson,projectWeeks,sortedIds,openTimes,layDay,setBits,hasBit,awayAt,cellsNo,watchAway,myBoard,myProjects,writeAvail,unavailableUids,dayWindow,autoMe,pickMe,setWho,tellDone,howOften,runsOf};`, context);
+    globalThis.api={state,playClub,textHit,searchPeople,parseNames,personKey,judge,rosterChanged,referenceInvalidate,addMembers,updateMembers,deleteMember,promoteTiers,tierGens,makeGens,moveGen,memberDrop,splitGen,defaultGen,CLICK,unlistedNames,saveEvent,deleteEvent,moveEvent,openQuickAdd,openEventEdit,quickSave,quickJudge,roomFreeAt,runUndo,busyAll,rehearsalPeople,zonesFor,pickOf,itemById,membersSorted,whoOptions,addToSong,addSongs,renameMember,renamePerson,projectWeeks,sortedIds,openTimes,layDay,setBits,hasBit,awayAt,cellsNo,watchAway,myBoard,myProjects,writeAvail,unavailableUids,dayWindow,autoMe,pickMe,setWho,tellDone,howOften,runsOf};`, context);
   const a = context.api;
   Object.assign(a.state, { screen: 'landing', aggMonth: '2026-12', aggDay: TODAY, aggWeek: '2026-12-21', aggView: 'week', index: clone(db.projectIndex), members: clone(db.members) ?? {}, events: clone(db.events) ?? {}, gens: clone(db.gens) ?? {}, roomBoardData: clone(db.roomBoard) ?? {}, clubIn: true,
     allSched: Object.fromEntries(Object.entries(db.projects).map(([pid, p]) => [pid, { config: clone(p.config), schedule: clone(p.schedule) ?? {}, ignored: {} }])),
@@ -377,6 +377,21 @@ test('명부가 비어 있어도 프로젝트에 적힌 이름은 찾아진다',
   const a = app({ db });
   assert.ok(a.unlistedNames().some(o => o.name === '가람'));
   assert.equal(a.personKey({ name: ' 가람 ' }), '가람');
+});
+
+test('놀이터의 동방에는 지금 동방에 잡힌 사람이 모두 있고, 칠판에는 오늘 일정이 적힌다', () => {
+  const a = app(), club = (time, date = TODAY) => clone(a.playClub(at(date, time))), names = c => c.list.map(p => p.name).sort(), add = (id, e) => { a.db.events[id] = a.state.events[id] = { place: 'room', ts: 9, ...e }; a.referenceInvalidate(); };
+  let c = club('14:59'); assert.deepEqual(names(c), ['나래'], '동방 사용표에 적은 개인 연습'); assert.deepEqual([c.list[0].id, c.list[0].part, c.list[0].act, c.list[0].s], ['m_na', 'guitar', 'play', at(TODAY, '13:00')]); assert.equal(c.label, '나래 연습 13:00~15:00'); assert.equal(c.song, '');
+  assert.deepEqual(c.board, [{ at: '13:00', name: '나래 연습', now: true }, { at: '18:00', name: '모닥불', now: false }, { at: '23:00', name: '유나래 연습', now: false }], '밖에서 하는 합주(20:00)는 적지 않는다');
+  c = club('15:00'); assert.deepEqual(names(c), []); assert.equal(c.label, ''); assert.equal(c.next, '오늘 18:00 모닥불'); assert.equal(c.ended.m_na, at(TODAY, '15:00')); assert.equal(club('15:30').ended.m_na, undefined, '나간 지 오래면 더 볼 것이 없다');
+  c = club('18:00'); assert.deepEqual(names(c), ['나래', '다온결', '보라별', '이든찬']); assert.equal(c.song, '모닥불'); assert.equal(c.label, '모닥불 합주 18:00~20:00'); assert.deepEqual(c.list.map(p => p.part).sort(), ['bass', 'drum', 'guitar', 'mic'], '명부의 파트대로 악기를 든다'); assert.ok(c.list.every(p => p.s === at(TODAY, '18:00')));
+  assert.deepEqual(names(club('20:00')), []); assert.equal(club('20:00').next, '오늘 23:00 유나래 연습'); assert.match(club('00:10', '2026-12-24').next, /^\S+ \d\d:\d\d \S/, '오늘 것이 없으면 다음 날 것을 알려 준다');
+  /* 회의에서는 앉아 있고, 밖에서 하는 일정에는 오지 않는다. 이름에 연습이 들어가면 악기를 든다 */
+  const e = { start: at(TODAY, '15:00'), end: at(TODAY, '16:00'), people: { m_ga: true, m_sw: true } }; add('x1', { ...e, title: '운영진 회의' }); c = club('15:10'); assert.deepEqual(c.list.map(p => [p.id, p.act]), [['m_ga', 'sit'], ['m_sw', 'sit']]); assert.equal(c.label, '운영진 회의 15:00~16:00'); assert.equal(c.song, '');
+  add('x1', { ...e, title: '운영진 회의', people: { m_gone: true, m_ga: true } }); assert.deepEqual(names(club('15:10')), ['가람'], '명부에서 지운 사람은 나오지 않는다'); add('x1', { ...e, title: '운영진 회의', place: 'ext' }); assert.deepEqual(names(club('15:10')), []); add('x1', { ...e, title: '신입 합동 연습' }); assert.ok(club('15:10').list.every(p => p.act === 'play'));
+  /* 명부에 없는 이름도 그 이름으로 와 있다. 한 사람이 두 곳에 적혀 있어도 한 번만 나온다 */
+  a.state.roomBoardData = a.db.roomBoard = { [TODAY]: { g: { '15:00': { 바람결: 1, 가람: 1 }, '15:30': { 바람결: 1 } }, d: { '15:00': { '드럼 오디션': 1 } } } }; a.referenceInvalidate(); c = club('15:10'); assert.equal(new Set(c.list.map(p => p.id)).size, c.list.length); assert.deepEqual(names(c), ['가람', '드럼 오디션', '바람결', '서우빛']); assert.equal(c.list.find(p => p.id === 'm_ga').part, 'mic', '같이 하는 일정이 개인 연습보다 먼저다'); assert.deepEqual(c.list.filter(p => p.id.startsWith('n:')).map(p => p.part).sort(), ['drum', 'guitar']); assert.ok(c.board.some(b => b.name === '드럼 오디션'), '사람 이름이 아니면 적은 대로 둔다');
+  a.state.members = {}; a.state.events = {}; a.state.roomBoardData = {}; a.state.allSched = {}; a.rosterChanged(); a.referenceInvalidate(); c = club('15:10'); assert.deepEqual([c.list, c.board, c.label, c.next, c.song], [[], [], '', '', '']);
 });
 
 test('미리보기는 메모리에만 쓰고 실제 데이터베이스 주소를 남기지 않는다', async () => {

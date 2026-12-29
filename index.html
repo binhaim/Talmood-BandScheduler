@@ -192,7 +192,7 @@ body.dragging{user-select:none;-webkit-user-select:none}
 .modal-x{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;font-size:24px;line-height:1;color:var(--ink2)}@media(hover:hover){.modal-x:hover{background:var(--fill)}}
 .modal-body{padding:8px 22px 20px}
 body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
-.pic{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:10px;background:var(--fill)}.pic-n{margin:10px 0 0;font-size:14px;color:var(--mut)}#handText{width:100%}a.btn{text-decoration:none}
+.pic{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:10px;background:var(--fill)}.pic-photo{max-width:860px}.pic-photo .seg{margin-bottom:10px}.pic-photo .pic{width:auto;max-width:100%;margin:0 auto;border-radius:4px;box-shadow:0 0 0 1px var(--line)}.pic-n{margin:10px 0 0;font-size:14px;color:var(--mut)}#handText{width:100%}a.btn{text-decoration:none}
 .q-f{margin-top:13px}.q-f:first-child{margin-top:0}.q-f>label,.q-when label{display:block;margin-bottom:5px;font-size:14px;font-weight:650}.q-f>label span{margin-left:3px;font-weight:550;color:var(--mut)}
 .q-f>input,.q-f .pp>input,.q-when input,.q-when select{width:100%}
 .q-when{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px}.q-when.two{grid-template-columns:1fr 1fr}
@@ -341,6 +341,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
   .hbar{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:9px 12px 0}
   .brand{min-height:38px;font-size:20px}.hbar .sp{flex:1}.only-d{display:none!important}
   .m-tabs{flex-basis:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -4px}.m-tabs .tab{flex:1;justify-content:center;min-height:42px;padding:0 6px;border-radius:0;font-size:15px;color:var(--mut)}.m-tabs .tab.on{color:var(--ink);font-weight:720;box-shadow:inset 0 -2.5px 0 var(--ink)}
+  @media(max-width:359px){.m-tabs{gap:0}.m-tabs .tab{padding:0 3px;font-size:13px}}
   .m-who{min-height:36px;max-width:31vw;font-size:14.5px;font-weight:620}
   .pjn{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb{padding:11px 12px 8px;gap:6px 5px}.ttl{font-size:19px}.tb .sq{height:38px}.tb .sq:first-child{margin-left:-6px}.tb .sp{flex:1 1 0;margin:0 -6px 0 0}.tb .sp~*{order:3}.tb .sp~[data-act=aggadd]{order:1}.tb .seg button{padding:0 10px}.tb .menu>summary{padding:0 7px}.mine-t{padding:0 10px}.mine-t.on{box-shadow:inset 0 0 0 2px var(--ink)}[data-sk=detail] .tb .sub,[data-sk=board] .tb .sub{display:none}.tb input[type=search]{flex:1 1 120px;min-width:0}
@@ -382,6 +383,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./whiteboard.css?v=20261223">
+<link rel="stylesheet" href="./play.css?v=20261229">
 </head>
 <body>
 <header><div class="hbar" id="hbar"></div></header>
@@ -436,7 +438,8 @@ let state={ screen:'loading', pid:null, tab:'', homeTab:'cal',
   away:{},         // 사람마다 한 벌인 안 되는 시간 {mid:{날짜:48칸}}. 필요한 사람 것만 받는다
   who:null,        // 이 기기를 쓰는 사람 {key,name}
   tlOpen:null, pick:null, pop:null, find:null, pending:null, memberEdit:null, memberQ:'', genNew:null, typed:{}, miniMonth:'',
-  whiteboard:{data:{},loading:true,error:'',composer:null,filter:'all',expanded:false,limit:24,hasMore:false,deleting:null,photo:null,imageCache:{},pending:{},thread:null,commentThreads:{}}
+  whiteboard:{data:{},loading:true,error:'',composer:null,filter:'all',expanded:false,limit:24,hasMore:false,deleting:null,photo:null,imageCache:{},pending:{},thread:null,commentThreads:{}},
+  play:{looks:{},at:{},say:{},art:{},put:{},show:{},best:{},came:{}},playPick:false,playBox:null   // 놀이터. 그 탭을 열어 둔 동안만 받는다
 };
 
 /* ---------------- 유틸 ---------------- */
@@ -918,7 +921,7 @@ async function initFirebase(){
     const d=await import(`https://www.gstatic.com/firebasejs/${FB_VERSION}/firebase-database.js`);
     const app=a.initializeApp(firebaseConfig);
     DB=d.getDatabase(app);
-    FB={ref:d.ref,onValue:d.onValue,set:counted(d.set,1),get:counted(d.get),update:counted(d.update,1),remove:counted(d.remove,1),runTransaction:counted(d.runTransaction,1),push:d.push,query:d.query,limitToLast:d.limitToLast};
+    FB={ref:d.ref,onValue:d.onValue,set:counted(d.set,1),get:counted(d.get),update:counted(d.update,1),remove:counted(d.remove,1),runTransaction:counted(d.runTransaction,1),push:d.push,query:d.query,limitToLast:d.limitToLast,send:d.set};   // send는 놀이터의 자리처럼 흘려보내는 값. 끝나기를 기다리지 않는다
     fbReady=true; return 'ok';
   }catch(e){ console.error('Firebase load failed',e); return 'error'; }
 }
@@ -1259,9 +1262,10 @@ async function givePicture(canvas,name){
 }
 const canSharePicture=()=>{try{return !!navigator.canShare?.({files:[state.picture.file]});}catch(_){return false;}};
 function viewPicture(){
-  const share=canSharePicture();
-  return `<div class="modal-backdrop" data-act="picclose"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pic-title" data-act="modal-noop"><div class="modal-head"><h2 id="pic-title">시간표 그림</h2><button type="button" class="modal-x" data-act="picclose" aria-label="닫기">×</button></div><div class="modal-body"><img class="pic" src="${state.picture.url}" alt="시간표 그림">${inApp()&&!share?outsideHTML('그림을 길게 눌러 저장해 보세요. 이 앱 안에서는 저장이 안 될 수 있습니다. 그럴 때는'):`<p class="pic-n">그림을 길게 눌러 저장할 수도 있습니다.</p><div class="rf-actions">${inApp()?'':'<button type="button" class="btn ghost" data-act="picsave">파일로 저장</button>'}${share?'<button type="button" class="btn" data-act="picshare">보내기</button>':''}</div>`}</div></div></div>`;
+  const share=canSharePicture(),{title='시간표 그림',gather,url}=state.picture,photo=gather!==undefined;
+  return `<div class="modal-backdrop" data-act="picclose"><div class="modal${photo?' pic-photo':''}" role="dialog" aria-modal="true" aria-labelledby="pic-title" data-act="modal-noop"><div class="modal-head"><h2 id="pic-title">${title}</h2><button type="button" class="modal-x" data-act="picclose" aria-label="닫기">×</button></div><div class="modal-body">${photo?`<div class="seg" role="group" aria-label="찍는 법">${[[1,'모두 모여'],[0,'지금 이대로']].map(([v,t])=>`<button type="button" class="${!!v===gather?'on':''}" data-act="picgather" data-v="${v}" aria-pressed="${!!v===gather}">${t}</button>`).join('')}</div>`:''}<img class="pic" src="${url}" alt="${title}">${inApp()&&!share?outsideHTML('그림을 길게 눌러 저장해 보세요. 이 앱 안에서는 저장이 안 될 수 있습니다. 그럴 때는'):`${coarse()?'<p class="pic-n">그림을 길게 눌러 저장할 수도 있습니다.</p>':''}<div class="rf-actions">${inApp()?'':'<button type="button" class="btn ghost" data-act="picsave">파일로 저장</button>'}${photo&&!coarse()&&window.ClipboardItem?'<button type="button" class="btn" data-act="piccopy">복사</button>':''}${share&&(coarse()||!photo)?'<button type="button" class="btn" data-act="picshare">보내기</button>':''}</div>`}</div></div></div>`;
 }
+async function copyPicture(){try{await navigator.clipboard.write([new ClipboardItem({'image/png':state.picture.file})]);toast('사진을 복사했습니다. 단톡방에 붙여 넣으면 됩니다');}catch(e){toast('복사하지 못했습니다. 파일로 저장해 주세요');}}
 function closePicture(){if(state.picture)URL.revokeObjectURL(state.picture.url);state.picture=null;render({refreshModal:true});}
 async function sharePicture(){
   try{await navigator.share({files:[state.picture.file]});}catch(e){if(e?.name!=='AbortError')toast('보내지 못했습니다. 그림을 길게 눌러 저장해 주세요');}
@@ -2753,10 +2757,93 @@ function viewHelp(){
     <h3>일정 추가</h3><ul><li><b>일정 추가</b>를 누르거나 시간표의 빈 곳을 ${w?'끌면':'누르면'} 창이 열립니다. 이름을 적고 참여 인원을 고르면 끝입니다.</li><li>이름 칸에 곡 이름을 치면 그 프로젝트의 합주로 들어갑니다. ‘개인 연습’이라고 치면 동방 사용표에 적힙니다.</li><li>고른 사람 중에 다른 일정이 있거나 안 된다고 적은 사람이 있으면 바로 보여 줍니다.</li></ul>
     <h3>합주 배정</h3><ul><li>프로젝트의 <b>배정</b>에는 모든 곡의 되는 시간이 곡마다 한 줄씩 색으로 보입니다. ${w?'누르면 거기부터 곡 길이만큼, 끌면 끈 만큼 잡힙니다.':'누르면 그 곡의 자리만 크게 보이고, 길게 눌러 끌면 끈 만큼 잡힙니다.'}</li><li><b>한 곡씩</b>으로 바꾸면 곡을 ${drag} 놓습니다. 집으면 <b>초록</b>은 전원 되는 자리, <b>노랑</b>은 한 명이 빠지는 자리입니다. 곡을 누른 다음 자리를 눌러도 됩니다. 마지막에 쓴 보기로 열립니다.</li><li>놓은 합주도 끌어서 옮길 수 있습니다. 시간표 밖에 놓으면 내려갑니다.</li><li>다른 프로젝트의 합주는 회색으로 보이고, 동방이 겹치거나 같은 사람이 겹치면 놓이지 않습니다.</li><li>꼭 와야 하는 사람이 아니면 <b>보기</b>에서 계산에서 뺄 수 있습니다.</li></ul>
     <h3>안 되는 시간 적기</h3><ul><li><b>내 시간</b>에서 ${drag} 칠합니다. 한 번 적으면 모든 프로젝트와 일정에 같이 쓰입니다.</li><li>‘매주’면 보고 있는 주부터 반년 동안 매주 같은 요일에 적히고, ‘이 주만’이면 그 주에만 적힙니다.</li><li><b>가능 현황</b>에는 곡마다 그 시간에 안 되는 사람의 이름이 나옵니다. <b>초록</b>은 모두 되는 시간입니다.</li></ul>
+    <h3>놀이터</h3><ul><li><b>꾸미기</b>에서 내 캐릭터를 만듭니다. 템플릿을 고르고, 머리와 옷과 악기를 바꾸고, 점을 직접 찍을 수도 있습니다. 한 사람에 하나입니다.</li><li>${w?'방향키로 걷고, 캐릭터와 소품은 마우스로 끌어 옮깁니다. 동작과 효과는 단추에 적힌 자판으로도 됩니다.':'바닥을 누르면 걸어가고, 캐릭터와 소품은 끌어서 옮깁니다.'}</li><li><b>동방</b>에는 지금 동방에 일정이 있는 사람이 들어와 있습니다. 합주면 같이 연주하고, 개인 연습이면 혼자 연습하고, 끝나면 나갑니다. 일정이 없어도 놀러 가서 움직이면 내 캐릭터가 들어가고, 한동안 가만히 있으면 무대로 돌아옵니다.</li><li>무대에서 <b>연주</b>하면 악기마다 소리가 더해지고 관객이 모여듭니다. 색이 있는 캐릭터는 부원이고, 흑백은 관객입니다.</li><li><b>월 오브 데스</b>와 <b>모쉬핏</b>은 무대 밑에 있는 모두가 같이 하고, 그동안 어울리는 음악이 나옵니다. <b>슬램</b>에 부딪힌 사람은 튕겨 나갑니다.</li><li><b>만들기</b>에서 소품, 악기, 곡을 만들면 모두가 쓸 수 있습니다. <b>리듬 게임</b>은 쉬움에서 록의 신까지 열 단계이고, 기록은 곡마다 순위로 남습니다.</li></ul>
     <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
     <h3>자판</h3><ul><li><kbd>/</kbd> 곡, 이름, 날짜 찾기. <kbd>${typeof navigator!=='undefined'&&/Mac/.test(navigator.platform||'')?'⌘':'Ctrl'} Z</kbd> 되돌리기. <kbd>Esc</kbd> 닫기</li></ul>
   </div></div></div>`;
 }
+
+/* ================= 놀이터 =================
+   그림과 움직임은 play-*.js가 맡고, 여기서는 데이터를 주고받는다. 탭을 처음 열 때 불러온다 */
+let PlayUI=null,Play=null,playLoading=null,playOff=[],playFailed=0;
+const PLAY_HTML='<section class="main col play" id="play"><div class="empty" role="status">놀이터를 여는 중…</div></section>',PLAY_PARTS=['looks','at','say','art','put','show','best'];
+const playMe=()=>{const mid=midOf(state.who?.key);return state.members[mid]?mid:'';},playPref=(k,v)=>v===undefined?lsGet('play_'+k):lsSet('play_'+k,v);
+function viewPlay(){
+  if(!state.playPick||playMe())return PLAY_HTML;
+  return askName('playwho',membersSorted().map(mid=>({key:'#'+mid,name:memberName(mid),sub:memberSub(mid)})),'명부에 없는 이름입니다. <button type="button" class="linkish" data-act="hometab" data-tab="members">설정</button>에서 넣을 수 있습니다.','캐릭터는 한 사람에 하나입니다. 이름을 고르면 바로 만들 수 있습니다.');
+}
+function syncPlay(){
+  const el=$('play');if(!el){closePlay();return;}
+  if(!fbReady)return;
+  if(!PlayUI){playLoading??=import('./play-ui.js?v=20261229').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('play');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
+  Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>FB.send(R('play/'+path),text).catch(playErr),say:(mid,text)=>FB.set(R('play/say/'+mid),text?{text,ts:Date.now()}:null).catch(wErr),
+    pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub});
+  if(!playOff.length)playOff=PLAY_PARTS.map(k=>FB.onValue(R('play/'+k),s=>{state.play[k]=s.val()||{};state.play.came[k]=true;feedPlay(k);},e=>{console.error('play read failed',e);state.play.came[k]=true;feedPlay(k);}));
+  try{if(Play.root!==el)Play.mount(el);feedPlay();}catch(e){console.error('play failed',e);}   // 무대가 잘못되어도 시간표와 창은 그대로 그려져야 한다
+}
+/* 자리와 모습이 다 들어온 다음에 세운다. 모습부터 세우면 모두가 제자리까지 걸어가는 것처럼 보인다 */
+function feedPlay(k=''){
+  if(!Play?.root||!state.clubIn||!PLAY_PARTS.every(k=>state.play.came[k]))return;
+  Play.update({...state.play,me:playMe(),names:Object.fromEntries(Object.keys(state.members).map(mid=>[mid,memberName(mid)])),next:playNext()});
+  if(state.playBox&&k&&k!=='at'&&k!=='say')playTool()?.refresh();   // 누가 걷기만 해도 열어 둔 창을 새로 그리지는 않는다
+}
+/* 전광판에 흘리는 글: 앞으로 잡힌 합주 세 개 */
+function playNext(){
+  const now=Date.now(),l=busyAll().filter(o=>o.e>now&&o.kind!=='event').slice(0,3);
+  return l.length?l.map(o=>`${o.s<=now?'지금':`${dayWord(fmtDate(new Date(o.s)))} ${aggHM(o.s)}`} ${itemName2(o)}`).join('   /   '):'';
+}
+/* 지금 동방에 있는 사람들. 동방에 잡힌 합주와 일정, 동방 사용표의 개인 연습에서 찾는다. ended는 방금 끝난 사람이 끝난 때 */
+const CLUB_PART={d:'drum',g:'guitar',b:'bass',k:'keys',v:'mic'};
+function playClub(now){
+  const list=new Map(),ended={},on=[],board=[],today=fmtDate(new Date(now)),idOf=k=>midOf(k)||'n:'+k;let next=null;
+  const all=[...busyAll().filter(o=>!o.ext).map(o=>({s:o.s,e:o.e,o,name:itemName2(o),solo:false})),...practiceBlocks().map(p=>({s:p.abs,e:p.absEnd,p,name:p.names.join(', ')+(p.names.every(n=>midOf(personKey(n)))?' 연습':''),solo:true}))];
+  const who=x=>x.p?x.p.names.map(name=>({key:personKey(name),name,part:CLUB_PART[x.p.col]})):x.o.kind==='event'?x.o.memberKeys.filter(key=>state.members[midOf(key)]).map(key=>({key,name:memberName(midOf(key))})):rehearsalPeople(x.o.pid,x.o.sid);
+  for(const x of all.sort((a,b)=>a.s-b.s||a.solo-b.solo)){
+    if(x.e<=now){if(now-x.e<1800000)who(x).forEach(p=>{ended[idOf(p.key)]=x.e;});continue;}
+    const live=x.s<=now,day=fmtDate(new Date(x.s));if(live||day===today)board.push({at:aggHM(x.s),name:x.name,now:live});if(!live){next??=x;if(day>today)break;continue;}
+    on.push(x);const act=x.o?.kind==='event'&&!/연습|합주|공연|리허설|잼/.test(x.name)?'sit':'play';
+    for(const p of who(x)){const id=idOf(p.key),mid=midOf(p.key);if(p.key&&!list.has(id))list.set(id,{id,name:mid?memberName(mid):p.name,part:p.part||CLUB_PART[state.members[mid]?.part]||'',act,s:x.s});}
+  }
+  const [x]=on,reh=on.find(x=>x.o&&x.o.kind!=='event');
+  return {list:[...list.values()],ended,board,song:reh?reh.name:'',label:x?`${x.name}${x===reh&&x.name!=='합주'?' 합주':''} ${aggHM(x.s)}~${aggHM(x.e)}${on.length>1?` 외 ${on.length-1}개`:''}`:'',next:next?`${dayWord(fmtDate(new Date(next.s)))} ${aggHM(next.s)} ${next.name}`:''};
+}
+function closePlay(){if(Play?.root)Play.unmount();playOff.forEach(f=>f());playOff=[];}
+/* 꾸미기, 만들기, 게임 창. 안쪽은 play-make.js와 play-game.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
+const PLAY_LOAD={make:()=>import('./play-make.js?v=20261229').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=20261229').then(m=>m.createGame(playDesk))},playTools={},playWait={};
+const playKind=()=>state.playBox?.view==='game'?'game':'make',playTool=()=>playTools[playKind()];
+const playDesk={me:playMe,part:mid=>({d:'drum',g:'guitar',b:'bass',k:'keys',v:'mic'}[state.members[mid]?.part]||''),nameOf:mid=>state.members[mid]?memberName(mid):'',get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
+  title(t,back){$('plBoxT').textContent=t;$('plBack').hidden=!back;},close:closePlayBox,needMe(){const mid=playMe();playTool()?.unmount();state.playBox=null;if(!mid)state.playPick=true;again();if(mid)openPlayEdit();}};
+function openPlayBox(box){
+  state.playBox=box;state.playPick=false;again();const k=playKind();
+  playWait[k]??=PLAY_LOAD[k]().then(t=>{playTools[k]=t;}).catch(e=>{console.error('play window failed',e);playWait[k]=null;const el=$('plBox');if(el)el.innerHTML='<p class="empty">창을 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.</p>';});
+  playWait[k].then(fillPlayBox);
+}
+const openPlayEdit=()=>openPlayBox({view:'look'});
+function closePlayBox(){playTool()?.unmount();state.playBox=null;again();}
+const playBack=()=>{if(!playTool()?.back())closePlayBox();};
+const viewPlayBox=()=>`<div class="modal-backdrop" data-act="playclose"><div class="modal pl-box" data-act="modal-noop" role="dialog" aria-modal="true" aria-labelledby="plBoxT"><div class="modal-head"><button type="button" class="sq" id="plBack" data-act="playback" aria-label="뒤로" hidden>‹</button><h2 id="plBoxT">놀이터</h2><button type="button" class="modal-x" data-act="playclose" aria-label="닫기">×</button></div><div id="plBox"><p class="empty" role="status">여는 중…</p></div></div></div>`;
+function fillPlayBox(){const el=$('plBox'),tool=playTool();if(tool&&el&&state.playBox&&!el.dataset.on){el.dataset.on='1';tool.mount(el,state.playBox);}}
+/* 단체 사진. 찍은 것을 바로 보여 주고, 거기서 저장하거나 보낸다 */
+async function playPhoto(gather){
+  const canvas=Play?.root&&Play.photo(gather);if(!canvas){toast(`${Play?.root?Play.here():'무대'}에 아무도 없습니다`);return;}
+  const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));if(!blob){toast('사진을 만들지 못했습니다');return;}
+  if(state.picture)URL.revokeObjectURL(state.picture.url);const name=`talmood-${fmtDate(new Date())}.png`;
+  state.picture={url:inApp()?canvas.toDataURL('image/png'):URL.createObjectURL(blob),name,title:'단체 사진',gather,file:new File([blob],name,{type:'image/png'})};render({refreshModal:true});
+}
+/* 놀이터에 저장한다. 되돌릴 때는 그 사이 남이 고친 그림이나 모습을 덮지 않는다. 자리는 그 사이 움직였어도 된다 */
+const playAt=p=>{let v=state.play;for(const k of p.split('/'))v=v?.[k];return v??null;};
+async function playSave(up,message){
+  const was=Object.fromEntries(Object.keys(up).map(p=>[p,playAt(p)])),mine=Object.fromEntries(Object.entries(up).filter(([p])=>/^(looks|art)\//.test(p)));
+  try{await FB.update(R('play'),up);}catch(e){wErr(e);return false;}
+  if(message)done(message,async()=>{if(!untouched(mine,playAt))return leftAlone();try{await FB.update(R('play'),was);toast('되돌렸습니다');}catch(e){wErr(e);}});
+  return true;
+}
+/* 소품을 무대에 놓거나 치운다 */
+async function playPut(id,at){
+  const name=state.play.art[id]?.name||'소품';await playSave({['put/'+id]:at},`‘${name}’${josa(name,'을','를')} 치웠습니다`);
+}
+/* 끌거나 걷는 동안에는 자리를 여러 번 보낸다. 저장이 막혀도 알림은 한 번만 띄운다 */
+function playErr(e){if(Date.now()-playFailed>9000)wErr(e);playFailed=Date.now();}
 
 /* ================= 명부 · 일정 저장 ================= */
 function subscribeClub(){
@@ -2814,14 +2901,21 @@ function renameMember(mid,name){
   }
   return updateMembers({[mid]:{name}},'고쳤습니다',{},{},links);
 }
+/* 그 사람이 놀이터에 남긴 것: 캐릭터, 자리, 말, 게임 기록 */
+async function playOf(mid){
+  const read=async p=>(await FB.get(R('play/'+p)))?.val?.()??null,[look,at,say,best]=await Promise.all(['looks/'+mid,'at/'+mid,'say/'+mid,'best'].map(read)),out={};
+  for(const [k,v] of [['looks',look],['at',at],['say',say]])if(v)out[`play/${k}/${mid}`]=v;
+  for(const id in best||{})if(best[id]?.[mid])out[`play/best/${id}/${mid}`]=best[id][mid];
+  return out;
+}
 async function deleteMember(mid){
   const m=state.members[mid];if(!m)return;
   const evs=Object.keys(state.events).filter(e=>state.events[e].people?.[mid]),updates={['members/'+mid]:null};
   evs.forEach(e=>{updates[`events/${e}/people/${mid}`]=null;});
   putLocal(state.members,mid,null);evs.forEach(e=>{state.events[e]={...state.events[e],people:{...state.events[e].people}};delete state.events[e].people[mid];});
-  state.memberEdit=null;rosterChanged();render();let away={};
-  try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;await FB.update(R(),updates);}catch(e){wErr(e);return;}
-  done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}});
+  state.memberEdit=null;rosterChanged();render();let away={},play={};
+  try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;play=await playOf(mid);Object.keys(play).forEach(p=>{updates[p]=null;});await FB.update(R(),updates);}catch(e){wErr(e);return;}
+  done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away,...play};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}});
 }
 /* 해가 바뀌면 한 번에: 실기수는 OB로, 연습기수는 실기수로 */
 let promotedAt=0;
@@ -3335,7 +3429,7 @@ function toast(m,opts={}){
 function dockToast(){
   const v=typeof window!=='undefined'?window.visualViewport:null,t=v&&document.querySelector('.toast');if(t)t.style.setProperty('--vt',Math.round(v.offsetTop)+'px');
 }
-const HOME_TABS=[['cal','시간표'],['mine','내 시간'],['projects','프로젝트'],['board','화이트보드'],['members','설정']];
+const HOME_TABS=[['cal','시간표'],['mine','내 시간'],['projects','프로젝트'],['board','화이트보드'],['play','놀이터'],['members','설정']];
 const PROJECT_TABS=[['participate','내 시간'],['results','배정'],['detail','가능 현황'],['setup','설정']];
 const itemId=o=>o.kind==='event'?'e~'+o.eid:[o.pid,o.sid,o.s,o.ext?'e':'i'].join('~');
 const itemById=id=>busyAll().find(o=>itemId(o)===id);
@@ -3441,7 +3535,7 @@ function readHash(){
 }
 function goHomeTab(tab){
   if(tab===state.homeTab)return;
-  state.homeTab=tab;state.pop=state.pick=state.memberEdit=state.genNew=null;state.whiteboard.composer=tab==='board'?state.whiteboard.composer:null;
+  state.homeTab=tab;state.pop=state.pick=state.memberEdit=state.genNew=null;state.playPick=false;state.whiteboard.composer=tab==='board'?state.whiteboard.composer:null;
   pushHome();doRender();window.scrollTo(0,0);
 }
 /* 그 일정이 있는 곳으로 가서 잠깐 표시한다 */
@@ -4196,7 +4290,7 @@ function aggScrollToMinute(min){
 /* ================= 홈의 나머지 화면 ================= */
 function viewLanding(){
   const t=state.homeTab||'cal';
-  return t==='mine'?viewMine():t==='projects'?viewProjects():t==='board'?`<section class="main scroll" data-sk="board"><div class="wbx">${viewWhiteboard()}</div></section>`:t==='members'?viewMembers():viewAggSchedule();
+  return t==='mine'?viewMine():t==='projects'?viewProjects():t==='board'?`<section class="main scroll" data-sk="board"><div class="wbx">${viewWhiteboard()}</div></section>`:t==='play'?viewPlay():t==='members'?viewMembers():viewAggSchedule();
 }
 function projectStatus(pid){
   const d=boardData()[pid],c=d?.config;if(!c)return {when:'불러오는 중',who:''};
@@ -5042,7 +5136,7 @@ function syncScrollLock(){
   if(need&&!has){_lockY=window.scrollY||0;document.body.classList.add('no-scroll');document.body.style.top=(-_lockY)+'px';}
   else if(!need&&has){document.body.classList.remove('no-scroll');document.body.style.top='';window.scrollTo(0,_lockY);}
 }
-const modalToken=()=>state.picture||state.handoff||state.dayBoard||state.aggEdit||state.find||state.aggSubscribe||state.sheetExport||state.showHelp||state.whiteboard.photo||state.whiteboard.thread||null;
+const modalToken=()=>state.picture||state.handoff||state.dayBoard||state.aggEdit||state.find||state.playBox||state.aggSubscribe||state.sheetExport||state.showHelp||state.whiteboard.photo||state.whiteboard.thread||null;
 const emptyMain=h=>`<section class="main"><div class="empty" role="status">${h}</div></section>`;
 function renderBody(){
   const app=$('app');
@@ -5063,7 +5157,8 @@ function renderBody(){
     else html=viewResults();
   }
   const composer=$('wb-composer');
-  $('screen-content').innerHTML=html;
+  if(!(html===PLAY_HTML&&$('play')))$('screen-content').innerHTML=html;   // 놀이터는 스스로 그린다. 다른 것이 바뀌었다고 무대를 새로 만들지 않는다
+  syncPlay();
   if(composer&&state.whiteboard.composer===renderedWhiteboardComposer&&!forceWhiteboardRefresh)$('wb-composer')?.replaceWith(composer);
   renderedWhiteboardComposer=state.whiteboard.composer;
   // 상세의 목록을 펼쳐 고르는 중이면 그 창은 새로 만들지 않는다. 펼친 목록이 닫혀 버린다
@@ -5071,7 +5166,7 @@ function renderBody(){
   if(!picking){host.innerHTML=viewPop();host.dataset.mid=state.memberEdit||'';}
   const token=modalToken();
   // 실시간 갱신은 배경만 갱신한다. 작성 중인 폼과 커서는 그대로 유지한다.
-  if(token&&token===renderedModalToken&&(state.aggEdit||state.find)&&!state.dayBoard&&!forceModalRefresh){paintQuick();return;}
+  if(token&&token===renderedModalToken&&(state.aggEdit||state.find||state.playBox)&&!state.dayBoard&&!forceModalRefresh){paintQuick();return;}
   let modal='';
   if(state.showHelp)modal+=viewHelp();
   if(state.picture)modal+=viewPicture();
@@ -5081,12 +5176,13 @@ function renderBody(){
   if(state.aggSubscribe)modal+=viewAggregateSubscribe();
   if(state.dayBoard)modal+=viewDayBoard();
   if(state.find)modal+=viewFind();
+  if(state.playBox)modal+=viewPlayBox();
   if(state.whiteboard.photo&&WhiteboardUI)modal+=WhiteboardUI.renderWhiteboardPhoto(state.whiteboard.photo,state.whiteboard.imageCache[state.whiteboard.photo.id]);
   const thread=state.whiteboard.thread,commentForm=$('wb-comment-form');
   const commentScroll=$('modal-host').querySelector('.wb-thread-scroll')?.scrollTop;
   if(thread&&WhiteboardUI)modal+=WhiteboardUI.renderWhiteboardComments(thread,whiteboardComments(thread),state.whiteboard.imageCache[thread.id]);
   const sameThread=thread&&token===renderedModalToken;
-  $('modal-host').innerHTML=modal;renderedModalToken=token;
+  $('modal-host').innerHTML=modal;renderedModalToken=token;fillPlayBox();
   if(sameThread&&commentForm&&thread.draft===renderedCommentDraft&&!forceWhiteboardRefresh)$('wb-comment-form')?.replaceWith(commentForm);
   renderedCommentDraft=thread?.draft||null;
   if(sameThread&&commentScroll!=null){const sc=$('modal-host').querySelector('.wb-thread-scroll');if(sc)sc.scrollTop=commentScroll;}
@@ -5184,6 +5280,9 @@ const CLICK={
   pickweek(d){state.activeWeek=Math.max(0,Number(d.w));state.pop=null;doRender();},
   pickmebtn(d){pickMe(d.uid);},pickmember(d){state.previewMember=d.uid===state.me?null:d.uid;doRender();},
   paintall(d){state.paintAll=d.v==='1';doRender();},toggledone(){toggleDone();},alldone(){tellDone();},
+  // 놀이터
+  playmake(){if(playMe())openPlayEdit();else{state.playPick=true;doRender();window.scrollTo(0,0);}},playedit(){openPlayEdit();},playshelf(){openPlayBox({view:'shelf'});},playgame(){openPlayBox({view:'game'});},playphoto(){playPhoto(true);},picgather(d){playPhoto(d.v==='1');},piccopy(){copyPicture();},playclose(){closePlayBox();},playback(){playBack();},
+  playwho(d){state.meQ='';state.playPick=false;setWho(d.uid,memberName(midOf(d.uid)));doRender();if(!state.play.looks[playMe()])openPlayEdit();},
   myweek(d){state.myWeek=Number(d.d)?bdShiftDate(myMonday(),7*Number(d.d)):'';doRender();},pickwho(d){state.meQ='';setWho(d.uid,memberName(midOf(d.uid)));render({refreshModal:true});},
   availrange(d){saveAvailabilityRange(d.mode);},
   resultsmode(d){if(d.v!=='final')lsSet('assignView',d.v);state.resultsMode=d.v;state.pick=state.pop=null;doRender();},
@@ -5336,6 +5435,7 @@ function escape(){
   if(dragOp){dragEnd(true,true);return true;}
   const menu=openMenu();
   if(state.find){state.find=null;again();return true;}
+  if(state.playBox){playBack();return true;}
   if(state.whiteboard.thread){closeWhiteboardComments();return true;}
   if(state.whiteboard.photo){state.whiteboard.photo=null;again();return true;}
   if(state.dayBoard){state.dayBoard=null;state.bdErase=false;again();return true;}

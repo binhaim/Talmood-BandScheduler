@@ -1,0 +1,168 @@
+// 놀이터의 규칙: 자리, 움직임, 말풍선. 화면 없이 돌아가서 시험할 수 있다.
+// 자리는 발끝의 도트 좌표다. 위쪽은 무대, 아래쪽은 객석이고 그 사이의 턱에는 설 수 없다.
+
+export const WORLD = { w: 400, h: 240 };
+export const FLOOR = { top: 110, lip: 139, floor: 158, bottom: 233, side: 15 };   // 무대 위 110~139, 객석 158~233
+export const CLUB = { top: 112, door: { x: 34, y: 114 } };                          // 동방은 턱이 없는 한 바닥이다. door는 문 앞
+export const PLACES = [['stage', '무대'], ['club', '동방']];
+export const SPEED = { x: 88, y: 62 };       // 1초에 가는 칸
+export const HOP = { high: 17, ms: 460 };
+export const SAY_MAX = 60, SAY_MS = 24 * 3600e3;
+const HELD_MS = 3000;                        // 들고 있던 사람이 창을 닫아도 이만큼 지나면 내려놓는다
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const onStage = y => y < (FLOOR.lip + FLOOR.floor) / 2;
+/* 설 수 있는 가장 가까운 자리 */
+export function spot(x, y, where) {
+  const club = where === 'club', fx = clamp(Number(x) || 0, FLOOR.side, WORLD.w - FLOOR.side), fy = clamp(Number(y) || 0, club ? CLUB.top : FLOOR.top, FLOOR.bottom);
+  return { x: fx, y: club || fy <= FLOOR.lip || fy >= FLOOR.floor ? fy : onStage(fy) ? FLOOR.lip : FLOOR.floor };
+}
+/* 한 걸음. 턱을 만나면 뛰어서 건넌다 */
+export function walk(p, vx, vy, dt, where) {
+  const x = p.x + vx * dt, y = p.y + vy * dt, up = onStage(p.y); if (where === 'club') return { ...spot(x, y, where), leap: false };
+  if (up && vy > 0 && y > FLOOR.lip) return { ...spot(x, FLOOR.floor), leap: true };
+  if (!up && vy < 0 && y < FLOOR.floor) return { ...spot(x, FLOOR.lip), leap: true };
+  return { ...spot(x, y), leap: false };
+}
+/* 목적지로 한 걸음. rush는 남이 움직이는 것을 따라갈 때 뒤처지지 않게 하는 빠르기 */
+export function toward(p, to, dt, rush = 1, where = 'stage') {
+  const dx = to.x - p.x, dy = to.y - p.y, far = Math.hypot(dx, dy);
+  if (far < 0.6) return { x: to.x, y: to.y, leap: false, there: true, dx: 0 };
+  const t = Math.max(Math.abs(dx) / SPEED.x, Math.abs(dy) / SPEED.y) / rush;   // 이대로 가면 걸리는 시간
+  if (t <= dt) return { x: to.x, y: to.y, leap: where !== 'club' && onStage(p.y) !== onStage(to.y), there: true, dx };
+  const next = walk(p, dx / t, dy / t, dt, where);
+  return { ...next, there: false, dx };
+}
+/* 방향키 여러 개를 하나의 속도로. 비스듬히 가도 더 빨라지지 않는다 */
+export function velocity(keys) {
+  const x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), y = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0), k = x && y ? 0.76 : 1;
+  return { vx: x * SPEED.x * k, vy: y * SPEED.y * k };
+}
+export const hopHeight = ms => (ms < 0 || ms > HOP.ms ? 0 : HOP.high * 4 * (ms / HOP.ms) * (1 - ms / HOP.ms));
+
+/* 저장하는 자리: '가로,세로,보는 쪽,하는 일,뛴 횟수,곳과 움직인 때'. 곳은 무대가 s, 동방이 c이고 때는 분으로 적는다: 200,178,r,play,0,c29712345
+   읽을 때는 무엇이 적혀 있어도 설 수 있는 자리로 바꾼다 */
+export const POSES = ['idle', 'play', 'cheer', 'sit', 'mosh'];   // 멈춰 있어도 이어지는 동작
+const DOING = [...POSES, 'walk', 'held', 'dive', 'slam', 'bump'];
+export const formatAt = c => [Math.round(c.x), Math.round(c.y), c.dir === 'l' ? 'l' : 'r', DOING.includes(c.act) ? c.act : 'idle', (Number(c.hop) || 0) % 10, (c.where === 'club' ? 'c' : 's') + Math.floor((Number(c.when) || 0) / 60e3)].join(',');
+export function parseAt(text) {
+  const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr]),([a-z]{1,8}),(\d)(?:,([sc])(\d{1,9}))?$/.exec(typeof text === 'string' ? text : ''), where = m?.[6] === 'c' ? 'club' : 'stage';
+  return m ? { ...spot(m[1], m[2], where), dir: m[3], act: DOING.includes(m[4]) ? m[4] : 'idle', hop: Number(m[5]), where, when: (Number(m[7]) || 0) * 60e3 } : null;
+}
+/* 소품은 벽에도 걸 수 있어서 어디든 놓인다 */
+export const PUT = { left: 8, right: WORLD.w - 8, top: 22, bottom: FLOOR.bottom };
+export const place = (x, y) => ({ x: clamp(Number(x) || 0, PUT.left, PUT.right), y: clamp(Number(y) || 0, PUT.top, PUT.bottom) });
+export const formatPut = o => [Math.round(o.x), Math.round(o.y), o.dir === 'l' ? 'l' : 'r', ...(o.where === 'club' ? ['c'] : [])].join(',');
+export function parsePut(text) { const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr])(,c)?$/.exec(typeof text === 'string' ? text : ''); return m ? { ...place(m[1], m[2]), dir: m[3], where: m[4] ? 'club' : 'stage' } : null; }
+
+/* 누가 어디에 있나. 동방에 일정이 잡힌 사람은 그 시간에 동방에 있다. 일정 중에 스스로 움직였으면 간 곳에 있다.
+   일정 없이 동방에 놀러 간 사람은 한동안 가만히 있으면 무대로 돌아온다. slot은 지금 일정 {s}, ended는 방금 끝난 일정이 끝난 때다 */
+export const VISIT_MS = 20 * 60e3;
+export function whereIs(at, slot, now, ended = 0) {
+  const when = at && at.when < now + 600e3 ? at.when : 0;            // 시계가 한참 앞선 기기가 적은 때는 믿지 않는다
+  if (slot && !(when >= Math.floor(slot.s / 60e3) * 60e3)) return { where: 'club', seat: true };
+  return { where: at?.where === 'club' && (slot || now - when < VISIT_MS && when >= ended) ? 'club' : 'stage', seat: false };
+}
+/* 동방의 자리. 드럼과 건반은 놓인 자리가 있고, 같은 파트가 여럿이면 다음 자리에 선다. sit은 회의처럼 앉아서 하는 일정이다 */
+export const SEATS = {
+  drum: [[200, 131, 'r'], [306, 158, 'l'], [104, 220, 'r']], bass: [[146, 148, 'r'], [112, 178, 'r'], [150, 208, 'r']], guitar: [[256, 148, 'l'], [286, 180, 'l'], [118, 204, 'r'], [250, 212, 'l']],
+  keys: [[88, 150, 'r'], [296, 212, 'l'], [70, 184, 'r']], mic: [[200, 182, 'r'], [168, 193, 'r'], [232, 194, 'l'], [200, 217, 'r']], sit: [[330, 142, 'l'], [360, 142, 'l'], [312, 170, 'r'], [384, 172, 'l'], [330, 190, 'r'], [364, 190, 'l'], [240, 158, 'l'], [170, 160, 'r'], [216, 182, 'l'], [184, 204, 'r'], [250, 200, 'l'], [146, 190, 'r']],
+};
+const FILL = ['drum', 'bass', 'guitar', 'mic', 'keys', 'guitar'];      // 파트를 모르는 사람은 비어 있는 파트부터 맡는다
+/* list=[{id, part, act}] → 사람마다 {x, y, dir, part}. 누구의 화면에서나 같은 자리가 나온다 */
+export function seatsFor(list) {
+  const by = [...list].sort((a, b) => (a.id < b.id ? -1 : 1)), used = {}, out = new Map();
+  for (const known of [true, false]) for (const o of by) {
+    const kind = o.act === 'sit' ? 'sit' : SEATS[o.part] && o.part !== 'sit' ? o.part : ''; if (!!kind !== known) continue;
+    const part = kind || FILL.find(k => !used[k]) || FILL[out.size % FILL.length], n = used[part] = (used[part] || 0) + 1, seat = SEATS[part][n - 1]; out.set(o.id, { ...(seat ? { x: seat[0], y: seat[1], dir: seat[2] } : { ...freeSpot(o.id, [...out.values()], 'club'), dir: 'r' }), part });
+  }
+  return out;
+}
+
+/* 무대에서 뛰어내리기. 밑에 사람이 있으면 받아서 머리 위로 옮겨 준다 */
+export const DIVE = { fly: 820, lie: 700, surf: 3200, y: FLOOR.floor + 30, high: 46, up: 30, near: [54, 34] };
+export const diveSpot = x => spot(x, DIVE.y);
+export const catches = (to, people) => people.filter(p => Math.abs(p.x - to.x) <= DIVE.near[0] && Math.abs(p.y - to.y) <= DIVE.near[1]);
+export const diveLength = surf => DIVE.fly + (surf ? DIVE.surf : DIVE.lie);
+/* 뛰어내린 지 ms 뒤의 자리. up은 바닥에서 뜬 높이, flat이면 몸이 누워 있다 */
+export function diveAt(d, ms) {
+  if (ms < DIVE.fly) { const t = ms / DIVE.fly; return { x: d.from.x + (d.to.x - d.from.x) * t, y: d.from.y + (d.to.y - d.from.y) * t, up: DIVE.high * 4 * t * (1 - t) + (d.surf ? DIVE.up * t : 0), flat: t > 0.16 }; }
+  if (!d.surf) return { x: d.to.x, y: d.to.y, up: 0, flat: true };
+  const t = (ms - DIVE.fly) / DIVE.surf; return { x: d.to.x + Math.sin(t * Math.PI * 2) * 26, y: d.to.y, up: t > 0.93 ? DIVE.up * (1 - t) / 0.07 : DIVE.up + Math.round(Math.sin(ms / 95) * 1.5), flat: t < 0.95 };
+}
+
+/* 슬램: 보는 쪽으로 몸을 던진다. 앞에 있던 사람은 튕겨 나간다 */
+export const SLAM = { far: 64, ms: 320, wait: 620, near: [16, 11], push: 36, fall: 440 };
+const way = dir => (dir === 'l' ? -1 : 1);
+export const slamSpot = c => spot(c.x + way(c.dir) * SLAM.far, c.y, c.where);
+export const slamHits = (c, people) => people.filter(o => Math.abs(o.y - c.y) <= SLAM.near[1] && Math.abs(o.x - c.x) <= SLAM.near[0] && (o.x - c.x) * way(c.dir) > -5);
+export const bumpSpot = (o, dir, seed = 0) => spot(o.x + way(dir) * SLAM.push, o.y + (seed % 3 - 1) * 7, o.where);
+export function bumpAt(b, ms) { const t = clamp(ms / SLAM.fall, 0, 1), k = 1 - (1 - t) ** 2; return { x: b.from.x + (b.to.x - b.from.x) * k, y: b.from.y + (b.to.y - b.from.y) * k, up: 15 * 4 * t * (1 - t) }; }
+
+/* 관객이 서는 자리. 무대 앞 가운데부터 찬다. 연주하는 파트가 많을수록 많이 모여든다 */
+export const CROWD = [168, 185, 202].flatMap((y, r) => Array.from({ length: 9 }, (_, i) => { const h = hash('crowd' + r + i); return { x: 200 + (i - 4) * 38 + (r % 2 ? 12 : -7) + h % 11 - 5, y: y + (h >> 5) % 7 - 3 }; })).sort((a, b) => Math.abs(a.x - 200) + a.y * 1.6 - Math.abs(b.x - 200) - b.y * 1.6);
+export const crowdFor = parts => [0, 6, 11, 16, 21, 27][Math.max(0, Math.min(5, parts))];
+
+/* 관객이 다 같이 하는 것. 저마다 선 자리(from)에서 시작해 제자리(back)로 돌아간다.
+   seed는 사람마다 다른 수, k는 몇 번째인지(0~1), side는 월 오브 데스에서 어느 편인지(-1, 1) */
+export const PIT = { wall: 9800, pit: 10800 }, WALL = { split: 1400, wait: 3500, clash: 4200, land: 4760, leave: 8400 }, RING = { in: 1200, leave: 9600, turn: 2700 };   // play-sound.js의 SCENES와 박이 맞는다: 한 박에 350, 300
+const MID_PIT = { x: 200, y: 195 }, ease = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }), face = dx => (dx < 0 ? 'l' : 'r');
+export function pitAt(kind, ms, { from, back, seed: n, k, side }) {
+  const len = PIT[kind], home = (at, since) => ({ ...between(at, back, ease((ms - since) / (len - since))), up: 0, act: 'walk', dir: face(back.x - at.x) });
+  if (kind === 'wall') {
+    const line = { x: MID_PIT.x + side * (104 + n % 73), y: 163 + (n >>> 4) % 66 }, clash = { x: MID_PIT.x + side * (5 + n % 17), y: line.y + (MID_PIT.y - line.y) * 0.25 }, fly = n % 5 === 0, land = { x: clash.x + side * (fly ? 34 + n % 20 : 8 + n % 26), y: clash.y }, spot = { x: MID_PIT.x + side * (n % 58), y: MID_PIT.y + (n >>> 3) % 44 - 20 };
+    const storm = ms => { const t = ms - WALL.land, c = between(land, spot, ease(t / 800)), w = Math.min(1, t / 400), a = ms / (150 + n % 70) + n % 7; return { x: c.x + Math.sin(a) * 12 * w, y: c.y + Math.cos(ms / (190 + n % 80) + n % 5) * 5 * w, up: 0, act: 'mosh', dir: face(Math.cos(a)) }; };
+    if (ms < WALL.split) return { ...between(from, line, ease(ms / WALL.split)), up: 0, act: 'walk', dir: face(line.x - from.x) };
+    if (ms < WALL.wait) { const t = (ms + n % 90) % 350 / 350; return { ...line, up: 9 * 4 * t * (1 - t), act: n % 3 ? 'cheer' : 'idle', dir: face(-side) }; }
+    if (ms < WALL.clash) { const t = (ms - WALL.wait) / (WALL.clash - WALL.wait); return { ...between(line, clash, t * t), up: 0, act: 'slam', dir: face(-side) }; }
+    if (ms < WALL.land) { const t = (ms - WALL.clash) / (WALL.land - WALL.clash); return { ...between(clash, land, 1 - (1 - t) ** 2), up: (fly ? 38 : 11 + n % 8) * 4 * t * (1 - t), act: 'held', dir: face(-side), flat: fly && t > 0.12 && t < 0.9 }; }
+    return ms < WALL.leave ? storm(ms) : home(storm(WALL.leave), WALL.leave);
+  }
+  const inner = n % 6 === 0, ring = ms => {                          // 바깥은 원을 그리며 뛰고, 안에서는 모싱을 한다
+    if (inner) { const a = ms / (210 + n % 60) + n % 7; return { x: MID_PIT.x + Math.sin(a) * 34, y: MID_PIT.y + Math.cos(ms / (260 + n % 70) + n % 5) * 11, up: 0, act: 'mosh', dir: face(Math.cos(a)) }; }
+    const t = Math.max(0, ms - RING.in), a = (k + (t < 900 ? t * t / 1800 : t - 450) / RING.turn) * Math.PI * 2; return { x: MID_PIT.x + Math.cos(a) * (98 + n % 4 * 14), y: MID_PIT.y + Math.sin(a) * (20 + n % 4 * 5), up: Math.abs(Math.sin(ms / 95 + n)) * 3, act: n % 4 === 1 ? 'slam' : 'walk', dir: face(-Math.sin(a)) };
+  };
+  if (ms < RING.in) { const to = ring(RING.in), at = between(from, to, ease(ms / RING.in)); return { ...at, up: to.up * ms / RING.in, act: 'walk', dir: face(to.x - from.x) }; }
+  return ms < RING.leave ? ring(ms) : home(ring(RING.leave), RING.leave);
+}
+/* 다 같이 할 때 가운데에 크게 띄우는 말 */
+export function pitCall(kind, ms) { if (kind === 'pit') return ms < 1700 ? '모쉬핏' : ''; return ms < WALL.split ? '월 오브 데스' : ms < WALL.wait ? String(3 - Math.floor((ms - WALL.split) / ((WALL.wait - WALL.split) / 3))) : ms < WALL.clash + 260 ? '돌격' : ''; }
+
+/* 모두에게 한 번 보이는 무대 효과: '종류,시각,번호' */
+export const FX = { fire: 1700, smoke: 5200, paper: 4600, ...PIT };
+export const formatFx = (kind, now, n) => `${kind},${Math.round(now)},${n}`;
+export function parseFx(text) { const m = /^([a-z]{1,8}),(\d{10,15}),(\d{1,6})$/.exec(typeof text === 'string' ? text : ''); return m && FX[m[1]] ? { kind: m[1], ts: Number(m[2]) } : null; }
+export const stillHeld = (seen, now) => now - seen < HELD_MS;
+
+export function hash(text) { let h = 2166136261; for (const c of String(text)) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; }
+/* 처음 나온 사람이 설 곳. 이미 있는 사람들과 가장 떨어진 자리를 고른다 */
+export function freeSpot(seed, others = [], where = 'stage') {
+  let best = null, h = hash(seed) || 1;
+  const next = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9 >>> 0; return h / 4294967296; };
+  for (let i = 0; i < 24; i++) {
+    const p = spot(40 + next() * (WORLD.w - 80), where === 'club' ? 150 + next() * (FLOOR.bottom - 158) : i % 3 ? FLOOR.floor + next() * (FLOOR.bottom - FLOOR.floor - 6) : FLOOR.top + next() * (FLOOR.lip - FLOOR.top), where);
+    const near = Math.min(90, ...others.map(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.6)));
+    if (!best || near > best.near + 1) best = { ...p, near };
+  }
+  return { x: Math.round(best.x), y: Math.round(best.y) };
+}
+
+/* 말풍선 */
+export function cleanSay(text) {
+  const t = String(text ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+  if (t.length <= SAY_MAX) return t;
+  return t.slice(0, SAY_MAX).replace(/[\ud800-\udbff]$/, '').trim();   // 이모지를 반으로 자르지 않는다
+}
+export function liveSay(say, now) {
+  const text = cleanSay(say?.text), ts = Number(say?.ts);
+  return text && Number.isFinite(ts) && now - ts < SAY_MS && ts - now < 600e3 ? { text, ts } : null;
+}
+
+/* 화면에 맞는 배율: 도트 하나가 화면의 몇 칸인가. 넓으면 다 보이게, 폰에서는 도트가 너무 작아지지 않게 하고 옆으로 넘겨 본다 */
+export function zoomFor(w, h, dpr = 1) {
+  const all = Math.min(w / WORLD.w, h / WORLD.h), tall = Math.min(h / WORLD.h, 2);
+  return Math.max(1, Math.floor(Math.max(all, tall) * dpr + 0.001));
+}
+/* 카메라의 왼쪽 위. 보이는 폭이 방보다 넓으면 가운데에 둔다 */
+export const cameraRange = (seen, size) => (seen >= size ? [(size - seen) / 2, (size - seen) / 2] : [0, size - seen]);
+export const keepIn = (v, [a, b]) => clamp(v, a, b);
