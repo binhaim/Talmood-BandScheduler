@@ -281,9 +281,9 @@ export function createStage(cb) {
     if (C.hour !== hour) { C.hour = hour; C.sky = toCanvas(Art.drawSky(hour)); }
     if (C.text !== text) {
       C.text = text; const { w, h } = A.board, rows = club.board.length > 3 ? [...club.board.slice(0, 2), { name: `외 ${club.board.length - 2}개` }] : club.board, cut = (t, max) => { if (wide(t) <= max) return t; while (t && wide(t + '…') > max) t = t.slice(0, -1); return t + '…'; };
-      const b = C.board = document.createElement('canvas'), g = b.getContext('2d'), write = (t, x, y, ink = '#2b2b2b') => g.drawImage(lettering(w, 13, z => { z.fillStyle = ink; z.fillText(t, x, 11); }), 0, y); b.width = w; b.height = h; write(rows.length ? '오늘 동방' : '오늘은 비어 있습니다', 5, 2);
+      const b = C.board = document.createElement('canvas'), g = b.getContext('2d'), write = (t, x, y, ink = '#2b2b2b') => g.drawImage(lettering(w, 13, z => { z.fillStyle = ink; z.fillText(t, x, 11); }), 0, y); b.width = w; b.height = h; write('오늘 동방', 5, 2); if (!rows.length) write('일정 없음', 5, 16, '#7a7a7a');
       let y = 16, spare = 3 - rows.length; for (const r of rows) {     // 긴 이름은 칸이 남으면 다음 줄에 이어 쓴다
-        const x = r.at ? 11 + wide(r.at) : 5, max = w - x - 5, lines = [r.name]; if (wide(r.name) > max && spare > 0) { let n = r.name.length; while (n > 1 && wide(r.name.slice(0, n)) > max) n--; const gap = r.name.lastIndexOf(' ', n); if (gap > 1) n = gap; lines.splice(0, 1, r.name.slice(0, n).trim(), r.name.slice(n).trim()); spare--; }
+        const x = r.at ? 11 + wide(r.at) : 5, max = w - x - 3, lines = []; let rest = r.name; for (; spare > 0 && wide(rest) > max; spare--) { let n = Math.min(rest.length, 40); while (n > 1 && wide(rest.slice(0, n)) > max) n--; const gap = rest.lastIndexOf(' ', n); if (gap > 1) n = gap; lines.push(rest.slice(0, n).trim()); rest = rest.slice(n).trim(); } lines.push(rest);
         if (r.now) { g.fillStyle = '#2b2b2b'; g.fillRect(2, y, w - 4, 13 * lines.length); } if (r.at) write(r.at, 5, y, r.now ? '#ffffff' : '#7a7a7a'); for (const t of lines) { write(cut(t, max), x, y, r.now ? '#ffffff' : '#2b2b2b'); y += 13; }
       }
     }
