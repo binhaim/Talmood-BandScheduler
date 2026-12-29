@@ -1,9 +1,9 @@
 // 놀이터의 무대. 캐릭터와 소품은 캔버스에 도트로 그리고, 이름과 말풍선은 그 위에 글자로 얹는다.
 // 저장은 하지 않는다. 바뀐 것은 cb로 알리고, 데이터베이스와 주고받는 일은 index.html이 한다.
-import * as Art from './play-art.js?v=2026123101';
-import * as Core from './play-core.js?v=2026123101';
-import * as Sound from './play-sound.js?v=2026123101';
-import * as Bug from './play-bug.js?v=2026123101';
+import * as Art from './play-art.js?v=2026123102';
+import * as Core from './play-core.js?v=2026123102';
+import * as Sound from './play-sound.js?v=2026123102';
+import * as Bug from './play-bug.js?v=2026123102';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
@@ -42,7 +42,7 @@ const WAIT = { wait: '들어가는 중입니다.', full: '지금은 게스트 �
 const barHTML = (mine, touch, club, guest) => {
   const key = k => (touch ? '' : `<kbd>${k}</kbd>`), row = (l, name) => `<div class="pl-acts" role="group" aria-label="${name}">${l.map(([k, t, h]) => `<button type="button" class="btn ghost" data-pl="${k}">${t}${key(h)}</button>`).join('')}</div>`, what = guest ? '내 캐릭터는' : '캐릭터와 소품은';
   if (!mine) return guest ? '<p class="pl-how" role="status"></p>' : `<button type="button" class="btn" data-act="playmake">내 캐릭터 고르기</button><p class="pl-how">이름을 고르면 내 캐릭터로 걸어 다니며 연주하고 말할 수 있습니다.</p>`;
-  const say = guest ? '' : `<div class="pl-say"><input type="text" id="plSay" maxlength="${Core.SAY_MAX}" placeholder="하고 싶은 말" aria-label="하고 싶은 말" autocomplete="off" enterkeyhint="send"><button type="button" class="btn" data-pl="say">말하기${key('Enter')}</button></div>`;
+  const say = guest ? '' : `<div class="pl-say"><input type="text" id="plSay" maxlength="${Core.SAY_MAX}" placeholder="하고 싶은 말 (게스트도 봄)" aria-label="하고 싶은 말. 게스트에게도 보입니다" autocomplete="off" enterkeyhint="send"><button type="button" class="btn" data-pl="say">말하기${key('Enter')}</button></div>`;
   return `${say}${row(club ? ACTS.filter(([k]) => k !== 'dive') : ACTS, '동작')}${club ? '' : row(EFFECTS, '다 같이 하는 것')}<p class="pl-how"${guest ? ' role="status"' : ''}>${club ? JAM[touch ? 1 : 0] : touch ? `바닥을 누르면 걸어가고, 동방 표지판을 누르면 동방으로 갑니다. ${what} 끌어서 옮깁니다.` : `방향키로 걷고, 양옆 끝으로 가거나 표지판을 누르면 동방입니다. ${what} 마우스로 끌어 옮깁니다.`}</p>`;
 };
 

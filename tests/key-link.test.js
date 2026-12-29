@@ -45,7 +45,7 @@ test('모든 경로는 열쇠 아래에 있고, 앱 안의 주소에는 열쇠�
   assert.equal(x.R(), `b/${SAMPLE_KEY}`); assert.equal(x.R(''), `b/${SAMPLE_KEY}`); assert.equal(x.R('projects/P1/config'), `b/${SAMPLE_KEY}/projects/P1/config`); assert.equal(x.R('.info/connected'), '.info/connected');
   assert.equal(x.place(), `/app/?k=${SAMPLE_KEY}`); assert.equal(x.place('P1'), `/app/?p=P1&k=${SAMPLE_KEY}`);
   assert.doesNotMatch(source.replace(/const R=.*/, ''), /FB\.ref\(/, '경로는 R과 TOP으로만 만든다');
-  for (const [, what] of source.replace(/TOP=p=>/, '').matchAll(/TOP\(([^)]*)\)/g)) assert.ok(['', 'p', "'guest'", "'open/who'", "'open/club'", "'open/play'"].includes(what), `열쇠 밖의 자리: ${what}`);
+  for (const [, what] of source.replace(/TOP=p=>/, '').matchAll(/TOP\(([^)]*)\)/g)) assert.ok(['', 'p', "'guest'", "'open/who'", "'open/club'", "'open/play'", "'open/play/say'"].includes(what), `열쇠 밖의 자리: ${what}`);
   assert.doesNotMatch(source, /leave\(location/, '앱 안에서 옮겨 갈 때 열쇠를 떨어뜨리지 않는다');
   assert.equal(keyed('?p=P1#results', 'K'), '?p=P1&k=K#results'); assert.equal(keyed('#mine', 'K'), '?k=K#mine'); assert.equal(keyed('http://a/', 'K'), 'http://a/?k=K');
 });

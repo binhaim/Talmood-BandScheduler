@@ -1,9 +1,9 @@
 // 놀이터의 리듬 게임. 지금 트는 곡에서 내 악기의 줄을 네 칸짜리 악보로 바꾸고, 맞게 치면 그 음이 난다.
 // 나머지 파트는 밴드가 연주한다. 기록은 cb.save로 넘긴다.
-import * as Art from './play-art.js?v=2026123101';
-import * as Sound from './play-sound.js?v=2026123101';
-import { hash } from './play-core.js?v=2026123101';
-import { esc, toCanvas, songById, still } from './play-ui.js?v=2026123101';
+import * as Art from './play-art.js?v=2026123102';
+import * as Sound from './play-sound.js?v=2026123102';
+import { hash } from './play-core.js?v=2026123102';
+import { esc, toCanvas, songById, still } from './play-ui.js?v=2026123102';
 
 export const PARTS = [['drum', '드럼'], ['bass', '베이스'], ['guitar', '기타'], ['keys', '키보드'], ['mic', '보컬']];
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 }, LABEL = ['D', 'F', 'J', 'K'], INKS = ['#ff4470', '#ffc933', '#35b8ff', '#57e08a'], LANES = 4;

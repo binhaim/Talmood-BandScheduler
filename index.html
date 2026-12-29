@@ -397,7 +397,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./whiteboard.css?v=20261223">
-<link rel="stylesheet" href="./play.css?v=2026123101">
+<link rel="stylesheet" href="./play.css?v=2026123102">
 </head>
 <body>
 <header><div class="hbar" id="hbar"></div></header>
@@ -975,10 +975,10 @@ const wErr=e=>{
   toast(whyNot(e,'저장하지 못했습니다. 네트워크를 확인해 주세요'));
 };
 /* ---------------- 게스트에게 보이는 사본 ----------------
-   게스트는 b/<열쇠>/를 읽지 못한다. 부원의 화면이 누가 있고 지금 동방에 누가 있는지, 놀이터에서 무엇이 바뀌었는지를 이름과 제목 없이 open/에 적는다.
+   게스트는 b/<열쇠>/를 읽지 못한다. 부원의 화면이 누가 있고 지금 동방에 누가 있는지, 놀이터에서 무엇이 바뀌었는지를 이름과 제목 없이 open/에 적는다. 말풍선은 말한 사람의 화면이 내보낸다.
    같은 update에서 b/<열쇠>/open에 때를 찍어야 규칙이 받아 준다. 열쇠를 모르면 그 자리를 짚을 수 없다. gate는 지금 쓰는 열쇠이고 아무도 읽지 못한다 */
 let Guest=null,guestLoading=null,openTimer=0,openLast='',openMirror=null,guestSeats=null,guestSkew=0,guestTimer=0;
-const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=2026123101').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
+const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=2026123102').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
 const openPost=up=>FB.post(TOP(),{gate:KEY,[`b/${KEY}/open`]:FB.stamp(),...Object.fromEntries(Object.entries(up).map(([p,v])=>['open/'+p,v]))});
 const guestsNow=()=>Guest&&guestSeats?Guest.visitors(guestSeats,Date.now()+guestSkew):{};
 /* 놀이터에서 저장한 것(at/…, looks/…)을 밖에도 적는다 */
@@ -990,7 +990,7 @@ async function openNow(){
   if(writing()){openSoon();return;}
   try{
     await loadGuest();const who=Guest.openWho(state.members),club=Guest.openClub(clubSlots(),Date.now()),sum=JSON.stringify([who,club]);if(sum===openLast)return;
-    const [a,b]=(await Promise.all([FB.look(TOP('open/who')),FB.look(TOP('open/club'))])).map(s=>s.val()),up={...(JSON.stringify(Guest.openWho(state.members))===JSON.stringify(sortKeys(a))?{}:{who}),...(b===club?{}:{club})};
+    const [a,b,said,inside]=(await Promise.all([FB.look(TOP('open/who')),FB.look(TOP('open/club')),FB.look(TOP('open/play/say')),FB.look(R('play/say'))])).map(s=>s.val()),up={...Object.fromEntries(Object.keys(Guest.staleSay(said,state.members,Date.now(),inside||{})).map(p=>['play/'+p,null])),...(JSON.stringify(Guest.openWho(state.members))===JSON.stringify(sortKeys(a))?{}:{who}),...(b===club?{}:{club})};
     if(Object.keys(up).length)await openPost(up);openLast=sum;
   }catch(e){console.warn('open copy skipped',e?.code||e);}   // 사본을 못 적어도 부원의 화면에는 아무 일도 없다. 다음에 바뀌거나 다시 열 때 또 적는다
 }
@@ -1007,7 +1007,7 @@ async function guestLink(){
 }
 const guestBest=()=>{try{return JSON.parse(playPref('best')||'{}')||{};}catch{return {};}},GUEST_SEND={show:v=>Visit.cue(v),hit:v=>Visit.rap(v)};
 function guestStage(el){
-  visiting??=Promise.all([import('./play-ui.js?v=2026123101'),loadGuest()]).then(([ui])=>{
+  visiting??=Promise.all([import('./play-ui.js?v=2026123102'),loadGuest()]).then(([ui])=>{
     Play=ui.createStage({guest:true,touch:coarse,send:(path,text)=>(GUEST_SEND[path.split('/')[0]]||Visit.move)(text),say(){},redraw(){},away(){},pref:playPref,nameOf:()=>'',club:now=>Guest.clubAt(Visit.club,now,k=>k)});
     const show=o=>{Visit.club=o.club;Visit.play=o;if(!Play.root)return;Play.update({...o,names:Object.fromEntries(Object.keys(o.who).map(mid=>[mid,''])),parts:Object.fromEntries(Object.entries(o.who).map(([mid,k])=>[mid,CLUB_PART[k]||'']))});if(o.note!=='wait'||Object.keys(o.who).length)Play.bug.feed({now:o.bug.now?{w:o.bug.now,m:'member'}:null,n:{[o.me]:Number(playPref('bugs'))||0}},o.crush);};
     Play.bug.save=up=>Visit.squash(up.now.w).then(()=>playPref('bugs',String((Number(playPref('bugs'))||0)+1)));
@@ -2815,7 +2815,7 @@ function viewHelp(){
     <h3>합주 배정</h3><ul><li>프로젝트의 <b>배정</b>에는 모든 곡의 되는 시간이 곡마다 한 줄씩 색으로 보입니다. ${w?'누르면 거기부터 곡 길이만큼, 끌면 끈 만큼 잡힙니다.':'누르면 그 곡의 자리만 크게 보이고, 길게 눌러 끌면 끈 만큼 잡힙니다.'}</li><li><b>한 곡씩</b>으로 바꾸면 곡을 ${drag} 놓습니다. 집으면 <b>초록</b>은 전원 되는 자리, <b>노랑</b>은 한 명이 빠지는 자리입니다. 곡을 누른 다음 자리를 눌러도 됩니다. 마지막에 쓴 보기로 열립니다.</li><li>놓은 합주도 끌어서 옮길 수 있습니다. 시간표 밖에 놓으면 내려갑니다.</li><li>다른 프로젝트의 합주는 회색으로 보이고, 동방이 겹치거나 같은 사람이 겹치면 놓이지 않습니다.</li><li>꼭 와야 하는 사람이 아니면 <b>보기</b>에서 계산에서 뺄 수 있습니다.</li></ul>
     <h3>안 되는 시간 적기</h3><ul><li><b>내 시간</b>에서 ${drag} 칠합니다. 한 번 적으면 모든 프로젝트와 일정에 같이 쓰입니다.</li><li>‘매주’면 보고 있는 주부터 반년 동안 매주 같은 요일에 적히고, ‘이 주만’이면 그 주에만 적힙니다.</li><li><b>가능 현황</b>에는 곡마다 그 시간에 안 되는 사람의 이름이 나옵니다. <b>초록</b>은 모두 되는 시간입니다.</li></ul>
     <h3>놀이터</h3><ul><li>명부에 있는 사람은 모두 캐릭터가 있고, <b>설정</b>에 적힌 세션의 악기를 들고 있습니다. <b>꾸미기</b>에서 템플릿을 고르고, 머리와 옷과 악기를 바꾸고, 점을 직접 찍을 수도 있습니다.</li><li>${w?'방향키로 걷고, 캐릭터와 소품은 마우스로 끌어 옮깁니다. 무대 양옆의 <b>동방</b> 표지판을 누르거나 그쪽으로 계속 걸으면 동방이고, 동방의 문으로 나오면 무대입니다. 동작과 효과는 단추에 적힌 자판으로도 됩니다.':'바닥을 누르면 걸어가고, 캐릭터와 소품은 끌어서 옮깁니다. 무대 양옆의 <b>동방</b> 표지판을 누르면 동방으로 가고, 동방의 문을 누르면 무대로 나옵니다.'}</li><li><b>동방</b>에는 지금 동방에 일정이 있는 사람이 들어와 있습니다. 합주면 같이 연주하고, 개인 연습이면 혼자 연습하고, 끝나면 나갑니다. 일정이 없어도 놀러 가서 움직이면 내 캐릭터가 들어가고, 한동안 가만히 있으면 무대로 돌아옵니다. 가끔 바퀴벌레가 나오는데, 누르거나 밟으면 잡습니다.</li><li>동방의 악기를 누르면 내 캐릭터가 걸어가서 연주합니다. 연주하는 동안 나오는 건반${w?'이나 숫자 자판으로':'을 누르면'} 직접 칠 수 있고, 같이 보고 있는 사람에게도 바로 들립니다. 검은 건반은 샵이고${w?'(숫자와 Shift)':''}, 점이 있는 건반은 지금 곡에 어울리는 음입니다.</li><li>무대에서 <b>연주</b>하면 악기마다 소리가 더해지고 관객이 모여듭니다. 색이 있는 캐릭터는 부원이고, 흑백은 관객입니다.</li><li><b>월 오브 데스</b>와 <b>모쉬핏</b>은 무대 밑에 있는 모두가 같이 하고, 그동안 어울리는 음악이 나옵니다. <b>슬램</b>에 부딪힌 사람은 튕겨 나갑니다.</li><li><b>만들기</b>에서 소품, 악기, 곡을 만들면 모두가 쓸 수 있습니다. <b>리듬 게임</b>은 쉬움에서 록의 신까지 열 단계이고, 기록은 곡마다 순위로 남습니다.</li></ul>
-    <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>링크가 없는 사람에게는 이름 없는 놀이터만 보입니다. 게스트 캐릭터로 무대와 동방을 돌아다니고, 악기와 모쉬핏과 리듬 게임도 할 수 있지만, 부원의 것은 바꾸지 못합니다. <a class="linkish" href="?guest">게스트 화면 보기</a></li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
+    <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>링크가 없는 사람에게는 이름 없는 놀이터만 보입니다. 말풍선에 쓴 글은 그대로 보이니 연락처 같은 것은 적지 마세요. 게스트 캐릭터로 무대와 동방을 돌아다니고, 악기와 모쉬핏과 리듬 게임도 할 수 있지만, 부원의 것은 바꾸지 못합니다. <a class="linkish" href="?guest">게스트 화면 보기</a></li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
     <h3>자판</h3><ul><li><kbd>/</kbd> 곡, 이름, 날짜 찾기. <kbd>${typeof navigator!=='undefined'&&/Mac/.test(navigator.platform||'')?'⌘':'Ctrl'} Z</kbd> 되돌리기. <kbd>Esc</kbd> 닫기</li></ul>
   </div></div></div>`;
 }
@@ -2831,12 +2831,18 @@ function viewPlay(){
   if(!state.playPick||playMe())return PLAY_HTML;
   return askName('playwho',membersSorted().map(mid=>({key:'#'+mid,name:memberName(mid),sub:memberSub(mid)})),'명부에 없는 이름입니다. <button type="button" class="linkish" data-act="hometab" data-tab="members">설정</button>에서 넣을 수 있습니다.','모두의 캐릭터가 이미 놀이터에 있습니다. 이름을 고르면 내 캐릭터를 움직일 수 있습니다.');
 }
+/* 말은 저장된 다음에 밖에도 적고, 지우는 것은 바로 거둔다. 그사이에 지웠거나 새로 말했으면 앞의 말은 내보내지 않는다 */
+const saying={};
+function saySay(mid,text){
+  const said=saying[mid]=text?{text,ts:Date.now()}:null,out=()=>{if(saying[mid]===said)openPlay({['say/'+mid]:said});};
+  if(!said)out();FB.set(R('play/say/'+mid),said).then(said&&out).catch(wErr);
+}
 function syncPlay(){
   const el=$('playBox');if(!el){closePlay();return;}
   if(GUEST){guestStage(el);return;}
   if(!fbReady)return;
-  if(!PlayUI){playLoading??=import('./play-ui.js?v=2026123101').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
-  Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>{FB.send(R('play/'+path),text).catch(playErr);openPlay({[path]:text});},say:(mid,text)=>FB.set(R('play/say/'+mid),text?{text,ts:Date.now()}:null).catch(wErr),
+  if(!PlayUI){playLoading??=import('./play-ui.js?v=2026123102').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
+  Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>{FB.send(R('play/'+path),text).catch(playErr);openPlay({[path]:text});},say:saySay,
     pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub});
   const first=!playOff.length;
   Play.bug.save??=up=>FB.update(R('play/bug'),up).then(()=>openPlay({'bug/now':up.now}));   // 먼저 잡은 사람이 있으면 규칙이 거절한다. 그때는 알리지 않고 그 사람의 이름을 보여 준다
@@ -2880,7 +2886,7 @@ function playClub(now){
 }
 function closePlay(){if(Play?.root)Play.unmount();playOff.forEach(f=>f());playOff=[];}
 /* 꾸미기, 만들기, 게임 창. 안쪽은 play-make.js와 play-game.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
-const PLAY_LOAD={make:()=>import('./play-make.js?v=2026123101').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=2026123101').then(m=>m.createGame(GUEST?guestDesk:playDesk))},playTools={},playWait={};
+const PLAY_LOAD={make:()=>import('./play-make.js?v=2026123102').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=2026123102').then(m=>m.createGame(GUEST?guestDesk:playDesk))},playTools={},playWait={};
 const playKind=()=>state.playBox?.view==='game'?'game':'make',playTool=()=>playTools[playKind()];
 const playDesk={me:playMe,part:mid=>CLUB_PART[state.members[mid]?.part]||'',nameOf:mid=>state.members[mid]?memberName(mid):'',get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
   title(t,back){$('plBoxT').textContent=t;$('plBack').hidden=!back;},close:closePlayBox,needMe(){const mid=playMe();playTool()?.unmount();state.playBox=null;if(!mid)state.playPick=true;again();if(mid)openPlayEdit();}};
@@ -2992,7 +2998,7 @@ async function deleteMember(mid){
   putLocal(state.members,mid,null);evs.forEach(e=>{state.events[e]={...state.events[e],people:{...state.events[e].people}};delete state.events[e].people[mid];});
   state.memberEdit=null;rosterChanged();render();let away={},play={};
   try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;play=await playOf(mid);Object.keys(play).forEach(p=>{updates[p]=null;});await FB.update(R(),updates);}catch(e){wErr(e);return;}
-  const shut=['looks','at','hit'].map(k=>[`${k}/${mid}`,play[`play/${k}/${mid}`]??null]);openPlay(Object.fromEntries(shut.map(([p])=>[p,null])));
+  const shut=['looks','at','hit'].map(k=>[`${k}/${mid}`,play[`play/${k}/${mid}`]??null]);openPlay({...Object.fromEntries(shut.map(([p])=>[p,null])),['say/'+mid]:null});
   done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away,...play};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{await FB.update(R(),back);openPlay(Object.fromEntries(shut));state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}});
 }
 /* 해가 바뀌면 한 번에: 실기수는 OB로, 연습기수는 실기수로 */

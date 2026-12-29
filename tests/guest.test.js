@@ -1,7 +1,7 @@
 // 게스트에게 나가는 것과 게스트의 자리. 이름과 제목이 새지 않는지, 자리가 없거나 빼앗겼을 때 어떻게 되는지 본다
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AGAIN_MS, BEAT_MS, FREE_MS, GAP_MS, GONE_MS, OPEN_PLAY, REST_MS, SEATS, clubAt, createGuest, createMirror, crushOf, cueOf, diffPlay, freeSeat, openClub, openLine, openWho, raps, startAt, token, visitors } from '../guest-core.js';
+import { AGAIN_MS, BEAT_MS, FREE_MS, GAP_MS, GONE_MS, OPEN_PLAY, REST_MS, SEATS, clubAt, createGuest, createMirror, crushOf, cueOf, diffPlay, freeSeat, openClub, openLine, openWho, raps, staleSay, startAt, token, visitors } from '../guest-core.js';
 import { spot } from '../play-core.js';
 
 const NOW = Date.UTC(2026, 8, 9, 9, 30), H = 3600e3, PART = { d: 'drum', g: 'guitar' };
@@ -26,28 +26,44 @@ test('동방에는 누가 언제 있는지만 나가고, 이름과 제목은 나
 });
 
 test('놀이터에서는 고른 것만 나간다', () => {
-  assert.deepEqual(OPEN_PLAY, ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug']);
-  for (const path of ['say/m1', 'best/a1/m1', 'stamp/x', 'bug', 'bug/n', 'hit', 'looks', 'art/a1/name', 'show/who', 'at/m1/x']) assert.equal(openLine(path, 'x'), undefined, path);
+  assert.deepEqual(OPEN_PLAY, ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug', 'say']);
+  for (const path of ['say', 'say/m1/text', 'best/a1/m1', 'stamp/x', 'bug', 'bug/n', 'hit', 'looks', 'art/a1/name', 'show/who', 'at/m1/x']) assert.equal(openLine(path, 'x'), undefined, path);
   assert.deepEqual(openLine('art/a1', { kind: 'prop', name: '가람이 만든 것', by: '#m1', px: 'abc', ts: 5 }), { kind: 'prop', px: 'abc' }); assert.deepEqual(openLine('art/a2', { kind: 'inst', hold: 'hand', px: 'abc', name: '이름' }), { kind: 'inst', px: 'abc', hold: 'hand' });
   assert.equal(openLine('art/a1', { kind: 'other', px: 'abc' }), null); assert.equal(openLine('looks/m1', 'x'.repeat(4001)), null); assert.equal(openLine('at/m1', null), null); assert.equal(openLine('at/m1', '1,2,r,idle,0'), '1,2,r,idle,0');
   assert.equal(openLine('hit/m1', 'drum,1,3'), 'drum,1,3'); assert.equal(openLine('bug/now', { w: 7, m: 'm1' }), 7, '누가 잡았는지는 나가지 않는다'); assert.equal(openLine('bug/now', { w: 'x' }), null); assert.deepEqual(diffPlay({ bug: { now: { w: 7, m: 'm1' }, n: { m1: 3 } } }, members, {}), { 'bug/now': 7 });
 });
 
+test('말풍선은 글과 때만 나가고, 말한 사람의 화면이 내보낸 것만 밖에 있다', () => {
+  assert.deepEqual(openLine('say/m1', { text: '한 곡만 더!', ts: 5, name: '가람' }), { text: '한 곡만 더!', ts: 5 }); assert.equal(openLine('say/m1', null), null, '지우면 밖에서도 지운다');
+  for (const bad of ['안녕', { text: '안녕' }, { text: '', ts: 1 }, { text: '가'.repeat(61), ts: 1 }, { text: 5, ts: 1 }, { text: '안녕', ts: 'x' }]) assert.equal(openLine('say/m1', bad), null, JSON.stringify(bad));
+  const said = (text, ago = 0) => ({ text, ts: NOW - ago }), here = { m1: said('안녕', 2 * H) }, stale = (there, now = {}) => staleSay(there, members, NOW, now);
+  assert.deepEqual(diffPlay({ say: { m1: said('부원끼리', 9e4), m2: said('방금') } }, members, {}, NOW), {}, '안쪽에만 있는 말은 내보내지 않는다'); assert.deepEqual(diffPlay({ say: here }, members, { say: here }, NOW), {}); assert.deepEqual(diffPlay({}, members, { say: here }, NOW), { 'say/m1': null }, '지운 말');
+  assert.deepEqual(stale({ m1: said('안녕', 2 * H) }, { m1: said('새 말', H) }), { 'say/m1': null }, '새 말이 나가지 못했으면 옛말이라도 거둔다'); assert.deepEqual(stale({ m1: said('안녕', 2 * H) }, { m1: said('새 말', 3e3) }), {}, '방금 한 말은 그 화면이 적는 중이다');
+  assert.deepEqual(staleSay({ m1: said('어제', 24 * H), m2: said('오늘', 23 * H), gone: said('나간 사람'), m3: '몰래' }, members, NOW), { 'say/gone': null, 'say/m1': null, 'say/m3': null }, '하루가 지났거나 명부에 없는 사람의 말'); assert.deepEqual(staleSay({ m1: said('앞선 시계', -720 * H), m2: said('조금 앞선 시계', -3e5) }, members, NOW), { 'say/m1': null }); assert.deepEqual(staleSay(null, members, NOW), {});
+});
+
 test('밖에 적힌 것을 다른 줄만 맞춘다', () => {
   const play = { looks: { m1: 'L', gone: 'L' }, at: { m1: '1,2,r,idle,0' }, say: { m1: { text: '안녕', ts: 1 } }, art: { a1: { kind: 'prop', name: '이름', by: '#m1', px: 'p', ts: 1 } }, put: { a1: '5,5', a9: '1,1' }, best: { a1: { m1: 3 } } };
   const up = diffPlay(play, members, { at: { m1: '0,0,r,idle,0', gone: '1,1,r,idle,0' }, art: { a0: { kind: 'prop', px: 'old' } }, say: { m1: '몰래' } });
-  assert.deepEqual(up, { 'looks/m1': 'L', 'at/m1': '1,2,r,idle,0', 'at/gone': null, 'art/a1': { kind: 'prop', px: 'p' }, 'art/a0': null, 'put/a1': '5,5' });
+  assert.deepEqual(up, { 'looks/m1': 'L', 'at/m1': '1,2,r,idle,0', 'at/gone': null, 'art/a1': { kind: 'prop', px: 'p' }, 'art/a0': null, 'put/a1': '5,5', 'say/m1': null });
   const there = { looks: { m1: 'L' }, at: { m1: '1,2,r,idle,0' }, art: { a1: { kind: 'prop', px: 'p' } }, put: { a1: '5,5' } }; assert.deepEqual(diffPlay(play, members, there), {}, '같으면 아무것도 적지 않는다');
   assert.deepEqual(diffPlay(play, members, { ...there, art: { a1: { kind: 'prop', px: 'p', name: '이름' } } }), { 'art/a1': { kind: 'prop', px: 'p' } }, '더 적힌 칸이 있으면 다시 적는다');
 });
 
 test('걷는 동안의 자리는 마지막 것만 모아 적고, 못 적으면 조금 있다가 다시 적는다', async () => {
   const sent = [], waits = []; let bad = 0, go; const m = createMirror({ live: () => true, random: () => 0, wait: ms => { waits.push(ms); return tick(); }, post: async up => { if (bad-- > 0) throw new Error('같은 순간'); sent.push(up); if (go) await go; } });
-  m.put({ 'at/m1': '1,1,r,walk,0' }); m.put({ 'at/m1': '2,1,r,walk,0', 'at/m2': '5,5,r,idle,0' }); assert.equal(m.put({ 'say/m1': { text: '비밀' } }), false); for (let i = 0; i < 9; i++) await tick();
+  m.put({ 'at/m1': '1,1,r,walk,0' }); m.put({ 'at/m1': '2,1,r,walk,0', 'at/m2': '5,5,r,idle,0' }); assert.equal(m.put({ 'best/a1/m1': 3 }), false); for (let i = 0; i < 9; i++) await tick();
   assert.deepEqual(sent, [{ 'at/m1': '2,1,r,walk,0', 'at/m2': '5,5,r,idle,0' }]); assert.equal(m.left, 0);
   bad = 2; m.put({ 'at/m1': '3,1,r,idle,0' }); for (let i = 0; i < 12; i++) await tick(); assert.deepEqual(sent.slice(1), [{ 'at/m1': '3,1,r,idle,0' }]);
   const warn = console.warn; console.warn = () => {}; try { bad = 99; m.put({ 'at/m1': '4,1,r,idle,0' }); for (let i = 0; i < 30; i++) await tick(); } finally { console.warn = warn; } assert.equal(sent.length, 2); assert.equal(m.left, 0, '계속 안 되면 그만둔다');
+  const slow = [], quiet = createMirror({ wait: ms => { slow.push(ms); return tick(); }, post: async up => { sent.push(up); } }); quiet.put({ 'at/m1': '1,1,r,idle,0' }); for (let i = 0; i < 5; i++) await tick(); quiet.put({ 'say/m1': { text: '안녕', ts: 1 } }); for (let i = 0; i < 5; i++) await tick(); assert.deepEqual(slow, [1500, 1500, 1500], '가만히 있다가 한 말은 바로 적는다'); sent.length = 2;
   bad = 0; m.put({ 'at/m1': '5,1,r,idle,0' }); for (let i = 0; i < 9; i++) await tick(); assert.deepEqual(sent.at(-1), { 'at/m1': '5,1,r,idle,0' }, '그만둔 뒤에도 다음 것은 적는다');
+});
+
+test('걷다가 말하거나 지우면 쉬던 것을 그만두고 바로 적는다', async () => {
+  const sent = [], m = createMirror({ wait: () => new Promise(() => {}), post: async up => { sent.push(up); } }), a = { text: '안녕', ts: 1 }, some = async () => { for (let i = 0; i < 9; i++) await tick(); };   // 쉬는 시간이 끝나지 않는다
+  m.put({ 'at/m1': '1,1,r,walk,0' }); await some(); assert.deepEqual(sent, []); m.put({ 'say/m1': a }); await some(); assert.deepEqual(sent, [{ 'at/m1': '1,1,r,walk,0', 'say/m1': a }], '적기 전에 쉬던 중');
+  m.put({ 'at/m1': '2,1,r,idle,0' }); await some(); assert.equal(sent.length, 1, '걷기만 하면 쉬던 대로 쉰다'); m.put({ 'say/m1': null }); await some(); assert.deepEqual(sent[1], { 'at/m1': '2,1,r,idle,0', 'say/m1': null }, '적고 나서 쉬던 중'); assert.equal(m.left, 0);
 });
 
 test('게스트가 친 음, 누른 효과, 잡은 바퀴벌레', () => {

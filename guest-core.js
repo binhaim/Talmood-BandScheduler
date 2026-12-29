@@ -1,6 +1,6 @@
 // 게스트. 링크 없이 들어온 사람은 놀이터에서만 논다. 남의 캐릭터와 물건, 글과 곡은 손대지 못한다.
 // 데이터가 있는 b/<열쇠>/는 읽지 못하고, 부원의 화면이 여기를 거쳐 open/에 적어 둔 것만 본다. 화면도 데이터베이스도 모르게 해서 따로 시험한다.
-// 내보낼 것을 하나씩 골라 적는다. 여기 없는 것은 나가지 않는다: 이름, 일정과 곡의 제목, 말풍선, 만든 것의 이름과 만든 사람, 기록.
+// 내보낼 것을 하나씩 골라 적는다. 여기 없는 것은 나가지 않는다: 이름, 일정과 곡의 제목, 만든 것의 이름과 만든 사람, 기록. 말풍선은 말하는 칸에 게스트도 본다고 적어 두고 내보낸다.
 // 데이터에 새 칸이 생겨도 저절로 나가지 않게, 통째로 베끼고 지우는 식으로 바꾸지 않는다.
 
 const each = o => Object.keys(o && typeof o === 'object' ? o : {}).sort(), num = v => (Number.isFinite(Number(v)) ? Number(v) : 0), HOUR = 3600e3;
@@ -14,31 +14,38 @@ export function openClub(slots, now) {
   const from = Math.floor(now / HOUR) * HOUR, l = slots.filter(x => x.e > from && x.s < from + 25 * HOUR && x.e > x.s).map(x => [x.s, x.e, x.act === 'sit' ? 'sit' : 'play', x.people.map(p => [p.mid || '', p.part || ''])]).filter(x => x[3].length);
   return JSON.stringify(l.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)).slice(0, 60));
 }
-/* 놀이터에서 내보내는 것: 캐릭터의 모습과 자리, 만든 소품·악기·곡의 그림, 놓인 자리, 지금 트는 곡과 효과, 손으로 친 음, 몇 번째 바퀴벌레가 잡혔나 */
-export const OPEN_PLAY = ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug'];
-const PASS = { hit: v => (text(v, 12) ? v : null), bug: v => { const w = Number.isInteger(v) ? v : v?.w; return Number.isInteger(w) ? w : null; }, looks: v => (text(v, 4000) ? v : null), at: v => (text(v, 40) ? v : null), put: v => (text(v, 40) ? v : null), show: v => (text(v, 40) ? v : null),
+/* 놀이터에서 내보내는 것: 캐릭터의 모습과 자리, 만든 소품·악기·곡의 그림, 놓인 자리, 지금 트는 곡과 효과, 손으로 친 음, 몇 번째 바퀴벌레가 잡혔나, 말풍선 */
+export const OPEN_PLAY = ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug', 'say'];
+const SAY_MS = 24 * HOUR, PASS = { say: v => (text(v?.text, 60) && Number.isFinite(v.ts) ? { text: v.text, ts: v.ts } : null), hit: v => (text(v, 12) ? v : null), bug: v => { const w = Number.isInteger(v) ? v : v?.w; return Number.isInteger(w) ? w : null; }, looks: v => (text(v, 4000) ? v : null), at: v => (text(v, 40) ? v : null), put: v => (text(v, 40) ? v : null), show: v => (text(v, 40) ? v : null),
   art: v => (v && /^(prop|inst|song)$/.test(v.kind) && text(v.px, 4000) ? { kind: v.kind, px: v.px, ...(/^(strum|hand|stand)$/.test(v.hold) ? { hold: v.hold } : {}) } : null) };
 /* 저장한 한 줄('at/m1' → 값)이 밖에서 어떻게 보이나. 내보내지 않는 것이면 undefined */
 export function openLine(path, value) { const [part, id, more] = path.split('/'); return !PASS[part] || !id || more !== undefined || part === 'show' && !/^(song|fx)$/.test(id) || part === 'bug' && id !== 'now' ? undefined : value === null ? null : PASS[part](value); }
-/* 밖에 적혀 있는 것(there)을 지금의 놀이터(play)와 맞추는 데 필요한 줄만. 지울 것은 null */
-export function diffPlay(play, members, there) {
-  const up = {}, key = v => (v && typeof v === 'object' ? JSON.stringify([v.kind, v.px, v.hold ?? null, each(v).length]) : v ?? null), stays = (part, id) => (!/^(looks|at|hit)$/.test(part) || !!members[id]) && (part !== 'put' || !!play.art?.[id]);
-  for (const part of OPEN_PLAY) for (const id of new Set([...each(play[part]), ...each(there?.[part])])) { const path = `${part}/${id}`, now = openLine(path, stays(part, id) ? play[part]?.[id] ?? null : null); if (now !== undefined && key(now) !== key(there?.[part]?.[id])) up[path] = now; }
-  return up;
+/* 밖에 나가 있는 말풍선 가운데 거둘 것: 하루가 지났거나(시계가 앞선 기기에서 적은 앞날의 것도. 화면에 나오지 않는 것은 play-core.js의 liveSay와 같다), 말한 사람이 명부에 없거나, 지웠거나 새로 말한 것. said가 없으면 앞의 둘만 본다.
+   새로 내보내는 것은 말한 사람의 화면만 한다. 게스트도 본다고 적힌 칸에서 한 말만 나가게, 안쪽에 있던 말을 여기서 옮기지 않는다. 방금 한 말은 그 화면이 적는 중이므로 건드리지 않는다 */
+export function staleSay(there, members, now, said = null) {
+  const old = id => { const a = there[id], b = said?.[id]; return !members?.[id] || !(now - num(a?.ts) < SAY_MS && num(a.ts) - now < 600e3) || !!said && (!b || (a.text !== b.text || a.ts !== b.ts) && !(Math.abs(now - num(b.ts)) < 60e3)); };
+  return Object.fromEntries(each(there).filter(old).map(id => ['say/' + id, null]));
 }
-/* 놀이터에서 저장한 것을 밖에도 적는다. 걷는 동안에는 자리가 1초에 몇 번씩 바뀌므로 마지막 것만 모아 하나씩 보낸다. 게스트가 없으면 천천히 적는다.
+/* 밖에 적혀 있는 것(there)을 지금의 놀이터(play)와 맞추는 데 필요한 줄만. 지울 것은 null */
+export function diffPlay(play, members, there, now = Date.now()) {
+  const up = {}, key = v => (v && typeof v === 'object' ? JSON.stringify([v.kind, v.px, v.hold ?? null, each(v).length]) : v ?? null), stays = (part, id) => (!/^(looks|at|hit)$/.test(part) || !!members[id]) && (part !== 'put' || !!play.art?.[id]);
+  for (const part of OPEN_PLAY) if (part !== 'say') for (const id of new Set([...each(play[part]), ...each(there?.[part])])) { const path = `${part}/${id}`, line = openLine(path, stays(part, id) ? play[part]?.[id] ?? null : null); if (line !== undefined && key(line) !== key(there?.[part]?.[id])) up[path] = line; }
+  return { ...up, ...staleSay(there?.say, members, now, play.say || {}) };
+}
+/* 놀이터에서 저장한 것을 밖에도 적는다. 걷는 동안에는 자리가 1초에 몇 번씩 바뀌므로 마지막 것만 모아 하나씩 보낸다. 게스트가 없으면 천천히 적는다. 말은 하거나 지우고 나서 바로 창을 닫을 수 있으니, 쉬고 있었더라도 그만 쉬고 곧바로 적는다.
    밖에 못 적어도 부원에게는 아무 일도 없다. 같은 순간에 다른 부원이 적으면 규칙이 돌려보내므로 조금 있다가 다시 적는다 */
 export function createMirror({ post, live = () => false, wait = ms => new Promise(ok => setTimeout(ok, ms)), random = Math.random }) {
-  let next = {}, busy = false;
+  let next = {}, busy = false, rush = false, wake = () => {};
+  const rest = ms => (rush ? null : Promise.race([wait(ms), new Promise(ok => { wake = ok; })]));
   async function run() {
-    busy = true; await wait(live() ? 60 : 1500);
+    busy = true; await rest(live() ? 60 : 1500);
     for (let fails = 0; Object.keys(next).length;) {
-      const up = next; next = {};
-      try { await post(up); fails = 0; await wait(live() ? 120 : 1500); } catch (e) { if (++fails > 4) { console.warn('open copy skipped', e?.code || e); next = {}; break; } next = { ...up, ...next }; await wait(80 * fails + random() * 160); }
+      const up = next; next = {}; rush = false;
+      try { await post(up); fails = 0; await rest(live() ? 120 : 1500); } catch (e) { if (++fails > 4) { console.warn('open copy skipped', e?.code || e); next = {}; break; } next = { ...up, ...next }; await wait(80 * fails + random() * 160); }
     }
-    busy = false;
+    busy = rush = false;
   }
-  return { put(up) { let any = false; for (const [path, value] of Object.entries(up)) { const v = openLine(path, value); if (v !== undefined) { next[path] = v; any = true; } } if (any && !busy) run(); return any; }, get left() { return Object.keys(next).length; } };
+  return { put(up) { let any = false; for (const [path, value] of Object.entries(up)) { const v = openLine(path, value); if (v !== undefined) { next[path] = v; any = true; if (path.startsWith('say/')) rush = true; } } if (rush) wake(); if (any && !busy) run(); return any; }, get left() { return Object.keys(next).length; } };
 }
 
 /* ---- 게스트가 보는 것 ---- */

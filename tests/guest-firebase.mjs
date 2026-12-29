@@ -27,6 +27,9 @@ for(const p of ['open','open/club','open/play','gate','guest','b','keys',''])for
 for(const p of ['gate','b','keys','',`b/${OTHER}/open`])assert.equal((await get(p))[0],401,'읽기 '+p);
 // 열쇠를 알아도 도장 없이, 또는 잘못된 도장으로는 못 쓴다
 for(const b of [{'open/club':'y'},{[`b/${KEY}/open`]:1,'open/club':'y'},{[`b/${KEY}/open`]:Date.now(),'open/club':'y'},{[`b/${KEY}/open`]:NOW,'open/what':'y'},{[`b/${KEY}/open`]:NOW,'open/club':5},{[`b/${KEY}/open`]:NOW,'open/who/m1':'가람'},{[`b/${KEY}/open`]:NOW,'open/play/art/a1':{kind:'prop',name:'이름',px:'x'}},{[`b/${KEY}/open`]:NOW,'open/play/say/m1':'안녕'}])assert.equal(await patch(b),401,JSON.stringify(b));
+// 말풍선은 글과 때만
+for(const [v,s] of [[{text:'한 곡만 더!',ts:1788933600000},200],[{text:'가'.repeat(60),ts:1},200],[{text:'가'.repeat(61),ts:1},401],[{text:'',ts:1},401],[{text:'안녕'},401],[{text:'안녕',ts:'1'},401],[{text:'안녕',ts:1,name:'가람'},401],[null,200]]){await wait(5);assert.equal(await patch({[`b/${KEY}/open`]:NOW,'open/play/say/m1':v}),s,'말풍선 '+JSON.stringify(v));}
+assert.equal(await patch({'open/play/say/m1':{text:'안녕',ts:1}}),401,'바깥에서는 말하지 못한다');
 // 게스트 자리
 const g=(at='100,200,r,idle,0,s29712345',u='abcd1234',t=NOW)=>({u,at,t});
 assert.equal(await put('guest/g0',g()),200);assert.equal(await put('guest/g0',g('101,200,r,walk,0,s29712345')),401,'너무 잦다');await wait(80);
