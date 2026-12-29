@@ -203,6 +203,21 @@ test('월 오브 데스와 모쉬핏: 끊기지 않게 움직이고, 객석을 �
   const calls = Array.from({ length: 50 }, (_, i) => Core.pitCall('wall', i * 100)).filter((t, i, l) => t !== l[i - 1]); assert.deepEqual(calls, ['월 오브 데스', '3', '2', '1', '돌격', '']);
 });
 
+test('다이빙: 가까운 사람들이 달려와 받고, 머리 위로 옮겨서 내려놓고 제자리로 돌아간다', () => {
+  const people = Array.from({ length: 12 }, (_, i) => ({ id: i, x: 60 + i * 26, y: 194 + i % 3 * 42, tall: i === 4 ? 52 : 34 })), near = (a, b, n) => Math.hypot(a.x - b.x, a.y - b.y) <= n, { fly, surf, down } = Core.DIVE;
+  for (const x of [-120, 40, 171, 200, 333, 520]) {
+    const to = Core.diveSpot(x), end = Core.surfEnd(to), crew = Core.crewFor(to, people), d = { from: { x, y: Core.FLOOR.lip }, to, surf: crew.length > 0 }; assert.ok(crew.length <= 5 && crew.length !== 1); assert.equal(new Set(crew.map(c => c.slot.join())).size, crew.length); assert.equal(new Set(crew.map(c => c.o)).size, crew.length);
+    assert.deepEqual(Core.surfEnd(Core.diveSpot(Math.round(to.x))), Core.surfEnd({ x: Math.round(to.x), y: to.y }), '보낸 자리만 알아도 같은 데에 내린다'); assert.deepEqual(Core.spot(end.x, end.y), end); assert.ok(!Core.onStage(end.y));
+    let was = Core.diveAt(d, 0); assert.deepEqual([was.x, was.y, was.up], [x, Core.FLOOR.lip, 0]);
+    for (let ms = 16; ms <= Core.diveLength(d.surf); ms += 16) { const p = Core.diveAt(d, ms); assert.ok(near(p, was, 8) && Math.abs(p.up - was.up) < 6 && Math.abs(p.tag - was.tag) < 0.13, `${x} ${ms}: ${JSON.stringify([was, p])}`); if (d.surf && ms > fly && ms < fly + surf) assert.ok(p.flat && p.held && Math.abs(p.up - Core.DIVE.up) < 2); was = p; }
+    if (d.surf) { assert.ok(near(was, end, 2) && was.up < 4 && !was.flat, '발부터 내린다'); }
+    for (const { o, slot } of crew) { let at = { x: o.x, y: o.y }, gone = 0; for (let ms = 0; ms < 9000; ms += 16) { const p = Core.carryAt(d, slot, o, ms); if (!p) { gone = ms; break; } assert.ok(near(p, at, 5), `${x} ${o.id} ${ms}`); if (ms >= fly && ms < fly + surf + down) assert.equal(p.act, 'lift'); if (ms >= fly && ms < fly + surf) assert.ok(near(p, Core.diveAt(d, ms), 28), '밑에서 든다'); at = p; } assert.ok(gone && near(at, o, 5), '제자리로 돌아간다'); }
+  }
+  const l = Core.crewFor(Core.diveSpot(170), people), tall = l.find(c => c.o.id === 4); assert.ok(tall && tall.slot[1] < 3, '모자가 높은 사람은 앞을 가리지 않는다'); assert.deepEqual(Core.crewFor(Core.diveSpot(200), people.slice(0, 1)), []); assert.deepEqual(Core.crewFor(Core.diveSpot(200), []), []);
+  const flop = { from: { x: 200, y: 139 }, to: Core.diveSpot(200, false), surf: false }; assert.deepEqual(Core.diveAt(flop, fly + 1), { x: 200, y: Core.DIVE.flop, up: 0, flat: true, act: 'catch', tag: 0 }); assert.notEqual(Math.round(Core.DIVE.flop), Math.round(Core.DIVE.y), '보낸 자리로 받았는지를 안다');
+  const end = Core.surfEnd(Core.diveSpot(200)); assert.deepEqual(Core.landSpot(end, []), end); const p = Core.landSpot(end, [{ x: end.x + 2, y: end.y + 14 }]); assert.ok(Math.abs(p.x - end.x) >= 18 && p.y === end.y, '누가 서 있으면 옆에 선다'); assert.deepEqual(Core.landSpot(end, Array.from({ length: 12 }, (_, i) => ({ x: end.x - 66 + i * 12, y: end.y }))), end);
+});
+
 test('슬램은 보는 쪽에 있는 사람만 밀어낸다', () => {
   const me = { x: 200, y: 200, dir: 'r' }, ahead = { x: 210, y: 204 }, behind = { x: 188, y: 200 }, far = { x: 230, y: 200 }, lower = { x: 208, y: 220 };
   assert.deepEqual(Core.slamHits(me, [ahead, behind, far, lower]), [ahead]); assert.deepEqual(Core.slamHits({ ...me, dir: 'l' }, [ahead, behind, far, lower]), [behind]);

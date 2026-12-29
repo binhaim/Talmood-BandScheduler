@@ -322,7 +322,8 @@ function poseOf(look, act, n, own) {
     else { p.legL = [-1, 0]; p.legR = [[1, 0], [3, -2], [4, -3], [2, 0]][b]; p.body = [[0, 1], [-1, 0], [-1, 0], [0, 0]][b]; p.head = [[0, 2], [-2, 0], [-3, 0], [0, 1]][b]; p.arms.L = b ? [L0, [2, 18], [-1, 16]] : [L0, [3, 22], [6, 24]]; p.arms.R = b ? [R0, [18, 16], [21, 13]] : [R0, [19, 22], [16, 24]]; p.flare = b ? 3 : 1; }
   } else if (act === 'slam') {   // 어깨부터 들이받는다
     const s = q % 4; p.head = [3, 2]; p.body = [2, s % 2 ? 0 : 1]; p.legL = [[-3, 0], [0, -2], [3, -1], [0, 0]][s]; p.legR = [[3, -1], [0, 0], [-3, 0], [0, -2]][s]; p.arms.L = [L0, [3, 21], [1, 17]]; p.arms.R = [R0, [19, 21], [20, 16]]; p.face = { mouth: 'shout', dx: 1 }; p.flare = 2;
-  } else if (act === 'catch') { p.arms.L = [L0, [3, 15], [3, 10]]; p.arms.R = [R0, [18, 15], [18, 10]]; p.face.mouth = 'shout'; p.legL = [-1, 0]; p.legR = [1, 0]; }
+  } else if (act === 'lift') { const s = q % 2; p.arms.L = [L0, [1, 13], [2, 1 + s]]; p.arms.R = [R0, [21, 13], [20, 2 - s]]; p.face = { mouth: 'shout' }; p.legL = [-1, s ? -1 : 0]; p.legR = [1, s ? 0 : -1]; }   // 머리 위로 든다
+  else if (act === 'catch') { p.arms.L = [L0, [3, 15], [3, 10]]; p.arms.R = [R0, [18, 15], [18, 10]]; p.face.mouth = 'shout'; p.legL = [-1, 0]; p.legR = [1, 0]; }
   else if (act === 'held') { const s = q % 4; p.arms.L = [L0, [3, 16], [2 + (s % 2), 12]]; p.arms.R = [R0, [19, 16], [20 - (s % 2), 12]]; p.legL = [s % 2 ? -1 : 0, s % 2 ? 0 : -1]; p.legR = [s % 2 ? 0 : 1, s % 2 ? -1 : 0]; p.face = { eyes: 'wide', mouth: 'shout' }; p.late = []; }
   else if (act === 'jump') { carry(); p.legL = [-2, -1]; p.legR = [2, -1]; p.face = { mouth: 'shout' }; if (inst === 'none') { p.arms.L = HORNS('L', 0); p.arms.R = HORNS('R', 0); p.late.push(['horns', 1, 12], ['horns', 21, 12]); } p.flare = 2; }
   else if (act === 'play') {

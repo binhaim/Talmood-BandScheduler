@@ -397,7 +397,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./whiteboard.css?v=20261223">
-<link rel="stylesheet" href="./play.css?v=20261231">
+<link rel="stylesheet" href="./play.css?v=2026123101">
 </head>
 <body>
 <header><div class="hbar" id="hbar"></div></header>
@@ -978,7 +978,7 @@ const wErr=e=>{
    게스트는 b/<열쇠>/를 읽지 못한다. 부원의 화면이 누가 있고 지금 동방에 누가 있는지, 놀이터에서 무엇이 바뀌었는지를 이름과 제목 없이 open/에 적는다.
    같은 update에서 b/<열쇠>/open에 때를 찍어야 규칙이 받아 준다. 열쇠를 모르면 그 자리를 짚을 수 없다. gate는 지금 쓰는 열쇠이고 아무도 읽지 못한다 */
 let Guest=null,guestLoading=null,openTimer=0,openLast='',openMirror=null,guestSeats=null,guestSkew=0,guestTimer=0;
-const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=20261231').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
+const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=2026123101').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
 const openPost=up=>FB.post(TOP(),{gate:KEY,[`b/${KEY}/open`]:FB.stamp(),...Object.fromEntries(Object.entries(up).map(([p,v])=>['open/'+p,v]))});
 const guestsNow=()=>Guest&&guestSeats?Guest.visitors(guestSeats,Date.now()+guestSkew):{};
 /* 놀이터에서 저장한 것(at/…, looks/…)을 밖에도 적는다 */
@@ -1007,7 +1007,7 @@ async function guestLink(){
 }
 const guestBest=()=>{try{return JSON.parse(playPref('best')||'{}')||{};}catch{return {};}},GUEST_SEND={show:v=>Visit.cue(v),hit:v=>Visit.rap(v)};
 function guestStage(el){
-  visiting??=Promise.all([import('./play-ui.js?v=20261231'),loadGuest()]).then(([ui])=>{
+  visiting??=Promise.all([import('./play-ui.js?v=2026123101'),loadGuest()]).then(([ui])=>{
     Play=ui.createStage({guest:true,touch:coarse,send:(path,text)=>(GUEST_SEND[path.split('/')[0]]||Visit.move)(text),say(){},redraw(){},away(){},pref:playPref,nameOf:()=>'',club:now=>Guest.clubAt(Visit.club,now,k=>k)});
     const show=o=>{Visit.club=o.club;Visit.play=o;if(!Play.root)return;Play.update({...o,names:Object.fromEntries(Object.keys(o.who).map(mid=>[mid,''])),parts:Object.fromEntries(Object.entries(o.who).map(([mid,k])=>[mid,CLUB_PART[k]||'']))});if(o.note!=='wait'||Object.keys(o.who).length)Play.bug.feed({now:o.bug.now?{w:o.bug.now,m:'member'}:null,n:{[o.me]:Number(playPref('bugs'))||0}},o.crush);};
     Play.bug.save=up=>Visit.squash(up.now.w).then(()=>playPref('bugs',String((Number(playPref('bugs'))||0)+1)));
@@ -2835,7 +2835,7 @@ function syncPlay(){
   const el=$('playBox');if(!el){closePlay();return;}
   if(GUEST){guestStage(el);return;}
   if(!fbReady)return;
-  if(!PlayUI){playLoading??=import('./play-ui.js?v=20261231').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
+  if(!PlayUI){playLoading??=import('./play-ui.js?v=2026123101').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
   Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>{FB.send(R('play/'+path),text).catch(playErr);openPlay({[path]:text});},say:(mid,text)=>FB.set(R('play/say/'+mid),text?{text,ts:Date.now()}:null).catch(wErr),
     pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub});
   const first=!playOff.length;
@@ -2880,7 +2880,7 @@ function playClub(now){
 }
 function closePlay(){if(Play?.root)Play.unmount();playOff.forEach(f=>f());playOff=[];}
 /* 꾸미기, 만들기, 게임 창. 안쪽은 play-make.js와 play-game.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
-const PLAY_LOAD={make:()=>import('./play-make.js?v=20261231').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=20261231').then(m=>m.createGame(GUEST?guestDesk:playDesk))},playTools={},playWait={};
+const PLAY_LOAD={make:()=>import('./play-make.js?v=2026123101').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=2026123101').then(m=>m.createGame(GUEST?guestDesk:playDesk))},playTools={},playWait={};
 const playKind=()=>state.playBox?.view==='game'?'game':'make',playTool=()=>playTools[playKind()];
 const playDesk={me:playMe,part:mid=>CLUB_PART[state.members[mid]?.part]||'',nameOf:mid=>state.members[mid]?memberName(mid):'',get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
   title(t,back){$('plBoxT').textContent=t;$('plBack').hidden=!back;},close:closePlayBox,needMe(){const mid=playMe();playTool()?.unmount();state.playBox=null;if(!mid)state.playPick=true;again();if(mid)openPlayEdit();}};

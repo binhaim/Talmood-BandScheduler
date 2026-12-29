@@ -118,16 +118,36 @@ export function paced(send, gap = HIT_MS) {
   return value => { last = value; if (timer) return; const left = at + gap - performance.now(); if (left > 0) timer = setTimeout(go, left); else go(); };
 }
 
-/* 무대에서 뛰어내리기. 밑에 사람이 있으면 받아서 머리 위로 옮겨 준다 */
-export const DIVE = { fly: 820, lie: 700, surf: 3200, y: FLOOR.floor + 30, high: 46, up: 30, near: [54, 34] };
-export const diveSpot = x => spot(x, DIVE.y);
-export const catches = (to, people) => people.filter(p => Math.abs(p.x - to.x) <= DIVE.near[0] && Math.abs(p.y - to.y) <= DIVE.near[1]);
-export const diveLength = surf => DIVE.fly + (surf ? DIVE.surf : DIVE.lie);
-/* 뛰어내린 지 ms 뒤의 자리. up은 바닥에서 뜬 높이, flat이면 몸이 누워 있다 */
+/* 무대에서 뛰어내리기. 밑에 있던 사람들이 달려와 손을 들어 받고, 머리 위로 객석 뒤쪽까지 옮긴 다음 내려놓는다. 받아 줄 사람이 모자라면 무대 바로 밑에 엎어진다.
+   받았는지는 뛴 사람의 화면이 정하고, 보내는 자리의 세로(y인지 flop인지)로 알린다. 화면마다 따로 세면 한쪽에서는 떠 있고 한쪽에서는 엎어져 있다 */
+export const DIVE = { fly: 720, lie: 700, surf: 3300, down: 340, y: 202, flop: 190, end: 262, drift: 92, high: 24, up: 27, reach: [130, 100], near: [34, 26], home: 105 };
+/* 받는 사람이 서는 자리. 앞의 둘은 얼굴이 보이고, 나머지는 몸 뒤와 양 끝에서 든다 */
+const CREW = [[-12, 6], [12, 7], [-25, 1], [25, 0], [0, -5]];
+export const diveSpot = (x, surf = true) => spot(keepIn(x, [ROOMS.stage.x + 40, ROOMS.stage.x + ROOMS.stage.w - 40]), surf ? DIVE.y : DIVE.flop);   // 받는 사람들이 벽에 묻히지 않게
+/* 옮겨 가는 쪽은 뛰어든 자리로만 정해서 화면마다 같다. 구석에서는 가운데로 */
+export const surfWay = x => (Math.abs(x - MID) > 70 ? (x < MID ? 1 : -1) : Math.round(x) % 2 ? 1 : -1);
+export const surfEnd = to => spot(to.x + surfWay(to.x) * DIVE.drift, DIVE.end);
+export const diveLength = surf => DIVE.fly + (surf ? DIVE.surf + DIVE.down : DIVE.lie);
+/* 가까운 사람부터 다섯까지. 모자가 높은 사람은 몸을 가리지 않게 뒤와 끝에 서고, 서로 엇갈려 뛰지 않게 왼쪽 사람이 왼쪽을 맡는다. 둘은 있어야 받는다. → [{o, slot}] */
+export function crewFor(to, people, least = 2) {
+  const far = p => Math.hypot((p.x - to.x) / DIVE.reach[0], (p.y - to.y) / DIVE.reach[1]), l = people.filter(p => far(p) <= 1).sort((a, b) => far(a) - far(b)).slice(0, CREW.length).sort((a, b) => (a.tall || 0) - (b.tall || 0)), slots = CREW.slice(0, l.length);
+  const pair = (l, slots) => { l.sort((a, b) => a.x - b.x); slots.sort((a, b) => a[0] - b[0]); return l.map((o, i) => ({ o, slot: slots[i] })); }; return l.length < least ? [] : [...pair(l.slice(0, 2), slots.slice(0, 2)), ...pair(l.slice(2), slots.slice(2))];
+}
+/* 내린 자리에 누가 서 있으면 옆으로 비켜 선다. 뛴 사람의 화면에서만 정해서 보낸다 */
+export const landSpot = (end, others) => [0, 12, -12, 24, -24, 36, -36].map(n => spot(end.x + n, end.y)).find(p => !others.some(o => Math.abs(o.x - p.x) < 20 && o.y - p.y > -12 && o.y - p.y < 30)) || end;
+/* 뛰어내린 지 ms 뒤의 자리. up은 바닥에서 뜬 높이, flat이면 몸이 누워 있다. tag는 이름표가 발밑(0)에서 몸 위(1)로 올라간 만큼 */
 export function diveAt(d, ms) {
-  if (ms < DIVE.fly) { const t = ms / DIVE.fly; return { x: d.from.x + (d.to.x - d.from.x) * t, y: d.from.y + (d.to.y - d.from.y) * t, up: DIVE.high * 4 * t * (1 - t) + (d.surf ? DIVE.up * t : 0), flat: t > 0.16 }; }
-  if (!d.surf) return { x: d.to.x, y: d.to.y, up: 0, flat: true };
-  const t = (ms - DIVE.fly) / DIVE.surf; return { x: d.to.x + Math.sin(t * Math.PI * 2) * 26, y: d.to.y, up: t > 0.93 ? DIVE.up * (1 - t) / 0.07 : DIVE.up + Math.round(Math.sin(ms / 95) * 1.5), flat: t < 0.95 };
+  if (ms < DIVE.fly) { const t = Math.max(0, ms / DIVE.fly); return { x: d.from.x + (d.to.x - d.from.x) * t, y: d.from.y + (d.to.y - d.from.y) * t, up: DIVE.high * 4 * t * (1 - t) + (d.surf ? DIVE.up * t : 0), flat: t > 0.34, act: t > 0.34 ? 'catch' : t > 0.14 ? 'slam' : 'jump', tag: d.surf ? ease((t - 0.2) / 0.7) : 0 }; }
+  if (!d.surf) return { x: d.to.x, y: d.to.y, up: 0, flat: true, act: 'catch', tag: 0 };
+  const end = surfEnd(d.to), k = ease((ms - DIVE.fly) / DIVE.surf), left = (ms - DIVE.fly - DIVE.surf) / DIVE.down, flat = left < 0.8;   // 누운 채로 내려오다가 바닥 가까이에서 선다
+  return { x: d.to.x + (end.x - d.to.x) * k, y: d.to.y + (end.y - d.to.y) * k, up: left < 0 ? DIVE.up + Math.round(Math.sin(ms / 130) * 1.4) : DIVE.up * Math.max(0, 1 - left ** 2), flat, act: flat ? 'catch' : 'jump', held: true, tag: 1 - ease(left) };
+}
+/* 받는 사람의 자리. home에서 달려와 손을 들고 따라 걷다가, 내려놓을 자리를 벌려 주고 제자리로 돌아간다. 다 돌아가면 null */
+export function carryAt(d, slot, home, ms) {
+  const wide = 1 + 0.8 * Math.min(1, Math.max(0, (ms - DIVE.fly - DIVE.surf) / DIVE.down)), under = p => ({ x: p.x + slot[0] * wide, y: p.y + slot[1] }), walk = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dir: b.x < a.x ? 'l' : 'r' }), done = DIVE.fly + DIVE.surf + DIVE.down;
+  if (ms < DIVE.fly) { const t = Math.max(0, ms / DIVE.fly / 0.86); return t < 1 ? { ...walk(home, under(d.to), t), act: 'walk' } : { ...under(d.to), dir: slot[0] < 0 ? 'r' : 'l', act: 'lift' }; }
+  if (ms < done) return { ...under(diveAt(d, ms)), dir: surfWay(d.to.x) < 0 ? 'l' : 'r', act: 'lift' };
+  const from = under(surfEnd(d.to)), t = (ms - done) / Math.max(1, Math.hypot(from.x - home.x, from.y - home.y) / DIVE.home * 1000); return t < 1 ? { ...walk(from, home, t), act: 'walk' } : null;
 }
 
 /* 슬램: 보는 쪽으로 몸을 던진다. 앞에 있던 사람은 튕겨 나간다 */
