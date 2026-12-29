@@ -383,7 +383,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./whiteboard.css?v=20261223">
-<link rel="stylesheet" href="./play.css?v=20261229">
+<link rel="stylesheet" href="./play.css?v=20261230">
 </head>
 <body>
 <header><div class="hbar" id="hbar"></div></header>
@@ -2775,7 +2775,7 @@ function viewPlay(){
 function syncPlay(){
   const el=$('play');if(!el){closePlay();return;}
   if(!fbReady)return;
-  if(!PlayUI){playLoading??=import('./play-ui.js?v=20261229').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('play');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
+  if(!PlayUI){playLoading??=import('./play-ui.js?v=20261230').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('play');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
   Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>FB.send(R('play/'+path),text).catch(playErr),say:(mid,text)=>FB.set(R('play/say/'+mid),text?{text,ts:Date.now()}:null).catch(wErr),
     pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub});
   if(!playOff.length)playOff=PLAY_PARTS.map(k=>FB.onValue(R('play/'+k),s=>{state.play[k]=s.val()||{};state.play.came[k]=true;feedPlay(k);},e=>{console.error('play read failed',e);state.play.came[k]=true;feedPlay(k);}));
@@ -2809,7 +2809,7 @@ function playClub(now){
 }
 function closePlay(){if(Play?.root)Play.unmount();playOff.forEach(f=>f());playOff=[];}
 /* 꾸미기, 만들기, 게임 창. 안쪽은 play-make.js와 play-game.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
-const PLAY_LOAD={make:()=>import('./play-make.js?v=20261229').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=20261229').then(m=>m.createGame(playDesk))},playTools={},playWait={};
+const PLAY_LOAD={make:()=>import('./play-make.js?v=20261230').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=20261230').then(m=>m.createGame(playDesk))},playTools={},playWait={};
 const playKind=()=>state.playBox?.view==='game'?'game':'make',playTool=()=>playTools[playKind()];
 const playDesk={me:playMe,part:mid=>({d:'drum',g:'guitar',b:'bass',k:'keys',v:'mic'}[state.members[mid]?.part]||''),nameOf:mid=>state.members[mid]?memberName(mid):'',get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
   title(t,back){$('plBoxT').textContent=t;$('plBack').hidden=!back;},close:closePlayBox,needMe(){const mid=playMe();playTool()?.unmount();state.playBox=null;if(!mid)state.playPick=true;again();if(mid)openPlayEdit();}};

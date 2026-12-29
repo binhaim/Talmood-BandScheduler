@@ -425,7 +425,7 @@ export const drain = art => ({ ...art, data: art.data.map(v => { if (v < 0) retu
 
 /* ---------------- 방 ----------------
    공연장은 흑백이다. 색은 캐릭터에만 있다. 방 좌표 그대로 그리고, 화면이 넓으면 벽과 바닥이 옆으로 이어진다 */
-export const ROOM = { w: 960, h: 760, ox: 280, oy: 260 };
+export const ROOM = { w: 960, h: 760, ox: 280, oy: 260 }, LED = { y: 142, h: 15, base: 13 };   // LED는 무대 턱의 전광판. 글자는 열한 줄이라 위에 두 줄을 비우고 앉힌다. 아래에는 g나 y의 꼬리가 들어간다
 const LOGO = {
   T: ['##########', '##########', '#...##...#', '....##....', '....##....', '....##....', '....##....', '....##....', '....##....', '....##....', '....##....', '.....#....', '.....#....'],
   A: ['....##....', '....##....', '...####...', '...#..#...', '..##..##..', '..##..##..', '..#....#..', '.########.', '.########.', '.##....##.', '##......##', '#........#', '#........#'],
@@ -452,10 +452,10 @@ export function drawRoom() {
   const p = paper(ROOM.w, ROOM.h, ROOM.ox, ROOM.oy), L = -ROOM.ox, T = -ROOM.oy, { w } = ROOM;
   p.rect(L, T, w, ROOM.h, '#c9c9c9');
   for (let y = T; y < 100; y += 8) { p.rect(L, y, w, 1, '#bdbdbd'); for (let x = L + ((y - T) / 8 % 2 ? 9 : 0); x < L + w; x += 18) p.rect(x, y, 1, 8, '#bdbdbd'); }                      // 벽돌
-  p.rect(L, 97, w, 3, '#8f8f8f'); p.rect(L, 100, w, 42, '#b0b0b0');                                                                                                                       // 무대 바닥
-  for (let y = 100, i = 0; y < 142; y += 7, i++) { p.rect(L, y, w, 1, '#a3a3a3'); for (let x = L + i * 37 % 61; x < L + w; x += 61) p.rect(x, y, 1, 7, '#a3a3a3'); }
-  p.rect(L, 142, w, 2, '#f4f4f4'); p.rect(L, 144, w, 12, '#1c1c1c');                                                              // 무대 턱은 전광판이다 
-  p.rect(L, 156, w, ROOM.h, '#e4e4e4'); for (let y = 156, r = 0; y < ROOM.h; y += 9, r++) for (let x = L + (r % 2) * 18; x < L + w; x += 36) p.rect(x, y, 18, 9, '#dadada'); p.rect(L, 156, w, 2, '#c4c4c4');
+  p.rect(L, 97, w, 3, '#8f8f8f'); p.rect(L, 100, w, 40, '#b0b0b0');                                                                                                                       // 무대 바닥
+  for (let y = 100, i = 0; y < 140; y += 7, i++) { p.rect(L, y, w, 1, '#a3a3a3'); for (let x = L + i * 37 % 61; x < L + w; x += 61) p.rect(x, y, 1, 7, '#a3a3a3'); }
+  p.rect(L, LED.y - 2, w, 2, '#f4f4f4'); p.rect(L, LED.y, w, LED.h, '#1c1c1c');                                                   // 무대 턱은 전광판이다
+  p.rect(L, 157, w, ROOM.h, '#e4e4e4'); for (let y = 157, r = 0; y < ROOM.h; y += 9, r++) for (let x = L + (r % 2) * 18; x < L + w; x += 36) p.rect(x, y, 18, 9, '#dadada'); p.rect(L, 157, w, 2, '#c4c4c4');
   for (const [x, y] of [[36, 57], [69, 57], [301, 57], [334, 57]]) amp(p, x, y);
   for (const [x, y, n] of [[100, 104, 30], [270, 105, 32]]) for (let i = 0; i < n; i++) p.rect(x + i, y + Math.round(Math.sin(i / 4) * 2), 2, 1, '#6a6a6a');                                 // 케이블
   p.rect(136, 17, 1, 8, '#6f6f6f'); p.rect(263, 17, 1, 8, '#6f6f6f'); p.rect(146, 24, 108, 1, '#111111');                                                                                  // 현수막
@@ -464,7 +464,7 @@ export function drawRoom() {
   POSTERS.forEach((m, i) => { const x = [109, 273][i]; p.rect(x, 62, 18, 25, '#f3f3f3'); p.rect(x, 62, 18, 1, '#ffffff'); p.rect(x + 1, 87, 18, 1, '#aeaeae'); p.map(x + 5, 68, m, '#2a2a2a'); });
   p.rect(L, 5, w, 1, '#8a8a8a'); p.rect(L, 14, w, 1, '#8a8a8a'); for (let x = L, i = 0; x < L + w; x += 9, i++) for (let k = 0; k < 9; k++) p.rect(x + k, i % 2 ? 6 + k : 13 - k, 1, 1, '#8a8a8a');   // 조명 틀
   for (const x of LAMPS) { p.rect(x - 1, 15, 2, 3, '#555555'); p.rect(x - 5, 18, 10, 8, '#262626'); p.rect(x - 4, 26, 8, 2, '#f7f7f7'); }
-  for (const [from, to] of [[L, -16], [416, L + w]]) { p.rect(from, T, to - from, 156 - T, '#4a4a4a'); for (let x = from; x < to; x += 9) { p.rect(x, T, 3, 156 - T, '#414141'); if (x + 5 < to) p.rect(x + 5, T, 1, 156 - T, '#565656'); } p.rect(from, 154, to - from, 2, '#2d2d2d'); }   // 옆 커튼
+  for (const [from, to] of [[L, -16], [416, L + w]]) { p.rect(from, T, to - from, 157 - T, '#4a4a4a'); for (let x = from; x < to; x += 9) { p.rect(x, T, 3, 157 - T, '#414141'); if (x + 5 < to) p.rect(x + 5, T, 1, 157 - T, '#565656'); } p.rect(from, 155, to - from, 2, '#2d2d2d'); }   // 옆 커튼
   return p;
 }
 const LAMPS = [28, 92, 156, 244, 308, 372];
@@ -472,14 +472,14 @@ const LAMPS = [28, 92, 156, 244, 308, 372];
 export const LIGHTS = ['#ffffff', '#ff4470', '#35b8ff', '#ffc933', '#57e08a'];                                     // 다섯 파트가 거의 다 모이면 흰 조명에 색이 들어온다
 export function drawLights(odd, color = LIGHTS[0]) {
   const p = paper(ROOM.w, ROOM.h, ROOM.ox, ROOM.oy);
-  LAMPS.forEach((x, i) => { if (i % 2 !== odd) return; const to = 200 + (x - 200) * 0.45; for (let y = 28; y < 142; y++) { const t = (y - 28) / 114, c = x + (to - x) * t, r = 4 + t * 24; p.rect(Math.round(c - r), y, Math.round(r * 2), 1, color); } });
+  LAMPS.forEach((x, i) => { if (i % 2 !== odd) return; const to = 200 + (x - 200) * 0.45; for (let y = 28; y < 140; y++) { const t = (y - 28) / 112, c = x + (to - x) * t, r = 4 + t * 24; p.rect(Math.round(c - r), y, Math.round(r * 2), 1, color); } });
   return p;
 }
 /* 사람보다 앞이나 뒤에 놓이는 것. y는 바닥에 닿는 자리다 */
 export function drawProps() {
   const wedge = () => { const p = paper(26, 13); for (let y = 0; y < 12; y++) { const cut = Math.max(0, 5 - y); p.rect(cut, y, 26 - cut * 2, 1, '#1f1f1f'); } p.rect(5, 3, 16, 6, '#5d5d5d'); for (let y = 0; y < 6; y++) for (let x = y % 2; x < 16; x += 2) p.rect(5 + x, 3 + y, 1, 1, '#454545'); p.rect(0, 12, 26, 1, '#111111'); return p; };
   const tower = () => { const p = paper(32, 96); p.rect(0, 0, 32, 96, '#1f1f1f'); for (const y of [3, 34, 65]) { p.rect(2, y, 28, 28, '#383838'); for (let b = 0; b < 28; b++) for (let a = 0; a < 28; a++) { const d = Math.hypot(a - 13.5, b - 13.5); if (d < 12) p.rect(2 + a, y + b, 1, 1, d < 4 ? '#8d8d8d' : d < 10 ? '#565656' : '#c9c9c9'); } } return p; };
-  return [{ x: 104, y: 141.5, art: wedge() }, { x: 200, y: 141.5, art: wedge() }, { x: 296, y: 141.5, art: wedge() }, { x: -4, y: 154, art: tower() }, { x: 404, y: 154, art: tower() }];
+  return [{ x: 104, y: 139.5, art: wedge() }, { x: 200, y: 139.5, art: wedge() }, { x: 296, y: 139.5, art: wedge() }, { x: -4, y: 155, art: tower() }, { x: 404, y: 155, art: tower() }];
 }
 export function drawClock(text) { const p = paper(27, 11); p.rect(0, 0, 27, 11, '#161616'); let x = 4; for (const ch of text) { const m = NUMBER[ch]; if (!m) continue; p.map(x, 3, m, '#ffffff'); x += m[0].length + 1; } return p; }
 export const CLOCK = { x: 331, y: 40 }, CAT_AT = { x: 45, y: 49 };

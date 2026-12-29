@@ -179,6 +179,11 @@ test('동방에서 혼자 연습하면 박마다 메트로놈이 울린다', () 
   const count = crew => { const band = Sound.createBand(() => ctx); band.setSong(Sound.normalizeSong(Sound.SONGS[0].score)); band.setCrew(crew); n = 0; band.render(0, 32, 0); return n; }, solo = count({ guitar: 1 }); assert.ok(solo > 0); assert.equal(count({ guitar: 1, tick: 1 }) - solo, 8); assert.equal(count({}), 0);
 });
 
+/* 글자는 기준선 위로 열한 줄이고, g와 y의 꼬리는 아래로 두 줄까지 내려온다 */
+test('무대 턱의 전광판은 글자가 잘리지 않고 위아래로 자리가 남는다', () => {
+  const room = Art.drawRoom(), row = y => room.data[(y + room.oy) * room.w + 200 + room.ox], { y, h, base } = Art.LED; assert.ok(base - 11 >= 2, '흰 모서리와 붙지 않는다'); assert.ok(h - base >= 2, '꼬리가 들어간다');
+  for (let i = 0; i < h; i++) assert.equal(row(y + i), 0x1c1c1c, `전광판 ${i}번째 줄`); assert.equal(row(y - 1), 0xf4f4f4); assert.notEqual(row(y + h), 0x1c1c1c);
+});
 test('놀이터의 파일은 같은 판끼리 불러오고, 배포와 미리보기에 빠짐없이 들어간다', () => {
   const files = readdirSync(new URL('../', import.meta.url)).filter(f => /^play[-.].*\.?(js|css)$/.test(f)), deploy = read('.github/workflows/deploy-pages.yml'), preview = read('tests/preview-server.mjs'), check = JSON.parse(read('package.json')).scripts.check; assert.equal(files.length, 7);
   const versions = new Set([read('index.html'), ...files.map(read)].flatMap(s => [...s.matchAll(/play(?:-\w+)?\.(?:js|css)\?v=(\d+)/g)].map(m => m[1]))); assert.equal(versions.size, 1, [...versions].join(', '));

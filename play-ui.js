@@ -1,8 +1,8 @@
 // 놀이터의 무대. 캐릭터와 소품은 캔버스에 도트로 그리고, 이름과 말풍선은 그 위에 글자로 얹는다.
 // 저장은 하지 않는다. 바뀐 것은 cb로 알리고, 데이터베이스와 주고받는 일은 index.html이 한다.
-import * as Art from './play-art.js?v=20261229';
-import * as Core from './play-core.js?v=20261229';
-import * as Sound from './play-sound.js?v=20261229';
+import * as Art from './play-art.js?v=20261230';
+import * as Core from './play-core.js?v=20261230';
+import * as Sound from './play-sound.js?v=20261230';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
@@ -264,12 +264,12 @@ export function createStage(cb) {
   /* 무대 턱의 전광판: 글을 한 칸씩 흘린다 */
   function ticker(now) {
     const text = [full ? '★ 밴드 완성! ★' : '', led.say].filter(Boolean).join('     ') || 'TALMOOD'; if (text !== led.text) { led.text = text; led.strip = null; }
-    led.strip ||= lettering(wide(text) + 46, 12, x => { x.fillStyle = '#fff'; x.fillText(text, 0, 10); });
-    const w = led.strip.width, from = still() ? 0 : Math.floor(now / 65) % w, left = Math.floor(cam.x) - 2, right = cam.x + W / s; for (let x = Math.floor((left + from) / w) * w - from; x < right; x += w) paint(led.strip, x, 144);
+    led.strip ||= lettering(wide(text) + 46, Art.LED.h, x => { x.fillStyle = '#fff'; x.fillText(text, 0, Art.LED.base); });
+    const w = led.strip.width, from = still() ? 0 : Math.floor(now / 65) % w, left = Math.floor(cam.x) - 2, right = cam.x + W / s; for (let x = Math.floor((left + from) / w) * w - from; x < right; x += w) paint(led.strip, x, Art.LED.y);
   }
   function effects(now) {
     if (!fx) return; const ms = now - fx.at, len = Core.FX[fx.kind];
-    if (fx.kind === 'fire') for (const jet of [52, 148, 252, 348]) for (let i = 0; i < 48; i++) { const life = 380 + i * 37 % 260, born = Math.floor((ms - i * 9) / life) * life + i * 9, t = (ms - born) / life; if (ms < i * 9 || born > len - 620) continue; speck(jet + Math.sin(i * 2.4 + t * 5) * (2 + t * 10), 141 - t * (56 + i % 19), t < 0.55 ? 3 : 2, t < 0.55 ? 3 : 2, t < 0.18 ? '#fff6d6' : t < 0.42 ? '#ffd23f' : t < 0.7 ? '#ff7a1a' : '#d8321f'); }
+    if (fx.kind === 'fire') for (const jet of [52, 148, 252, 348]) for (let i = 0; i < 48; i++) { const life = 380 + i * 37 % 260, born = Math.floor((ms - i * 9) / life) * life + i * 9, t = (ms - born) / life; if (ms < i * 9 || born > len - 620) continue; speck(jet + Math.sin(i * 2.4 + t * 5) * (2 + t * 10), 139 - t * (56 + i % 19), t < 0.55 ? 3 : 2, t < 0.55 ? 3 : 2, t < 0.18 ? '#fff6d6' : t < 0.42 ? '#ffd23f' : t < 0.7 ? '#ff7a1a' : '#d8321f'); }
     if (fx.kind === 'paper') { const colors = ['#ff4470', '#35b8ff', '#ffc933', '#57e08a', '#a56bff', '#ff8a3d', '#ffffff']; for (let i = 0; i < 130; i++) { const fall = 46 + i * 53 % 34, y = Math.min(-16 - i * 71 % 90 + ms / 1000 * fall * 1.7, 150 + i * 29 % 84), rest = y >= 150 + i * 29 % 84; speck((i * 97.3) % 430 - 15 + (rest ? 0 : Math.sin(ms / 260 + i) * 5), y, rest || Math.floor(ms / 120 + i) % 2 ? 3 : 1, 2, colors[i % 7]); } }
     if (fx.kind === 'smoke') { ctx.globalAlpha = 0.62 * Math.min(1, ms / 700, (len - ms) / 1500); for (let i = 0; i < 74; i++) { const side = i % 2 ? 1 : -1, t = Math.min(1, ms / (2100 + i * 41 % 1500)), puff = art.puffs[i % 3], x = 200 + side * 196 - side * t * (30 + i * 67 % 330); paint(puff, Math.round(x - puff.width / 2 + Math.sin(ms / 700 + i) * 3), Math.round(112 + i * 31 % 40 - puff.height / 2 - t * 5)); } ctx.globalAlpha = 1; }
   }
