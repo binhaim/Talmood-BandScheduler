@@ -84,7 +84,8 @@ export function createBand(make = () => new (globalThis.AudioContext || globalTh
   let ctx = null, bus = null, amp = null, out = null, gut = null, doors = {}, noise = null, timer = 0, next = 0, alone = false, song = normalizeSong(SONGS[0].score), key = song.key, scene = null, crew = {}, on = false, held = null;
   function open() {
     if (ctx) return; ctx = make(); ctx.onstatechange = () => { if (ctx.state === 'running') { held?.(); held = null; } };
-    const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 5; bus = ctx.createGain(); bus.gain.value = 0.5; bus.connect(squash); squash.connect(ctx.destination);
+    const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 5; bus = ctx.createGain(); bus.gain.value = 0.5; bus.connect(squash);
+    const half = ctx.createGain(), safe = ctx.createWaveShaper(); half.gain.value = 0.5; safe.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 512 - 2, a = Math.abs(x); return a < 0.75 ? x : Math.sign(x) * (0.75 + 0.25 * Math.tanh((a - 0.75) * 4)); }); squash.connect(half); half.connect(safe); safe.connect(ctx.destination);   // 킥과 크래시가 겹치는 순간에도 1을 넘지 않는다. 넘으면 찢어진다
     const drive = ctx.createWaveShaper(), box = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), level = ctx.createGain(); drive.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 511.5 - 1) * 5)); box.type = 'lowpass'; box.frequency.value = 2900; low.type = 'highpass'; low.frequency.value = 90; level.gain.value = 0.3;
     amp = ctx.createGain(); amp.connect(drive); drive.connect(low); low.connect(box); box.connect(level); level.connect(bus);   // 기타 앰프: 모든 줄이 한 앰프에서 일그러진다
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); let r = 1; for (let i = 0; i < d.length; i++) { r = Math.imul(r, 48271) % 2147483647; d[i] = r / 1073741823.5 - 1; if (d[i] < -1) d[i] += 2; } fresh();
@@ -97,7 +98,11 @@ export function createBand(make = () => new (globalThis.AudioContext || globalTh
   const tone = (type, f, at, len, vol, to = out, a = 0.004) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + a); g.gain.setValueAtTime(vol, Math.max(at + a, at + len - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g); g.connect(to); o.start(at); o.stop(at + len + 0.02); return { o, g }; };
   const hiss = (at, len, vol, type, f, q = 0.8) => { const s = ctx.createBufferSource(), g = ctx.createGain(), b = ctx.createBiquadFilter(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(b); b.connect(g); g.connect(out); s.start(at, (at * 7.3) % 0.5); s.stop(at + len + 0.02); };
   const VOICES = {
-    kick(at) { const { o, g } = tone('sine', 150, at, 0.17, 0.95); o.frequency.exponentialRampToValueAtTime(44, at + 0.09); g.gain.cancelScheduledValues(at + 0.005); g.gain.setValueAtTime(0.95, at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.17); },
+    /* 몸통은 낮아서 폰과 노트북의 작은 스피커에서는 거의 들리지 않는다. 북채가 닿는 소리와 가운데 소리를 얹어 어디서나 킥으로 들리게 한다 */
+    kick(at) {
+      const drop = (type, from, to, len, vol) => { const { o, g } = tone(type, from, at, len, vol, out, 0.002); o.frequency.exponentialRampToValueAtTime(to, at + len * 0.5); g.gain.cancelScheduledValues(at + 0.004); g.gain.setValueAtTime(vol, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + len); };
+      drop('sine', 170, 50, 0.2, 0.9); drop('triangle', 520, 130, 0.09, 0.8); hiss(at, 0.022, 0.65, 'bandpass', 2400, 0.7);
+    },
     snare(at) { hiss(at, 0.15, 0.55, 'highpass', 1500); const { o } = tone('triangle', 210, at, 0.09, 0.4); o.frequency.exponentialRampToValueAtTime(140, at + 0.08); },
     hat(at) { hiss(at, 0.04, 0.2, 'highpass', 7500); }, crash(at) { hiss(at, 1.1, 0.32, 'highpass', 4200); },
     fire(at) { hiss(at, 1.2, 0.5, 'lowpass', 900); hiss(at, 0.5, 0.3, 'bandpass', 2200); }, paper(at) { hiss(at, 0.12, 0.6, 'bandpass', 900); const { o } = tone('square', 320, at, 0.12, 0.12); o.frequency.exponentialRampToValueAtTime(1400, at + 0.1); }, smoke(at) { hiss(at, 1.6, 0.16, 'highpass', 3000); },

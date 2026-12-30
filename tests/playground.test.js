@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import * as Art from '../play-art.js';
 import * as Core from '../play-core.js';
 import * as Sound from '../play-sound.js';
-import { chartOf, formatBest, judge, LEVELS, parseBest, PARTS, percent, scoreOf } from '../play-game.js';
+import { chartOf, formatBest, judge, keyName, KEYS, laneOf, LEVELS, parseBest, parseKeys, PARTS, percent, scoreOf, swapKey } from '../play-game.js';
 import { dropNote, fold, noteStart, onto, putNote, region, settle, unfold } from '../play-make.js';
 import { INTRO_MAX, OLD, introText, tidy } from '../play-intro.js';
 import { sampleData } from './sample-data.mjs';
@@ -284,6 +284,14 @@ test('악보: 새 음은 덮은 자리의 옛 음을 자르고, 지우면 이음
   assert.equal(putNote('....', 1, 5, 2), '.5-.'); assert.equal(putNote('3---', 1, 5, 1), '35..'); assert.equal(putNote('..7-', 1, 5, 2), '.5-.'); assert.equal(dropNote('.5--', 1), '....'); assert.equal(noteStart('.5--', 3), 1); assert.equal(noteStart('....', 2), -1);
 });
 
+test('리듬 게임의 키를 바꾼다. 겹치면 두 칸이 서로 바꾸고, 못 읽는 것은 처음 키로 돌아간다', () => {
+  assert.deepEqual(KEYS.map(keyName), ['D', 'F', 'J', 'K']); assert.deepEqual(['Digit4', 'Numpad4', 'NumpadAdd', 'Semicolon', 'Space', 'ArrowUp', 'Backslash'].map(keyName), ['4', 'Num 4', 'Num +', ';', 'Space', '↑', '\\']);
+  for (const no of ['Escape', 'Tab', 'Enter', 'NumpadEnter', 'ShiftLeft', 'ControlLeft', 'MetaLeft', 'AltRight', 'CapsLock', 'Lang1', 'F5', 'Backspace', 'Delete', '', undefined, 'constructor', 'KeyDD', 'xKeyD']) assert.equal(keyName(no), '', String(no));
+  assert.deepEqual(swapKey(KEYS, 0, 'KeyA'), ['KeyA', 'KeyF', 'KeyJ', 'KeyK']); assert.deepEqual(swapKey(KEYS, 0, 'KeyK'), ['KeyK', 'KeyF', 'KeyJ', 'KeyD']); assert.deepEqual(swapKey(KEYS, 2, 'KeyJ'), KEYS); assert.deepEqual(KEYS, ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], '처음 키는 그대로다');
+  const own = ['KeyA', 'KeyS', 'Semicolon', 'Space']; assert.deepEqual(parseKeys(own.join(',')), own); for (const bad of [null, undefined, '', 5, 'KeyA', 'KeyA,KeyS,KeyD', 'KeyA,KeyA,KeyS,KeyD', 'KeyA,KeyS,KeyD,Escape', 'KeyA,KeyS,KeyD,KeyF,KeyG', 'a,b,c,d']) assert.deepEqual(parseKeys(bad), KEYS, String(bad));
+  assert.notEqual(parseKeys(''), KEYS, '돌려준 것을 고쳐도 처음 키는 그대로다'); const arrows = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight']; assert.deepEqual(own.map(k => laneOf(own, k)), [0, 1, 2, 3]); assert.deepEqual(arrows.map(k => laneOf(own, k)), [0, 1, 2, 3], '방향키는 그대로 된다'); assert.equal(laneOf(own, 'KeyD'), -1);
+  assert.deepEqual(arrows.map(k => laneOf(['ArrowDown', 'KeyS', 'KeyD', 'KeyF'], k)), [-1, 0, -1, -1], '방향키를 고른 사람에게는 고른 대로만 듣는다');
+});
 test('리듬 게임: 어느 곡 어느 파트든 열 단계가 차례로 어려워지고, 손으로 칠 수 있는 악보다', () => {
   assert.equal(LEVELS.length, 10); assert.equal(new Set(LEVELS.map(l => l.name)).size, 10); LEVELS.slice(1).forEach((l, i) => { const was = LEVELS[i]; assert.ok(l.rate > was.rate && l.fall < was.fall && l.great < was.great && l.good < was.good && l.speed >= was.speed && l.gap <= was.gap, l.name); });
   for (const { name, score } of Sound.SONGS) for (const [part] of PARTS) { let before = 0; for (const { no, rate } of LEVELS) {

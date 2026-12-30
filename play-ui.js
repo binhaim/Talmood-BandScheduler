@@ -1,9 +1,9 @@
 // 놀이터의 무대. 캐릭터와 소품은 캔버스에 도트로 그리고, 이름과 말풍선은 그 위에 글자로 얹는다.
 // 저장은 하지 않는다. 바뀐 것은 cb로 알리고, 데이터베이스와 주고받는 일은 index.html이 한다.
-import * as Art from './play-art.js?v=2026123106';
-import * as Core from './play-core.js?v=2026123106';
-import * as Sound from './play-sound.js?v=2026123106';
-import * as Bug from './play-bug.js?v=2026123106';
+import * as Art from './play-art.js?v=2026123107';
+import * as Core from './play-core.js?v=2026123107';
+import * as Sound from './play-sound.js?v=2026123107';
+import * as Bug from './play-bug.js?v=2026123107';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
