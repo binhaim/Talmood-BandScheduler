@@ -630,7 +630,7 @@ export function drawBoardRoom() {
   p.rect(-73, 56, 4, 6, '#f7f7f7'); p.rect(-72, 57, 2, 2, '#8a8a8a');                                                                                                                   // 스위치
   return p;
 }
-const PAPER = { butter: ['#ffe9a6', '#4a3600'], pink: ['#ffdcdc', '#5c1a1d'], mint: ['#cdf3d5', '#07401c'], lilac: ['#e7deff', '#3a1d73'] };   // 화이트보드 화면의 네 가지 종이와 글씨 색
+const PAPER = { butter: ['#ffe9a6', '#4a3600'], pink: ['#ffdcdc', '#5c1a1d'], mint: ['#cdf3d5', '#07401c'], lilac: ['#e7deff', '#3a1d73'] };   // 게시판 창의 네 가지 종이와 글씨 색
 /* 자석으로 붙인 쪽지 한 장. 글은 화면에서 쓴다 */
 export function drawNote2(color) {
   const { w, h } = BOARD_AT.note, p = paper(w, h), [face, ink] = PAPER[color] || PAPER.butter; p.rect(1, 2, w - 1, h - 2, '#cfcfcf'); p.rect(0, 1, w - 1, h - 2, face); p.rect(0, h - 2, w - 1, 1, mix(face, ink, 0.16));

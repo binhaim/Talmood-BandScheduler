@@ -55,29 +55,15 @@ function renderPost(post, index, imageCache, deleting) {
   </article>`;
 }
 
-/* 쓰는 칸과 목록은 탭과 창이 같이 쓴다. 창에서는 목록만 새로 그려야 쓰던 글이 끊기지 않아서 둘로 나눠 둔다 */
+/* 목록만 새로 그려야 쓰던 글이 끊기지 않아서 쓰는 칸과 둘로 나눠 둔다 */
 export const renderWhiteboardComposer = composer => (composer ? renderComposer(composer) : '');
 
-export function renderWhiteboardList({posts = [], loading = false, error = '', filter = 'all', expanded = false, deleting = null, imageCache = {}, loadMore = false} = {}) {
-  const filtered = filter === 'photo' ? posts.filter(post => post.hasImage) : posts;
-  const visible = expanded ? filtered : filtered.slice(0, 6);
-  return `<div class="wb-toolbar"><div class="wb-filter" role="group" aria-label="화이트보드 보기"><button type="button" data-act="wbfilter" data-filter="all" aria-pressed="${filter !== 'photo'}">모두</button><button type="button" data-act="wbfilter" data-filter="photo" aria-pressed="${filter === 'photo'}">사진만</button></div></div>
+export function renderWhiteboardList({posts = [], loading = false, error = '', filter = 'all', deleting = null, imageCache = {}, loadMore = false} = {}) {
+  const visible = filter === 'photo' ? posts.filter(post => post.hasImage) : posts;
+  return `<div class="wb-toolbar"><div class="wb-filter" role="group" aria-label="게시판 보기"><button type="button" data-act="wbfilter" data-filter="all" aria-pressed="${filter !== 'photo'}">모두</button><button type="button" data-act="wbfilter" data-filter="photo" aria-pressed="${filter === 'photo'}">사진만</button></div></div>
     ${error ? `<div class="wb-error" role="alert">${escape(error)} <button type="button" class="wb-text-button" data-act="wbretry">재시도</button></div>` : ''}
     ${loading && !posts.length ? '<div class="wb-empty wb-loading" role="status"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><p>불러오는 중…</p></div>' : visible.length ? `<div class="wb-grid">${visible.map((post, index) => renderPost(post, index, imageCache, deleting)).join('')}</div>` : error ? '' : `<div class="wb-empty"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><h3>${filter === 'photo' ? '사진이 없습니다.' : '게시물이 없습니다.'}</h3></div>`}
-    ${loadMore || filtered.length > visible.length ? '<div class="wb-more"><button type="button" class="btn ghost" data-act="wbmore">더 보기</button></div>' : ''}`;
-}
-
-export function renderWhiteboard(options = {}) {
-  return `<section class="wb-wall" aria-labelledby="wb-title">
-    <div class="wb-header">
-      <div><h2 id="wb-title">동방 화이트보드</h2></div>
-      <button type="button" class="btn wb-open" data-act="wbopen" aria-expanded="${!!options.composer}" aria-controls="wb-composer">글 남기기</button>
-    </div>
-    <div class="wb-board">
-      ${renderWhiteboardComposer(options.composer)}
-      ${renderWhiteboardList(options)}
-    </div>
-  </section>`;
+    ${loadMore ? '<div class="wb-more"><button type="button" class="btn ghost" data-act="wbmore">더 보기</button></div>' : ''}`;
 }
 
 export function renderWhiteboardPhoto(post, dataUrl) {

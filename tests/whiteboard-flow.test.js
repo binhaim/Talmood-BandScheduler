@@ -13,6 +13,8 @@ const image = () => ({
   width: 1, height: 1,
 });
 const post = (extra = {}) => ({ name: '민준', text: '반가워요!', color: 'butter', createdAt: 123, hasImage: false, ...extra });
+/* 게시판 창에 나오는 것 */
+const shown = app => { app.state.homeTab = 'play'; app.openBoardBox(); return app.viewBoardBox(); };
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -67,7 +69,7 @@ function appFixture({ posts = {}, images = {} } = {}) {
   vm.runInContext(`${source}\nFB=mockFirebase;WhiteboardCore=mockCore;WhiteboardUI=mockUI;
     render=mockRender;toast=mockToast;syncWhiteboardDraft=()=>{};
     globalThis.app={state,saveWhiteboardPost,deleteWhiteboardPost,subscribeWhiteboard,whiteboardPosts,
-      loadWhiteboardImage,viewWhiteboard,handleWhiteboardAction,wallPosts,wallPhoto,openWallPost,openBoardBox,closeBoardBox,
+      loadWhiteboardImage,handleWhiteboardAction,readHash,homeHash,goHomeTab,wallPosts,wallPhoto,openWallPost,openBoardBox,closeBoardBox,
       viewBoardBox,modalToken,layerDepth,escape,guest:on=>{GUEST=on;},stage:play=>{Play=play;}};`, context);
   const app = context.app;
   app.state.screen = 'landing';
@@ -249,8 +251,8 @@ test('subscriptions request bounded metadata, replace listeners, validate posts,
   assert.equal(app.whiteboardPosts()[0].createdAt, 23);
   app.failSubscription();
   assert.equal(app.whiteboardPosts().length, 24);
-  assert.equal(app.state.whiteboard.error, '화이트보드 접근 권한이 없습니다.');
-  assert.match(app.viewWhiteboard(), /반가워요!/);
+  assert.equal(app.state.whiteboard.error, '게시판을 볼 권한이 없습니다.');
+  assert.match(shown(app), /반가워요!/);
   app.state.whiteboard.limit = 48;
   app.subscribeWhiteboard();
   assert.equal(app.calls.subscriptions[0].unsubscribed, true);
@@ -260,7 +262,7 @@ test('subscriptions request bounded metadata, replace listeners, validate posts,
   assert.equal(app.whiteboardPosts().length, 1);
   assert.equal(app.state.whiteboard.hasMore, false);
   assert.equal(app.calls.reads.length, 0);
-  assert.match(app.viewWhiteboard(), /반가워요!/);
+  assert.match(shown(app), /반가워요!/);
 });
 
 test('permission failures explain access without reporting a network failure or an empty board', () => {
@@ -274,8 +276,8 @@ test('permission failures explain access without reporting a network failure or 
     app.subscribeWhiteboard();
     app.failSubscription(error);
     assert.equal(app.state.whiteboard.loading, false);
-    assert.equal(app.state.whiteboard.error, '화이트보드 접근 권한이 없습니다.');
-    const markup = app.viewWhiteboard();
+    assert.equal(app.state.whiteboard.error, '게시판을 볼 권한이 없습니다.');
+    const markup = shown(app);
     assert.match(markup, /role="alert"/);
     assert.match(markup, /data-act="wbretry"/);
     assert.doesNotMatch(markup, /연결을 확인|게시물이 없습니다|사진이 없습니다/);
@@ -292,12 +294,12 @@ test('only known connection errors ask to check the connection', () => {
   const app = appFixture();
   app.subscribeWhiteboard();
   app.failSubscription(new Error('Unexpected failure'));
-  assert.equal(app.state.whiteboard.error, '보드를 불러오지 못했습니다. 재시도해 주세요.');
-  assert.doesNotMatch(app.viewWhiteboard(), /게시물이 없습니다/);
+  assert.equal(app.state.whiteboard.error, '게시판을 불러오지 못했습니다. 다시 시도해 주세요.');
+  assert.doesNotMatch(shown(app), /게시물이 없습니다/);
   app.subscribeWhiteboard();
   app.emit({});
   assert.equal(app.state.whiteboard.error, '');
-  assert.match(app.viewWhiteboard(), /게시물이 없습니다/);
+  assert.match(shown(app), /게시물이 없습니다/);
 });
 
 const act = (app, name, data = {}) => app.handleWhiteboardAction(name, { dataset: data });
@@ -339,7 +341,7 @@ test('a guest never gets posts, photos or a window, even when data is already th
 
 test('the window opens only over the playground and closes one layer at a time', () => {
   const app = appFixture({ posts: { photo: post({ hasImage: true }), note: post() }, images: { photo: image() } }), board = app.state.whiteboard;
-  app.state.homeTab = 'board'; app.openBoardBox(); assert.equal(board.open, null, '화이트보드 탭에서는 같은 칸이 둘이 된다');
+  app.state.homeTab = 'cal'; app.openBoardBox(); assert.equal(board.open, null, '놀이터가 아닌 데서는 열리지 않는다');
   app.state.homeTab = 'play'; app.openBoardBox(); assert.equal(app.modalToken(), board.open); assert.ok(board.open);
   assert.match(app.viewBoardBox(), /반가워요!/); assert.equal(app.viewBoardBox().match(/id="wb-title"/g).length, 1);
   act(app, 'wbcomments', { id: 'photo' }); assert.equal(app.modalToken(), board.thread); assert.equal(app.layerDepth(), 2);
@@ -355,8 +357,8 @@ test('an unfinished post waits in the window, a cancelled or empty one does not'
   const app = appFixture(), board = app.state.whiteboard; app.state.homeTab = 'play';
   app.openBoardBox(true); assert.equal(board.composer.text, ''); app.closeBoardBox(); assert.equal(board.composer, null, '빈 칸은 접는다');
   app.openBoardBox(true); board.composer.text = '줄 남습니다'; const draft = board.composer;
-  app.closeBoardBox(); assert.equal(board.composer, draft, '탭으로 가도 그대로 펼쳐져 있다');
-  board.composer = null; app.openBoardBox(); assert.equal(board.composer, draft, '탭에서 쓰다 온 글도 나온다');
+  app.closeBoardBox(); assert.equal(board.composer, draft, '창을 닫아도 남는다');
+  board.composer = null; app.openBoardBox(); assert.equal(board.composer, draft, '다른 탭에 다녀와도 나온다');
   act(app, 'wbclose'); app.closeBoardBox(); app.openBoardBox(); assert.equal(board.composer, null);
   act(app, 'wbopen'); assert.equal(board.composer, draft, '글 남기기를 누르면 되살아난다');
 });

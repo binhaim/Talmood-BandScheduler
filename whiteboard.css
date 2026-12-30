@@ -1,8 +1,6 @@
-/* 동방 화이트보드. 시간표와 같은 흑백 바탕에 메모만 색을 쓴다 */
+/* 게시판 창과 댓글 창. 시간표와 같은 흑백 바탕에 메모만 색을 쓴다 */
 .wb-wall{color:var(--ink,#141414)}
 .wb-wall *,.wb-thread-modal *{box-sizing:border-box}
-.wb-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
-.wb-header h2{margin:0;font-size:22px;font-weight:760;letter-spacing:-.045em}
 .wb-open{flex:none;white-space:nowrap}
 .wb-toolbar{margin:0 0 16px}
 .wb-filter{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:var(--fill,#f3f3f3)}

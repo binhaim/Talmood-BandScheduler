@@ -1,8 +1,8 @@
 // 놀이터의 소개 창: 한 사람의 카드를 보여 주고, 내 카드면 고친다.
 // 저장과 되돌리기는 cb.save가 맡는다. 여기 적는 글은 부원끼리만 보는 것이라 게스트가 읽는 open에는 적지 않는다.
-import * as Art from './play-art.js?v=2026123104';
-import { SAY_MAX, cleanSay, hash } from './play-core.js?v=2026123104';
-import { esc, still, toCanvas } from './play-ui.js?v=2026123104';
+import * as Art from './play-art.js?v=2026123105';
+import { SAY_MAX, cleanSay, hash } from './play-core.js?v=2026123105';
+import { esc, still, toCanvas } from './play-ui.js?v=2026123105';
 
 /* 적는 칸: [저장하는 이름, 보이는 이름, 보기]. 한마디는 카드의 제목이 되고 나머지는 이 차례로 나온다 */
 export const FIELDS = [

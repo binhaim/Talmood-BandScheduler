@@ -1,9 +1,9 @@
 // 놀이터의 무대. 캐릭터와 소품은 캔버스에 도트로 그리고, 이름과 말풍선은 그 위에 글자로 얹는다.
 // 저장은 하지 않는다. 바뀐 것은 cb로 알리고, 데이터베이스와 주고받는 일은 index.html이 한다.
-import * as Art from './play-art.js?v=2026123104';
-import * as Core from './play-core.js?v=2026123104';
-import * as Sound from './play-sound.js?v=2026123104';
-import * as Bug from './play-bug.js?v=2026123104';
+import * as Art from './play-art.js?v=2026123105';
+import * as Core from './play-core.js?v=2026123105';
+import * as Sound from './play-sound.js?v=2026123105';
+import * as Bug from './play-bug.js?v=2026123105';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
@@ -390,7 +390,7 @@ export function createStage(cb) {
     } return out;
   }
   const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  /* 게시판: 화이트보드 탭과 같은 글이 메모로 붙어 있다. 새 글이 들어오는 쪽인 오른쪽 위에 온다. 단체 사진에는 종이만 남기고 글은 뺀다 */
+  /* 게시판: 새 글이 메모로 붙어 있다. 새 글이 들어오는 쪽인 오른쪽 위에 온다. 단체 사진에는 종이만 남기고 글은 뺀다 */
   const thumbs = new Map();
   function thumb(id) {
     if (thumbs.has(id)) return thumbs.get(id); thumbs.set(id, null);

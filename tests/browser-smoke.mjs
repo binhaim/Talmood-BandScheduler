@@ -48,7 +48,7 @@ async function open(width, path = '', userAgent) {
     until: async (check, message) => { for (let i = 0; i < 100; i++) { if (await check()) return; await page.waitForTimeout(30); } assert.fail(message); },
     remote: updates => fetch(`${server.url}__preview/write`, { method: 'POST', body: JSON.stringify({ updates: Object.fromEntries(Object.entries(updates).map(([path, value]) => [`b/${server.key}/${path}`, value])) }) }),   // 다른 기기가 바꾼 것처럼
     offline: on => (on ? page.route('**/__preview/{write,swap}', r => r.abort()) : page.unroute('**/__preview/{write,swap}')),
-    undo: () => page.keyboard.press('Meta+z'),
+    undo: async () => { await page.waitForTimeout(200); await page.keyboard.press('Meta+z'); },   // 서버에 적힌 뒤 화면이 저장이 끝난 것을 알 때까지 잠깐 걸린다. 그 전에 누르면 앞의 것을 되돌린다
     box: async locator => {   // 다시 그려지는 중이 아닌, 자리를 잡은 뒤의 위치
       for (let i = 0, last = ''; i < 60; i++) {
         const box = await locator.boundingBox({ timeout: 6000 }).catch(() => null), now = JSON.stringify(box);
@@ -106,7 +106,7 @@ const flows = {
       assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.tl-pin').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom) <= 1), '내려도 요일 줄이 위에 붙어 있다');
       await page.evaluate(() => window.scrollTo(0, 0));
     }
-    for (const tab of ['mine', 'projects', 'board', 'play', 'members']) { await page.locator(`[data-act="hometab"][data-tab="${tab}"]`).first().click(); await t.fits(tab); await t.shot(tab); }
+    for (const tab of ['mine', 'projects', 'play', 'members']) { await page.locator(`[data-act="hometab"][data-tab="${tab}"]`).first().click(); await t.fits(tab); await t.shot(tab); }
     await page.goto(`${t.url}?p=WINTER#results`); await page.locator('.tile').first().waitFor(); await t.fits('배정'); await t.shot('results');
     for (const tab of ['participate', 'detail', 'setup']) { await page.locator(`[data-act="tab"][data-tab="${tab}"]`).first().click(); await page.waitForTimeout(60); await t.fits(tab); await t.shot(tab); if (tab === 'detail') { await t.aligned(tab); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.seen .zone')].map(x => x.textContent).filter(x => /됨|\d:\d/.test(x))), [], '가능 현황의 칸에는 안 되는 사람 이름만 있다'); } }
     await page.locator('[data-act="help"]').filter({ visible: true }).first().click(); await page.locator('#modal-host .modal').waitFor(); await page.goBack(); await page.locator('#modal-host .modal').waitFor({ state: 'detached' }); assert.match(page.url(), /#setup$/, '창이 떠 있으면 뒤로 가기는 창부터 닫는다');
@@ -227,16 +227,17 @@ const flows = {
       }
     }
     await page.locator('.wk-ev', { hasText: '막차' }).waitFor({ state: 'detached' });   // 되돌린 것이 화면에도 닿은 뒤에 잰다
-    const full = await minutes(); await menu('seeone'); await page.locator('.strip.one').first().waitFor(); assert.ok(await minutes() > full); assert.match(await page.locator('.strip.one').first().getAttribute('aria-label'), /빠짐$/); await t.fits('한 명 빠지는 시간'); await t.shot('every-one'); await page.reload(); await page.locator('.strip.one').first().waitFor(); await menu('seeone'); await page.locator('.strip.one').first().waitFor({ state: 'detached' });
+    const full = await minutes(); await menu('seeone'); await page.locator('.strip.one').first().waitFor(); assert.ok(await minutes() > full); assert.match(await page.locator('.strip.one').first().getAttribute('aria-label'), /빠짐$/); await t.fits('한 명 빠지는 시간'); await t.shot('every-one'); await page.waitForTimeout(300); await page.reload();   // 메뉴가 닫히며 기록을 걷는 순간에 새로고침하면 새로고침이 취소된다
+    await page.locator('.strip.one').first().waitFor(); await menu('seeone'); await page.locator('.strip.one').first().waitFor({ state: 'detached' });
     await page.locator('[data-act="roommode"][data-v="ext"]').click(); assert.ok(await minutes() > full, '외부에서 하면 동방이 찬 시간에도 된다'); await page.locator('[data-act="roommode"][data-v="in"]').click(); assert.equal(await minutes(), full);
     await t.remote({ [`away/m_ar/${day(1)}`]: 'ffffffffffff' }); await page.waitForFunction(d => !document.querySelector(`.wk-day[data-date="${d}"] .strip[data-sid="s8"]`), day(1)); await modes('final').click(); await page.locator('.fs-row').first().waitFor();
-    await modes('assign').click(); assert.equal(await page.locator('.strip').count(), 0); await page.locator('.tile', { hasText: '유성' }).click({ position: { x: 24, y: 20 } }); await page.locator('.picking .zone').first().waitFor(); if (t.phone) await page.goBack(); else await page.keyboard.press('Escape'); await page.locator('.picking').waitFor({ state: 'detached' }); await page.reload(); await page.locator('.wk-ev').first().waitFor(); assert.equal(await page.locator('.strip').count(), 0, '마지막에 쓴 보기로 열린다'); await modes('all').click(); await page.locator('.strip').first().waitFor(); await page.reload(); await page.locator('.strip').first().waitFor();
+    await modes('assign').click(); assert.equal(await page.locator('.strip').count(), 0); await page.locator('.tile', { hasText: '유성' }).click({ position: { x: 24, y: 20 } }); await page.locator('.picking .zone').first().waitFor(); if (t.phone) await page.goBack(); else await page.keyboard.press('Escape'); await page.locator('.picking').waitFor({ state: 'detached' }); await page.waitForTimeout(300); await page.reload(); await page.locator('.wk-ev').first().waitFor(); assert.equal(await page.locator('.strip').count(), 0, '마지막에 쓴 보기로 열린다'); await modes('all').click(); await page.locator('.strip').first().waitFor(); await page.reload(); await page.locator('.strip').first().waitFor();
   } },
 
   '내 시간 한 번에': { widths: [1440, 390, 320], path: '#mine', async run(t) {
     const { page } = t, n = only => halves(t.data.away.m_sa, only), nav = d => page.locator(`[data-act="myweek"][data-d="${d}"]`).click();
     await page.locator('#meQ').fill('ㅅㅁ'); await page.locator('#meList .mc:not(.dim)').first().click(); await page.locator('.my .wk-day').first().waitFor(); assert.equal(await page.locator('.my .wk-day').count(), 7); await t.fits('내 시간'); await t.aligned('내 시간');
-    if (t.phone) assert.ok(await page.evaluate(() => { const l = [...document.querySelectorAll('.m-tabs .tab')].map(x => x.getBoundingClientRect()); return l.length === 6 && l.every(r => r.left >= 0 && r.right <= innerWidth + 1 && r.top === l[0].top); }), '여섯 탭이 한 줄에 다 보인다');
+    if (t.phone) assert.ok(await page.evaluate(() => { const l = [...document.querySelectorAll('.m-tabs .tab')].map(x => x.getBoundingClientRect()); return l.length === 5 && l.every(r => r.left >= 0 && r.right <= innerWidth + 1 && r.top === l[0].top); }), '다섯 탭이 한 줄에 다 보인다');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.tab')].every(x => x.scrollWidth <= x.clientWidth + 1 && x.getBoundingClientRect().height < 50)), '탭 글자가 잘리거나 접히지 않는다');
     if (t.phone) { const at = await t.point(day(2), 12 * 60 + 5); await page.touchscreen.tap(...at); await t.until(() => n() === 52, '한 번 누르면 매주 한 시간'); }
     else { await t.drag(await t.point(day(2), 12 * 60 + 5), await t.point(day(2), 12 * 60 + 50)); await t.until(() => n() === 52, '끌면 매주'); }
@@ -361,9 +362,17 @@ const flows = {
     await cell('20:00').click(); await t.until(() => t.data.roomBoard[day(3)]?.g?.['20:00'], '다음 날에 적는다'); assert.deepEqual(Object.keys(t.data.roomBoard[day(3)].g['20:00']), ['나래'], '적힌 이름도 고쳐 적은 이름이다');
   } },
 
-  '화이트보드': { widths: [1440, 390], path: '#board', async run(t) {
+  '게시판에 글과 사진 올리기': { widths: [1440, 390], path: '#board', async run(t) {
     const { page } = t, posts = () => Object.entries(t.data.whiteboard.posts), n = posts().length;
-    await page.locator('.wb-open').click(); await page.locator('#wbName').fill('하늘'); await page.locator('#wbText').fill('오늘도 합주 잘하고 갑니다 :)');
+    /* 화이트보드 탭은 없다. 그 탭의 주소로 들어오면 놀이터의 게시판이 열린다 */
+    await page.locator('.pl-where [data-pl="board"].on').waitFor(); await page.waitForURL(u => u.hash === '#play'); assert.equal(await page.locator('[data-act="hometab"][data-tab="board"]').count(), 0); assert.equal(await page.locator('[data-act="hometab"].on').first().getAttribute('data-tab'), 'play'); await page.waitForTimeout(500); assert.equal(await page.locator('.pl-where [data-pl="board"].on').count(), 1, '캐릭터가 무대에 있어도 게시판을 보여 준다');
+    /* 못 불러왔을 때: 주소에 가려던 방이 남아 새로고침하면 게시판이 열린다. 막고 푸는 것은 한 규칙 안에서 바꾼다 */
+    let cut = true, release; const other = await t.newPage(), held = new Promise(ok => { release = ok; }), tab = k => other.locator(`[data-act="hometab"][data-tab="${k}"]`).first().click();
+    await other.route('**/play-ui.js*', async r => { if (cut === 'hold') await held; return cut === true ? r.abort() : r.fallback(); });
+    await other.goto('about:blank'); await other.goto(keyed(`${t.url}#board`, t.key)); await other.locator('#playBox .empty').waitFor(); assert.equal(new URL(other.url()).hash, '#board', '못 불러왔으면 새로고침해도 게시판이다'); cut = false; await other.reload(); await other.locator('.pl-where [data-pl="board"].on').waitFor(); await other.waitForURL(u => u.hash === '#play');
+    /* 불러오는 사이 다른 탭에 갔다 오면 그냥 놀이터다 */
+    cut = 'hold'; await other.goto('about:blank'); await other.goto(keyed(`${t.url}#board`, t.key), { waitUntil: 'commit' }); await other.locator('#playBox').waitFor({ state: 'attached' }); await tab('projects'); await other.locator('.project-open').first().waitFor(); release(); await tab('play'); await other.locator('.pl-where .on').waitFor(); await other.waitForTimeout(400); assert.equal(await other.locator('.pl-where [data-pl="stage"].on').count(), 1, '다른 데로 갔다 오면 그냥 놀이터다'); await other.close();
+    await page.locator('.pl-room [data-pl="read"]').click(); await page.locator('.wb-box').waitFor(); assert.equal(await page.locator('#wb-title').innerText(), '게시판'); await page.locator('.wb-open').click(); await page.locator('#wbName').fill('하늘'); await page.locator('#wbText').fill('오늘도 합주 잘하고 갑니다 :)');
     await page.evaluate(() => { window.kept = document.querySelector('#wbText'); }); await t.remote({ 'whiteboard/posts/later': { name: '새미', text: '저도요', color: 'mint', createdAt: 1 } }); await page.waitForTimeout(120);
     assert.ok(await page.evaluate(() => window.kept === document.querySelector('#wbText')), '새 글이 올라와도 쓰던 글은 그대로다');
     /* 한글을 만드는 사이에 남의 글이나 댓글이 올라와도 글자가 끊기지 않는다 */
@@ -379,7 +388,7 @@ const flows = {
     await page.locator('.wb-open').click(); await page.locator('#wbFile').setInputFiles({ name: 'band.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
     await page.locator('#wb-composer img').first().waitFor(); await page.locator('#wbText').fill('오늘의 한 장'); await page.locator('[data-act="wbcolor"][data-color="pink"]').click(); await page.locator('[data-act="wbsave"]').click();
     await t.until(() => posts().length === n + 4, '사진을 올린다'); const [photo] = posts().find(([, p]) => p.text === '오늘의 한 장'); assert.ok(t.data.whiteboard.images[photo]);
-    await page.locator('[data-act="wbfilter"][data-filter="photo"]').click(); assert.equal(await page.locator('.wb-post').count(), 1); await t.fits('화이트보드'); await t.shot('whiteboard');
+    await page.locator('[data-act="wbfilter"][data-filter="photo"]').click(); assert.equal(await page.locator('.wb-post').count(), 1); await t.fits('게시판 창'); await t.shot('whiteboard');
     await page.locator('[data-act="wbphoto"]').click(); await page.locator('.wb-full-photo').waitFor(); await page.locator('.wb-photo-modal [data-act="wbcomments"]').click();
     await page.locator('#wbCommentText').fill('사진 좋다!'); await compose('#wbCommentText', { [`whiteboard/comments/${photo}/other`]: { name: '새미', text: '그 사이에', createdAt: 5 } }, ['.wb-comment', '그 사이에']); assert.equal(await page.locator('#wbCommentText').inputValue(), '사진국 좋다!'); await page.locator('[data-act="wbcommentsave"]').click(); await t.until(() => Object.keys(t.data.whiteboard.comments?.[photo] || {}).length === 2, '댓글을 단다');
     for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); assert.ok(await page.evaluate(() => !!document.activeElement.closest('.modal')), '창 안에서만 Tab이 돈다'); }
@@ -387,7 +396,7 @@ const flows = {
     await t.until(() => !t.data.whiteboard.posts[photo] && !t.data.whiteboard.images?.[photo] && !t.data.whiteboard.comments?.[photo], '글을 지우면 사진과 댓글도 함께 지워진다');
   } },
 
-  '놀이터 위의 화이트보드': { widths: [1440, 390, 320], path: null, async run(t) {
+  '놀이터 위의 게시판 창': { widths: [1440, 390, 320], path: null, async run(t) {
     const { page } = t, box = page.locator('.wb-box'), thread = page.locator('.wb-thread-modal'), photo = page.locator('.wb-photo-modal'), text = page.locator('#wbText'), gone = l => l.waitFor({ state: 'detached' }), posts = () => Object.entries(t.data.whiteboard.posts), at = () => box.locator('.modal-body').evaluate(x => x.scrollTop), focus = () => page.evaluate(() => { const a = document.activeElement; return [a.id || a.dataset.act || a.tagName, a.dataset.id || ''].filter(Boolean).join(' '); }), settle = () => page.waitForTimeout(250), tab = name => page.locator(`[data-act="hometab"][data-tab="${name}"]`).first().click(), key = path => `whiteboard/${path}`;
     /* 무대에서 부르는 함수를 바깥에 꺼내 둔다. 바깥에서 부르는 것 말고는 앱 그대로다 */
     await page.route(u => u.pathname === '/', async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/\nstart\(\);\s*(?=<\/script>)/, '\nwindow.wall={openBoardBox,openWallPost,openWhiteboardComments,wallPosts,wallPhoto,get play(){return Play;}};\nstart();\n') }); });
@@ -399,7 +408,7 @@ const flows = {
     if (await page.locator('#plSay').count()) await page.locator('#plSay').focus(); else await page.locator('[data-act="hometab"][data-tab="play"]').first().focus();
     const press = async run => { await page.evaluate(run => document.querySelector('#plCanvas').addEventListener('pointerup', new Function(`(${run})()`), { once: true }), String(run)); const floor = await t.box(page.locator('#plCanvas')), spot = [floor.x + 12, floor.y + 40]; if (t.phone) await page.touchscreen.tap(...spot); else await page.mouse.click(...spot); };
     await press(() => wall.openBoardBox()); await box.waitFor(); await page.waitForTimeout(450); assert.equal(await box.count(), 1, '누르며 연 창이 바로 닫히지 않는다'); assert.ok(await page.evaluate(() => !!document.activeElement.closest('.wb-box')), '초점이 창 안에 있다'); assert.deepEqual([await page.locator('#wb-title').count(), await box.locator('h2').count(), await text.count()], [1, 1, 0], '제목은 하나고 쓰는 칸은 접혀 있다');
-    assert.equal((await box.locator('.wb-grid').evaluate(x => getComputedStyle(x).gridTemplateColumns)).split(' ').length, { 1440: 3, 390: 2, 320: 1 }[t.width], '칸의 수'); await t.fits('화이트보드 창');
+    assert.equal((await box.locator('.wb-grid').evaluate(x => getComputedStyle(x).gridTemplateColumns)).split(' ').length, { 1440: 3, 390: 2, 320: 1 }[t.width], '칸의 수'); await t.fits('게시판 창');
 
     /* 글을 쓰는 사이에 남의 글이 올라와도 글자도 커서도 그대로고, 완성하던 한글도 끊기지 않는다 */
     await box.locator('.wb-open').click(); assert.equal(await focus(), 'wbText'); await page.keyboard.type('합주실 불은'); for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowLeft');
@@ -432,10 +441,8 @@ const flows = {
     /* 두 칸을 한꺼번에 뒤로 가도 창이 다 닫히고, 앱을 나가지 않는다 */
     if (t.phone) { await page.evaluate(() => wall.openBoardBox()); await box.waitFor(); await settle(); await open(box.locator('[data-act="wbcomments"]').first()); await thread.waitFor(); await settle(); assert.equal(await page.evaluate(() => history.state.layer), 2); await page.evaluate(() => history.go(-2)); await gone(thread); await settle(); assert.deepEqual([await page.locator('.modal').count(), await page.evaluate(() => history.state?.layer ?? null), new URL(page.url()).hash], [0, null, '#play']); }
 
-    /* 쓰다 만 글은 창과 탭이 같이 쓴다. 취소한 글은 다시 나오지 않는다 */
-    await press(() => wall.openBoardBox(true)); await box.waitFor(); await page.waitForTimeout(450); assert.deepEqual([await focus(), await box.count()], ['wbText', 1], '쓰는 칸을 연 채로 연다'); await t.shot('board-new'); await page.keyboard.type('기타 줄 '); await settle(); await back(); await gone(box); await settle(); await tab('board'); assert.equal(await page.locator('.wb-post').count(), 6, '탭에서 접어 둔 것은 그대로다'); assert.equal(await text.inputValue(), '기타 줄 '); assert.equal(await page.locator('#wbText').count(), 1); await text.fill('기타 줄 남습니다');
-    const note = page.locator('.wb-post [data-act="wbcomments"]').first(); await open(note); await thread.waitFor(); await settle(); await back(); await gone(thread); if (!t.phone) assert.equal(await focus(), `wbcomments ${await note.getAttribute('data-id')}`, '탭에서는 누르던 단추로 돌아온다'); await settle();
-    await tab('play'); await page.locator('#plStage').waitFor(); await page.evaluate(() => wall.openBoardBox()); assert.equal(await text.inputValue(), '기타 줄 남습니다', '탭에서 쓰던 글'); await box.locator('[data-act="wbclose"]').click(); await gone(text); await box.locator('.modal-x').click(); await gone(box); await page.evaluate(() => wall.openBoardBox()); await box.waitFor(); assert.equal(await text.count(), 0);
+    /* 쓰다 만 글은 다른 탭에 다녀와도 남는다. 취소한 글은 다시 나오지 않는다 */
+    await press(() => wall.openBoardBox(true)); await box.waitFor(); await page.waitForTimeout(450); assert.deepEqual([await focus(), await box.count()], ['wbText', 1], '쓰는 칸을 연 채로 연다'); await t.shot('board-new'); await page.keyboard.type('기타 줄 '); await settle(); await back(); await gone(box); await settle(); await tab('projects'); await page.locator('.project-open').first().waitFor(); await settle(); await tab('play'); await page.locator('#plStage').waitFor(); await page.evaluate(() => wall.openBoardBox()); assert.equal(await text.inputValue(), '기타 줄 ', '쓰다 만 글'); assert.equal(await page.locator('#wbText').count(), 1); await box.locator('[data-act="wbclose"]').click(); await gone(text); await box.locator('.modal-x').click(); await gone(box); await page.evaluate(() => wall.openBoardBox()); await box.waitFor(); assert.equal(await text.count(), 0);
     /* 탭을 옮기면 창도 닫힌다 */
     await page.evaluate(() => document.querySelector('[data-act="hometab"][data-tab="projects"]').click()); await gone(box); await page.locator('.project-open').first().waitFor(); await settle(); await tab('play'); await page.locator('#plStage').waitFor(); await settle(); assert.equal(await box.count(), 0); assert.equal(posts().filter(([, p]) => p.text === '합주실 불은 끄고 갑시다').length, 1);
     if (t.phone) { await page.goto('about:blank'); await page.goto(`${t.url}#play`); await page.locator('#plStage').waitFor(); await settle(); await press(() => wall.openBoardBox()); await box.waitFor(); await page.waitForTimeout(450); await box.locator('[data-act="wbcomments"]').first().tap(); await thread.waitFor(); await settle(); await page.reload(); await page.locator('#plStage').waitFor(); await settle(); assert.equal(await page.locator('.modal').count(), 0); await page.goBack(); await page.waitForURL('about:blank'); }   // 창을 둘 연 채 새로 고쳐도 남는 칸이 없다
@@ -543,8 +550,8 @@ const flows = {
     await tab('projects'); await tab('members'); assert.equal(await page.locator('#mbadd-train').inputValue(), '김하나, 김두리', '다른 탭에 다녀와도 적던 이름이 남는다');
     await put('mbadd-train').click(); await t.until(() => who('김하나') && who('김두리'), '넣기를 누르면 들어간다'); await put('mbadd-train').waitFor({ state: 'hidden' });
     await page.locator('[data-act="gennew"]').first().click(); await page.locator('#genNum').waitFor(); await page.goBack(); await page.locator('#genNum').waitFor({ state: 'detached' }); assert.match(page.url(), /#members$/);
-    await tab('board'); await page.locator('.wb-open').click(); await page.locator('#wbText').fill('합주실 열쇠는 서랍에'); await page.reload(); await page.locator('#wbText').waitFor(); assert.equal(await page.locator('#wbText').inputValue(), '합주실 열쇠는 서랍에', '쓰던 글은 새로 불러와도 남는다');
-    await page.locator('[data-act="wbclose"]').click(); await page.reload(); await page.locator('.wb-open').waitFor(); assert.equal(await page.locator('#wbText').count(), 0, '그만둔 글은 다시 나오지 않는다');
+    const write = async k => { await page.locator('.pl-where [data-pl="board"]').click(); await page.locator(`.pl-room [data-pl="${k}"]`).click(); await page.locator('.wb-box').waitFor(); }; await tab('play'); await write('write'); await page.locator('#wbText').fill('합주실 열쇠는 서랍에'); await page.reload(); await write('read'); await page.locator('#wbText').waitFor(); assert.equal(await page.locator('#wbText').inputValue(), '합주실 열쇠는 서랍에', '쓰던 글은 새로 불러와도 남는다');
+    await page.locator('[data-act="wbclose"]').click(); await page.reload(); await write('read'); assert.equal(await page.locator('#wbText').count(), 0, '그만둔 글은 다시 나오지 않는다');
     await page.goto(`${t.url}?p=WINTER#setup`); const song = page.locator('[data-addsong]').first(); await song.fill('적다 만 곡'); await page.evaluate(() => document.activeElement.blur()); await t.remote({ 'members/m_ga/part': 'k' }); await page.waitForTimeout(150);
     assert.equal(await song.inputValue(), '적다 만 곡', '곡 이름도 남는다'); await t.fits('곡 넣기'); await t.shot('song'); await put(await song.getAttribute('id')).click(); await t.until(() => Object.values(t.data.projects.WINTER.config.songs).some(x => x.name === '적다 만 곡'), '넣기를 누르면 곡이 들어간다');
   } },
@@ -624,7 +631,7 @@ const flows = {
     await settle(); await page.evaluate(() => localStorage.removeItem('talendarKey')); await page.goto('about:blank'); await page.goto(t.url); await page.locator('#plStage').waitFor(); await page.evaluate(k => { localStorage.setItem('talendarKey', k); document.dispatchEvent(new Event('visibilitychange')); }, t.key); await home.waitFor(); assert.equal(here().search, `?k=${t.key}`, '다른 창에서 링크를 열고 돌아오면 이 창도 열린다');
     await settle(); const refuse = r => r.fulfill({ status: 401 }), writes = '**/__preview/{write,swap}'; await page.locator('[data-act="aggadd"]').click(); await page.locator('#qTitle').fill('회식'); await page.route(writes, refuse); await page.locator('[data-act="qsave"]').click(); await page.locator('.agg-edit-error', { hasText: '새 링크가 있는지' }).waitFor();
     assert.match(await t.toast(), /새 링크가 있는지/, '링크가 바뀌는 중이면 네트워크를 탓하지 않는다'); assert.equal(await page.locator('#qTitle').inputValue(), '회식'); await page.unroute(writes, refuse); await page.locator('[data-act="qsave"]').click(); await t.until(() => Object.values(t.data.events).some(e => e.title === '회식'), '다시 누르면 저장된다');
-    await page.evaluate(k => localStorage.setItem('talendarKey', k), other); await page.goto('about:blank'); await page.goto(`${t.url}#mine`); await page.locator('.gate h1', { hasText: '이제 쓰지 않습니다' }).waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('talendarKey')), null, '남아 있던 열쇠가 바뀌었으면 지우고 링크를 물어본다');
+    await settle(); await page.evaluate(k => localStorage.setItem('talendarKey', k), other); await page.goto('about:blank'); await page.goto(`${t.url}#mine`); await page.locator('.gate h1', { hasText: '이제 쓰지 않습니다' }).waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('talendarKey')), null, '남아 있던 열쇠가 바뀌었으면 지우고 링크를 물어본다');
   } },
 
   '링크 없이 놀이터 구경하기': { widths: [1440, 390, 320], path: null, async run(t) {
@@ -708,7 +715,7 @@ const flows = {
     /* 폰에서도 2초쯤이면 판을 들고 서 있다. 걸어오는 것은 하루에 한 번이고, 그 뒤에는 처음부터 서 있다 */
     const came = await page.evaluate(() => { const l = document.querySelector('.nw b').getAnimations(), a = l.find(x => x.animationName === 'nw-jump').effect.getTiming(), b = l[0].effect.getTiming(); return a.delay - b.delay; }); assert.ok(came <= (t.phone ? 1301 : 3001), `${came}ms`);
     await again(); assert.equal(await page.evaluate(() => document.querySelector('.nw b').getAnimations().length), 0, '같은 날 다시 열면 벌써 와 있다');
-    /* 내 시간에 점이 붙어 탭이 가장 좁을 때도 글자와 친구가 겹치지 않고, 탭 여섯 개가 다 보인다. 친구가 가고 난 뒤에도 그렇다 */
+    /* 내 시간에 점이 붙어 탭이 가장 좁을 때도 글자와 친구가 겹치지 않고, 탭이 다 보인다. 친구가 가고 난 뒤에도 그렇다 */
     const room = () => page.evaluate(() => { const row = document.querySelector('.m-tabs,.rail-nav'), R = row.getBoundingClientRect(), words = [...row.children].map(b => { const r = document.createRange(); r.selectNodeContents(b.querySelector('.nw-w') || b.firstChild); return r.getBoundingClientRect(); }), nw = row.querySelector('.nw b')?.getBoundingClientRect(); return { over: row.scrollWidth - row.clientWidth, inside: words.every(r => r.left >= R.left - .1 && r.right <= R.right + .1), hit: nw ? words.some(r => r.right > nw.left + 2 && r.left < nw.right - 2 && r.bottom > nw.top && r.top < nw.bottom) : false }; });
     assert.deepEqual(await room(), { over: 0, inside: true, hit: false }); await t.fits('새 탭'); await t.shot('new-tab'); assert.deepEqual(got.filter(u => /play-|galmuri/i.test(u)), [], '열기 전에는 놀이터의 파일도 글꼴도 받지 않는다');
     for (const name of ['mine', 'cal']) { await tab(name).click(); assert.equal(await mark.count(), 1); }
@@ -911,7 +918,7 @@ const flows = {
     /* 벽의 메모를 누르면 그 글이 열린다. 새 글은 들어오는 오른쪽 위에 붙고, 남이 붙인 것도 바로 보인다 */
     await tab('board'); assert.equal(await on(), '게시판'); await t.fits('게시판'); await t.shot('room-board'); await press(await note(0)); await thread.waitFor(); assert.match(await thread.innerText(), new RegExp(t.data.whiteboard.posts.p3.text.slice(0, 8))); await thread.locator('.modal-x').click(); await gone(thread); assert.equal(await on(), '게시판');
     await t.remote({ [key('posts/new')]: { name: '새미', text: '금요일 합주 여섯 시로 옮겼어요', color: 'pink', createdAt: Date.parse(`${TODAY}T14:30:00+09:00`) } }); await page.waitForTimeout(500); await press(await note(0)); await thread.waitFor(); assert.match(await thread.innerText(), /여섯 시로/); await thread.locator('.modal-x').click(); await gone(thread); await press(await note(1)); await thread.waitFor(); assert.match(await thread.innerText(), new RegExp(t.data.whiteboard.posts.p3.text.slice(0, 8)), '하나씩 밀린다'); await thread.locator('.modal-x').click(); await gone(thread);
-    /* 빈 데를 누르면 모두 보기다. 글 남기기로 쓴 글은 벽과 화이트보드에 같이 붙는다 */
+    /* 빈 데를 누르면 모두 보기다. 글 남기기로 쓴 글은 벽에 바로 붙는다 */
     await press(await spot('board', Art.BOARD_AT.slots[0][0] - 2, 30)); await box.waitFor(); assert.equal(await page.locator('#wbText').count(), 0); await box.locator('.modal-x').click(); await gone(box); await page.locator('.pl-room [data-pl="read"]').click(); await box.waitFor(); await box.locator('.modal-x').click(); await gone(box);
     await stand(-15, 130, 'b', 0); await page.locator('.pl-room [data-pl="write"]').click(); await box.waitFor(); assert.equal(await page.evaluate(() => document.activeElement.id), 'wbText'); await page.locator('#wbText').fill('방에서 쓴 글'); await box.locator('[data-act="wbsave"]').click(); await t.until(() => Object.values(t.data.whiteboard.posts).some(p => p.text === '방에서 쓴 글'), '저장한다'); await box.locator('.modal-x').click(); await gone(box); await page.waitForTimeout(300); await press(await note(0)); await thread.waitFor(); assert.match(await thread.innerText(), /방에서 쓴 글/, '왼쪽에 있었어도 방금 쓴 글을 보여 준다'); await thread.locator('.modal-x').click(); await gone(thread);
 
