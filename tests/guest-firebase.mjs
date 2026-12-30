@@ -30,6 +30,8 @@ for(const b of [{'open/club':'y'},{[`b/${KEY}/open`]:1,'open/club':'y'},{[`b/${K
 // 말풍선은 글과 때만
 for(const [v,s] of [[{text:'한 곡만 더!',ts:1788933600000},200],[{text:'가'.repeat(60),ts:1},200],[{text:'가'.repeat(61),ts:1},401],[{text:'',ts:1},401],[{text:'안녕'},401],[{text:'안녕',ts:'1'},401],[{text:'안녕',ts:1,name:'가람'},401],[null,200]]){await wait(5);assert.equal(await patch({[`b/${KEY}/open`]:NOW,'open/play/say/m1':v}),s,'말풍선 '+JSON.stringify(v));}
 assert.equal(await patch({'open/play/say/m1':{text:'안녕',ts:1}}),401,'바깥에서는 말하지 못한다');
+for(const [v,s] of [['drum=808;keys=piano;',200],['drum=can;bass=synth;guitar=wah;keys=strings;mic=growl;',200],['drum=arcade;',401],['가람',401],['drum=808;가람',401],['keys=piano;drum=808;',401],['',401],[7,401],[{drum:'808'},401],[null,200]]){await wait(5);assert.equal(await patch({[`b/${KEY}/open`]:NOW,'open/play/tone/m1':v}),s,'악기 소리 '+JSON.stringify(v));}
+assert.equal(await patch({'open/play/tone/m1':'drum=808;'}),401,'바깥에서는 소리를 바꾸지 못한다');
 // 게스트 자리
 const g=(at='100,200,r,idle,0,s29712345',u='abcd1234',t=NOW)=>({u,at,t});
 assert.equal(await put('guest/g0',g()),200);assert.equal(await put('guest/g0',g('101,200,r,walk,0,s29712345')),401,'너무 잦다');await wait(80);
@@ -60,7 +62,7 @@ assert.equal(await patch({gate:KEY,[`b/${KEY}/open`]:NOW,'open/club':'x'}),401,'
 await admin(`keys/${KEY}`,'rw');await patch({gate:KEY,[`b/${KEY}/open`]:NOW,'open/who/m1':'d'});await wait(5);
 // 부원의 자리는 넓힌 무대의 왼쪽(음수)까지 적힌다. 치는 음은 샵까지 열셋이다
 await admin(`b/${KEY}/members/m1`,{name:'가람',tier:'main',ts:1});
-for(const [p,v,s] of [['play/at/m1','-75,300,r,walk,0,s29712345',200],['play/at/m1','--5,3,r,walk,0,s1',401],['play/at/m1','1,2,r,walk,0,s1;x',401],['play/hit/m1','keys,12,7',200],['play/hit/m1','keys,13,7',401],['play/hit/m1','drum,3,7',200],['play/hit/m1','drum,4,7',401],['play/at/m9','1,2,r,idle,0',401]])assert.equal(await put(`b/${KEY}/${p}`,v),s,p+' '+v);
+for(const [p,v,s] of [['play/at/m1','-75,300,r,walk,0,s29712345',200],['play/at/m1','--5,3,r,walk,0,s1',401],['play/at/m1','1,2,r,walk,0,s1;x',401],['play/hit/m1','keys,12,7',200],['play/hit/m1','keys,13,7',401],['play/hit/m1','drum,3,7',200],['play/hit/m1','drum,4,7',401],['play/at/m9','1,2,r,idle,0',401],['play/tone/m1','drum=808;mic=oo;',200],['play/tone/m1','mic=oo;drum=808;',401],['play/tone/m1',null,200],['play/tone/m9','drum=808;',401]])assert.equal(await put(`b/${KEY}/${p}`,v),s,p+' '+v);
 // 같은 순간을 노린다: 부원이 쓰는 동안 바깥에서 쉴 새 없이 두드린다
 let hit=0,ok=0,tried=0;const end=Date.now()+1500;
 const member=async()=>{while(Date.now()<end){if(await patch({[`b/${KEY}/open`]:NOW,'open/play/at/m1':'5,5,r,walk,0'})===200)ok++;}};

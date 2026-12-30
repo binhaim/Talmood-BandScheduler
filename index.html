@@ -394,7 +394,7 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./whiteboard.css?v=20261231">
-<link rel="stylesheet" href="./play.css?v=2026123108">
+<link rel="stylesheet" href="./play.css?v=2026123109">
 </head>
 <body>
 <header><div class="hbar" id="hbar"></div></header>
@@ -975,7 +975,7 @@ const wErr=e=>{
    게스트는 b/<열쇠>/를 읽지 못한다. 부원의 화면이 누가 있고 지금 동방에 누가 있는지, 놀이터에서 무엇이 바뀌었는지를 이름과 제목 없이 open/에 적는다. 말풍선은 말한 사람의 화면이 내보낸다.
    같은 update에서 b/<열쇠>/open에 때를 찍어야 규칙이 받아 준다. 열쇠를 모르면 그 자리를 짚을 수 없다. gate는 지금 쓰는 열쇠이고 아무도 읽지 못한다 */
 let Guest=null,guestLoading=null,openTimer=0,openLast='',openMirror=null,guestSeats=null,guestSkew=0,guestTimer=0;
-const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=2026123108').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
+const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=2026123109').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
 const openPost=up=>FB.post(TOP(),{gate:KEY,[`b/${KEY}/open`]:FB.stamp(),...Object.fromEntries(Object.entries(up).map(([p,v])=>['open/'+p,v]))});
 const guestsNow=()=>Guest&&guestSeats?Guest.visitors(guestSeats,Date.now()+guestSkew):{};
 /* 놀이터에서 저장한 것(at/…, looks/…)을 밖에도 적는다 */
@@ -1004,7 +1004,7 @@ async function guestLink(){
 }
 const guestBest=()=>{try{return JSON.parse(playPref('best')||'{}')||{};}catch{return {};}},GUEST_SEND={show:v=>Visit.cue(v),hit:v=>Visit.rap(v)};
 function guestStage(el){
-  visiting??=Promise.all([import('./play-ui.js?v=2026123108'),loadGuest()]).then(([ui])=>{
+  visiting??=Promise.all([import('./play-ui.js?v=2026123109'),loadGuest()]).then(([ui])=>{
     Play=ui.createStage({guest:true,touch:coarse,now:()=>Visit?.time()??Date.now(),send:(path,text)=>(GUEST_SEND[path.split('/')[0]]||Visit.move)(text),say(){},redraw(){},away(){},pref:playPref,nameOf:()=>'',club:now=>Guest.clubAt(Visit.club,now,k=>k)});
     const show=o=>{Visit.club=o.club;Visit.play=o;if(!Play.root)return;Play.update({...o,names:Object.fromEntries(Object.keys(o.who).map(mid=>[mid,''])),parts:Object.fromEntries(Object.entries(o.who).map(([mid,k])=>[mid,CLUB_PART[k]||'']))});if(o.note!=='wait'||Object.keys(o.who).length)Play.bug.feed({now:o.bug.now?{w:o.bug.now,m:'member'}:null,n:{[o.me]:Number(playPref('bugs'))||0}},o.crush);};
     Play.bug.save=up=>Visit.squash(up.now.w).then(()=>playPref('bugs',String((Number(playPref('bugs'))||0)+1)));
@@ -2884,6 +2884,7 @@ let openChecked=false,PlayUI=null,Play=null,playLoading=null,playOff=[],playFail
 const PLAY_HTML='<section class="main col play" id="playBox"><div class="empty" role="status">놀이터를 여는 중…</div></section>',PLAY_PARTS=['looks','at','say','intro','art','put','show','best'];
 PLAY_PARTS.push('bug');   // 동방의 바퀴벌레를 누가 잡았나
 PLAY_PARTS.push('ice');   // 냉동 창고의 사람들
+PLAY_PARTS.push('tone');   // 저마다 고른 악기 소리
 const playMe=()=>{const mid=midOf(state.who?.key);return state.members[mid]?mid:'';},playPref=(k,v)=>v===undefined?lsGet('play_'+k):lsSet('play_'+k,v);
 function viewPlay(){
   if(!state.playPick||playMe())return PLAY_HTML;
@@ -2899,7 +2900,7 @@ function syncPlay(){
   const el=$('playBox');if(!el){closePlay();return;}
   if(GUEST){guestStage(el);return;}
   if(!fbReady)return;
-  if(!PlayUI){playLoading??=import('./play-ui.js?v=2026123108').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
+  if(!PlayUI){playLoading??=import('./play-ui.js?v=2026123109').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
   Play??=PlayUI.createStage({touch:coarse,now:()=>Date.now()+guestSkew,send:(path,text)=>{FB.send(R('play/'+path),text).catch(playErr);openPlay({[path]:text});},say:saySay,
     pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub,
     wall:{posts:wallPosts,photo:wallPhoto,open:openWallPost,box:openBoardBox,why:()=>state.whiteboard.error||(state.whiteboard.loading?'불러오는 중…':'')},card:(mid,edit=false,view='intro')=>openPlayBox({view,mid,edit}),order:()=>membersSorted()});
@@ -2945,7 +2946,7 @@ function playClub(now){
 }
 function closePlay(){if(Play?.root)Play.unmount();playOff.forEach(f=>f());playOff=[];}
 /* 꾸미기, 만들기, 게임, 소개 창. 안쪽은 play-make.js와 play-game.js, play-intro.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
-const PLAY_LOAD={make:()=>import('./play-make.js?v=2026123108').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=2026123108').then(m=>m.createGame(GUEST?guestDesk:playDesk)),intro:()=>import('./play-intro.js?v=2026123108').then(m=>m.createIntro(playDesk))},playTools={},playWait={};
+const PLAY_LOAD={make:()=>import('./play-make.js?v=2026123109').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=2026123109').then(m=>m.createGame(GUEST?guestDesk:playDesk)),intro:()=>import('./play-intro.js?v=2026123109').then(m=>m.createIntro(playDesk))},playTools={},playWait={};
 const isCard=v=>v==='intro'||v==='ice',playKind=()=>{const v=state.playBox?.view;return v==='game'?v:isCard(v)?'intro':'make';},playTool=()=>playTools[playKind()];
 const playDesk={me:playMe,part:mid=>CLUB_PART[state.members[mid]?.part]||'',nameOf:mid=>state.members[mid]?memberName(mid):'',subOf:memberSub,roster:()=>membersSorted(),wall:()=>Play?.wallOrder(),get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
   title(t,back){$('plBoxT').textContent=t;$('plBack').hidden=!back;},close:closePlayBox,needMe(){const mid=playMe();playTool()?.unmount();state.playBox=null;if(!mid)state.playPick=true;again();if(mid)openPlayEdit();}};
@@ -2974,7 +2975,7 @@ async function playPhoto(gather){
 /* 놀이터에 저장한다. 되돌릴 때는 그 사이 남이 고친 그림이나 모습, 소개를 덮지 않는다. 탭을 떠나면 놀이터의 소식이 끊기므로 그때 다시 읽어서 견준다. 자리는 그 사이 움직였어도 된다 */
 const playAt=p=>{let v=state.play;for(const k of p.split('/'))v=v?.[k];return v??null;};
 async function playSave(up,message){
-  const was=Object.fromEntries(Object.keys(up).map(p=>[p,playAt(p)])),mine=Object.fromEntries(Object.entries(up).filter(([p])=>/^(looks|art|intro|ice)\//.test(p)));
+  const was=Object.fromEntries(Object.keys(up).map(p=>[p,playAt(p)])),mine=Object.fromEntries(Object.entries(up).filter(([p])=>/^(looks|art|intro|ice|tone)\//.test(p)));
   try{await FB.update(R('play'),up);}catch(e){wErr(e);return false;}
   openPlay(up);
   if(message)done(message,async()=>{try{const now={};await Promise.all(Object.keys(mine).map(async p=>{now[p]=(await FB.get(R('play/'+p))).val();}));if(!untouched(mine,p=>now[p]))return leftAlone();await FB.update(R('play'),was);openPlay(was);toast('되돌렸습니다');}catch(e){wErr(e);}});
@@ -3043,19 +3044,20 @@ function renameMember(mid,name){
   }
   return updateMembers({[mid]:{name}},'고쳤습니다',{},{},links);
 }
-/* 그 사람이 놀이터에 남긴 것: 캐릭터, 자리, 말, 소개, 게임 기록 */
+/* 그 사람이 놀이터에 남긴 것: 캐릭터, 자리, 말, 소개, 게임 기록, 고른 악기 소리 */
 async function playOf(mid){
   const read=async p=>(await FB.get(R('play/'+p)))?.val?.()??null,[look,at,say,intro,best]=await Promise.all(['looks/'+mid,'at/'+mid,'say/'+mid,'intro/'+mid,'best'].map(read)),out={};
   for(const [k,v] of [['looks',look],['at',at],['say',say],['intro',intro]])if(v)out[`play/${k}/${mid}`]=v;
   for(const id in best||{})if(best[id]?.[mid])out[`play/best/${id}/${mid}`]=best[id][mid];
   const hit=await read('hit/'+mid);if(hit)out['play/hit/'+mid]=hit;
   const bugs=await read('bug/n/'+mid);if(bugs)out['play/bug/n/'+mid]=bugs;
+  const tone=await read('tone/'+mid);if(tone)out['play/tone/'+mid]=tone;
   return out;
 }
 /* 명부에서 빠지면 냉동 창고로 간다. 스스로 적은 소개가 있으면 창고의 그 사람에게 옮겨 준다. 창고에 이미 적힌 것은 덮지 않는다 */
 async function frozenNote(mid,m,intro){
   if(!intro)return null;const ice=(await FB.get(R('play/ice'))).val()||{},id=Object.keys(ice).find(k=>ice[k]?.mid===mid)||Object.keys(ice).find(k=>ice[k]?.name&&Number(ice[k].gen)===Number(m.gen)&&memberNameKey(ice[k].name)===memberNameKey(m));if(!id||ice[id].text)return null;
-  const text=(await import('./play-intro.js?v=2026123108')).introText(intro);return text?[`play/ice/${id}/text`,text]:null;
+  const text=(await import('./play-intro.js?v=2026123109')).introText(intro);return text?[`play/ice/${id}/text`,text]:null;
 }
 async function deleteMember(mid){
   const m=state.members[mid];if(!m)return;
@@ -3064,7 +3066,7 @@ async function deleteMember(mid){
   putLocal(state.members,mid,null);evs.forEach(e=>{state.events[e]={...state.events[e],people:{...state.events[e].people}};delete state.events[e].people[mid];});
   state.memberEdit=null;rosterChanged();render();let away={},play={},note=null;
   try{away=(await FB.get(R('away/'+mid))).val()||{};updates['away/'+mid]=null;play=await playOf(mid);Object.keys(play).forEach(p=>{updates[p]=null;});note=await frozenNote(mid,m,play['play/intro/'+mid]).catch(()=>null);if(note)updates[note[0]]=note[1];await FB.update(R(),updates);}catch(e){wErr(e);return;}
-  const shut=['looks','at','hit'].map(k=>[`${k}/${mid}`,play[`play/${k}/${mid}`]??null]);openPlay({...Object.fromEntries(shut.map(([p])=>[p,null])),['say/'+mid]:null});
+  const shut=['looks','at','hit','tone'].map(k=>[`${k}/${mid}`,play[`play/${k}/${mid}`]??null]);openPlay({...Object.fromEntries(shut.map(([p])=>[p,null])),['say/'+mid]:null});
   done(`${itemName(m)} 님을 명부에서 지웠습니다${Object.keys(away).length?'. 적어 둔 안 되는 시간도 함께 지웠습니다':''}`,async()=>{const back={['members/'+mid]:m,['away/'+mid]:away,...play};evs.forEach(e=>{if(state.events[e])back[`events/${e}/people/${mid}`]=true;});try{if(note&&(await FB.get(R(note[0]))).val()===note[1])back[note[0]]=null;await FB.update(R(),back);openPlay(Object.fromEntries(shut));state.members[mid]=m;evs.forEach(e=>{if(state.events[e])state.events[e].people={...(state.events[e].people||{}),[mid]:true};});rosterChanged();toast('되돌렸습니다');render();}catch(e){wErr(e);}});
 }
 /* 해가 바뀌면 한 번에: 실기수는 OB로, 연습기수는 실기수로 */

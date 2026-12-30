@@ -226,6 +226,9 @@ export function parseFx(text) { const m = /^([a-z]{1,8}),(\d{10,15}),(\d{1,6})$/
 export const stillHeld = (seen, now) => now - seen < HELD_MS;
 
 export function hash(text) { let h = 2166136261; for (const c of String(text)) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; }
+/* 리듬 게임의 순위가 들어가는 자리(play/best 밑의 이름). 4칸은 곡의 id 그대로이고, 5칸 펌프는 앞에 pump_를 붙여 따로 모은다. 기본 곡의 id에는 밑줄이 없고 만든 곡은 a_로 시작해서 겹치지 않는다.
+   규칙이 24글자까지만 받으므로, 긴 id는 앞부분만 쓰고 온전한 id에서 뽑은 글자를 붙인다 */
+export const bestKey = (id, five = false) => (!five ? id : id.length <= 19 ? 'pump_' + id : `pumpx_${id.slice(0, 10)}_${hash(id).toString(36)}`);
 /* 처음 나온 사람이 설 곳. 이미 있는 사람들과 가장 떨어진 자리를 고른다 */
 export function freeSpot(seed, others = [], where = 'stage') {
   let best = null, h = hash(seed) || 1; const room = roomOf(where);

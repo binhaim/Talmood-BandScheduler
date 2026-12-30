@@ -14,10 +14,12 @@ export function openClub(slots, now) {
   const from = Math.floor(now / HOUR) * HOUR, l = slots.filter(x => x.e > from && x.s < from + 25 * HOUR && x.e > x.s).map(x => [x.s, x.e, x.act === 'sit' ? 'sit' : 'play', x.people.map(p => [p.mid || '', p.part || ''])]).filter(x => x[3].length);
   return JSON.stringify(l.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)).slice(0, 60));
 }
-/* 놀이터에서 내보내는 것: 캐릭터의 모습과 자리, 만든 소품·악기·곡의 그림, 놓인 자리, 지금 트는 곡과 효과, 손으로 친 음, 몇 번째 바퀴벌레가 잡혔나, 말풍선 */
+/* 놀이터에서 내보내는 것: 캐릭터의 모습과 자리, 만든 소품·악기·곡의 그림, 놓인 자리, 지금 트는 곡과 효과, 손으로 친 음, 몇 번째 바퀴벌레가 잡혔나, 말풍선, 고른 악기 소리 */
 export const OPEN_PLAY = ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug', 'say'];
 const SAY_MS = 24 * HOUR, PASS = { say: v => (text(v?.text, 60) && Number.isFinite(v.ts) ? { text: v.text, ts: v.ts } : null), hit: v => (text(v, 12) ? v : null), bug: v => { const w = Number.isInteger(v) ? v : v?.w; return Number.isInteger(w) ? w : null; }, looks: v => (text(v, 4000) ? v : null), at: v => (text(v, 40) ? v : null), put: v => (text(v, 40) ? v : null), show: v => (text(v, 40) ? v : null),
   art: v => (v && /^(prop|inst|song)$/.test(v.kind) && text(v.px, 4000) ? { kind: v.kind, px: v.px, ...(/^(strum|hand|stand)$/.test(v.hold) ? { hold: v.hold } : {}) } : null) };
+/* 고른 악기 소리는 play-sound.js의 formatTone이 적은 꼴일 때만 나간다 */
+OPEN_PLAY.push('tone'); PASS.tone = v => (text(v, 80) && /^((drum|bass|guitar|keys|mic)=[a-z0-9]{2,8};)+$/.test(v) ? v : null);
 /* 저장한 한 줄('at/m1' → 값)이 밖에서 어떻게 보이나. 내보내지 않는 것이면 undefined */
 export function openLine(path, value) { const [part, id, more] = path.split('/'); return !PASS[part] || !id || more !== undefined || part === 'show' && !/^(song|fx)$/.test(id) || part === 'bug' && id !== 'now' ? undefined : value === null ? null : PASS[part](value); }
 /* 밖에 나가 있는 말풍선 가운데 거둘 것: 하루가 지났거나(시계가 앞선 기기에서 적은 앞날의 것도. 화면에 나오지 않는 것은 play-core.js의 liveSay와 같다), 말한 사람이 명부에 없거나, 지웠거나 새로 말한 것. said가 없으면 앞의 둘만 본다.
@@ -28,7 +30,7 @@ export function staleSay(there, members, now, said = null) {
 }
 /* 밖에 적혀 있는 것(there)을 지금의 놀이터(play)와 맞추는 데 필요한 줄만. 지울 것은 null */
 export function diffPlay(play, members, there, now = Date.now()) {
-  const up = {}, key = v => (v && typeof v === 'object' ? JSON.stringify([v.kind, v.px, v.hold ?? null, each(v).length]) : v ?? null), stays = (part, id) => (!/^(looks|at|hit)$/.test(part) || !!members[id]) && (part !== 'put' || !!play.art?.[id]);
+  const up = {}, key = v => (v && typeof v === 'object' ? JSON.stringify([v.kind, v.px, v.hold ?? null, each(v).length]) : v ?? null), stays = (part, id) => (!/^(looks|at|hit|tone)$/.test(part) || !!members[id]) && (part !== 'put' || !!play.art?.[id]);
   for (const part of OPEN_PLAY) if (part !== 'say') for (const id of new Set([...each(play[part]), ...each(there?.[part])])) { const path = `${part}/${id}`, line = openLine(path, stays(part, id) ? play[part]?.[id] ?? null : null); if (line !== undefined && key(line) !== key(there?.[part]?.[id])) up[path] = line; }
   return { ...up, ...staleSay(there?.say, members, now, play.say || {}) };
 }

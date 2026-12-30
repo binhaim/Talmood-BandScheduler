@@ -79,9 +79,29 @@ export function scaleOf(song) {
 }
 export const padsOf = (part, song) => (part === 'drum' ? TRACKS.slice(0, 4).map(([track, name]) => ({ track, n: 0, name })) : LINE[part] ? Array.from({ length: 13 }, (_, i) => { const n = i - (SHARP.includes(song.key % 12) ? 1 : 0), at = (song.key + n) % 12; return { track: LINE[part], n, name: NAMES[at], black: SHARP.includes(at), fit: scaleOf(song).includes((n + 12) % 12) }; }) : []);
 
+/* ---------------- 소리의 종류 ---------------- */
+/* 파트마다 고를 수 있는 소리. 맨 앞이 처음부터 있던 소리이고, 저장하지 않았거나 모르는 것이면 그것으로 난다.
+   여기에 더하거나 빼면 database.rules.json의 play/tone과 open/play/tone도 같이 고친다 */
+export const KINDS = {
+  drum: [['arcade', '오락실'], ['live', '생드럼'], ['808', '808'], ['metal', '메탈'], ['can', '깡통']],
+  bass: [['round', '둥근 소리'], ['slap', '슬랩'], ['fuzz', '퍼즈'], ['synth', '신스']],
+  guitar: [['drive', '드라이브'], ['clean', '클린'], ['fuzz', '퍼즈'], ['wah', '와우']],
+  keys: [['arcade', '오락실'], ['piano', '피아노'], ['organ', '오르간'], ['ep', '전자피아노'], ['strings', '스트링']],
+  mic: [['ah', '아'], ['oo', '우'], ['robot', '로봇'], ['growl', '그로울']],
+};
+export const TONE_NAME = { drum: '드럼 소리', bass: '베이스 소리', guitar: '기타 소리', keys: '건반 소리', mic: '목소리' };
+const chosen = (part, kind) => KINDS[part]?.findIndex(([k]) => k === kind) > 0;
+/* 한 사람이 고른 소리. 기본이 아닌 것만 'drum=808;bass=slap;'처럼 PARTS의 차례로 적고, 모두 기본이면 빈 글이다 */
+export const formatTone = tone => PARTS.filter(p => chosen(p, tone?.[p])).map(p => `${p}=${tone[p]};`).join('');
+export const parseTone = text => Object.fromEntries((typeof text === 'string' && text.length <= 80 ? text.split(';') : []).map(x => x.split('=')).filter(([p, k]) => PARTS.includes(p) && chosen(p, k)));
+export const kindOf = (tone, part) => (chosen(part, tone?.[part]) ? tone[part] : KINDS[part]?.[0][0] || '');
+/* 고르면 잠깐 들려주는 것: [줄, 음, 언제, 길이] */
+const TASTE = { drum: [['kick', 0, 0], ['hat', 0, 0], ['hat', 0, 0.16], ['snare', 0, 0.32], ['hat', 0, 0.48], ['kick', 0, 0.64], ['crash', 0, 0.64]], tune: [[0, 0, 0.19], [7, 0.2, 0.19], [12, 0.4, 0.5]] };
+export const tasteOf = part => (part === 'drum' ? TASTE.drum.map(([t, n, at]) => [t, n, at, 0.2]) : LINE[part] ? TASTE.tune.map(([n, at, len]) => [LINE[part], n, at, len]) : []);
+
 /* ---------------- 소리 ---------------- */
 export function createBand(make = () => new (globalThis.AudioContext || globalThis.webkitAudioContext)({ latencyHint: 'interactive' })) {
-  let ctx = null, bus = null, amp = null, out = null, gut = null, doors = {}, noise = null, timer = 0, next = 0, alone = false, song = normalizeSong(SONGS[0].score), key = song.key, scene = null, crew = {}, on = false, held = null;
+  let ctx = null, bus = null, amp = null, out = null, gut = null, doors = {}, noise = null, timer = 0, next = 0, alone = false, kinds = {}, song = normalizeSong(SONGS[0].score), key = song.key, scene = null, crew = {}, on = false, held = null;
   function open() {
     if (ctx) return; ctx = make(); ctx.onstatechange = () => { if (ctx.state === 'running') { held?.(); held = null; } };
     const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 5; bus = ctx.createGain(); bus.gain.value = 0.5; bus.connect(squash);
@@ -117,15 +137,74 @@ export function createBand(make = () => new (globalThis.AudioContext || globalTh
     bass(at, n, len) { const f = MIDI(key + n); tone('triangle', f, at, len, 0.3); tone('square', f, at, len, 0.085); },
     guitar(at, n, len) { const f = MIDI(key + 12 + n), l = Math.max(len, 0.09); for (const [k, v] of [[1, 0.3], [1.4983, 0.24], [2, 0.16]]) tone('sawtooth', f * k, at, l, v, gut); },
     keys(at, n, len) { const f = MIDI(key + 36 + n); tone('square', f, at, len, 0.1); tone('square', f * 1.006, at, len, 0.06); },
-    voice(at, n, len) {                                                // '아' 소리가 나도록 두 군데만 울린다
-      const mix = ctx.createGain(), f = MIDI(key + 24 + n), l = Math.max(0.12, len), { o } = tone('sawtooth', f, at, l, 0.9, mix, 0.03), wob = ctx.createOscillator(), depth = ctx.createGain(); wob.frequency.value = 5.6; depth.gain.setValueAtTime(0, at); depth.gain.linearRampToValueAtTime(f * 0.016, at + Math.min(0.35, l)); wob.connect(depth); depth.connect(o.frequency); wob.start(at); wob.stop(at + l + 0.02);
-      for (const [fr, q, v] of [[760, 6, 1.15], [1180, 9, 0.85], [2600, 10, 0.3]]) { const b = ctx.createBiquadFilter(), g = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; g.gain.value = v; mix.connect(b); b.connect(g); g.connect(out); }
+    voice(at, n, len) { sing(at, n, len, [[760, 6, 1.15], [1180, 9, 0.85], [2600, 10, 0.3]]); },   // '아' 소리가 나도록 두 군데만 울린다
+  };
+  /* 입 모양. [울리는 데, 좁기, 크기]마다 거르는 것을 하나씩 단다 */
+  function mouth(l) { const mix = ctx.createGain(); for (const [fr, q, v] of l) { const b = ctx.createBiquadFilter(), g = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; g.gain.value = v; mix.connect(b); b.connect(g); g.connect(out); } return mix; }
+  function sing(at, n, len, l) {
+    const f = MIDI(key + 24 + n), long = Math.max(0.12, len), { o } = tone('sawtooth', f, at, long, 0.9, mouth(l), 0.03), wob = ctx.createOscillator(), depth = ctx.createGain(); wob.frequency.value = 5.6; depth.gain.setValueAtTime(0, at); depth.gain.linearRampToValueAtTime(f * 0.016, at + Math.min(0.35, long)); wob.connect(depth); depth.connect(o.frequency); wob.start(at); wob.stop(at + long + 0.02);
+  }
+  /* ---- 다른 종류의 소리 ----
+     줄마다 {종류: 소리}이고, 여기 없는 종류는 VOICES의 기본 소리로 난다. 크기는 작은 스피커에서 기본과 3dB 안쪽이 되게 재서 맞춘 값이다. 킥은 어느 종류에서나 스네어만큼 들린다 */
+  const osc = (type, f, at, end, to) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, at); o.connect(to); o.start(at); o.stop(end); return o; };
+  const cut1 = (type, f, q, to = out) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
+  /* 음 하나의 크기. a 동안 커지고, fade가 있으면 rest만큼 남을 때까지 사그라지다가, 음이 끝나면 딸깍거리지 않게 바로 닫는다 */
+  const level = (at, len, vol, { a = 0.004, fade = 0, rest = 0, off = 0.018, to = out } = {}) => { const g = ctx.createGain(), up = Math.min(a, len * 0.4); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + up); if (fade) g.gain.setTargetAtTime(vol * rest, at + up, fade); g.gain.setTargetAtTime(0, at + len, off); g.connect(to); return g; };
+  const LET = 0.12, bend = (p, at, from, to, len) => { p.setValueAtTime(from, at); p.exponentialRampToValueAtTime(to, at + len); };
+  const shape = f => Float32Array.from({ length: 1025 }, (_, i) => f(i / 512 - 1)), CLIP = shape(x => Math.max(-1, Math.min(1, x * 9)) * 0.8 + x * 0.2), FOLD = shape(x => Math.tanh(Math.abs(x) * 6) * 2), WARM = shape(x => Math.tanh(x * 6));
+  const dirt = (curve, to) => { const w = ctx.createWaveShaper(); w.curve = curve; w.connect(to); return w; };
+  const boom = (at, type, from, to, len, vol, fall = len * 0.5) => { const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + len); g.connect(out); bend(osc(type, from, at, at + len + 0.02, g).frequency, at, from, to, fall); };
+  /* 쇠붙이처럼 서로 맞지 않는 음이 함께 울린다 */
+  const clang = (at, type, l, len, vol, to = out) => { const g = ctx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); g.connect(to); for (const f of l) osc(type, f, at, at + len + 0.02, g); };
+  const even = (f, by, to = 220) => (to / f) ** by;                     // 귀에는 낮은 음이 작게 들린다. 높은 음을 그만큼 줄여 고르게 한다
+  const MORE = {
+    kick: {
+      live(at) { boom(at, 'sine', 112, 56, 0.22, 0.8); boom(at, 'triangle', 330, 140, 0.16, 1.1); hiss(at, 0.07, 0.9, 'bandpass', 1300, 0.5); },
+      808(at) { const g = level(at, 0.5, 1, { a: 0.002, fade: 0.14, to: dirt(WARM, level(at, 0.52, 0.46)) }); bend(osc('sine', 210, at, at + 0.62, g).frequency, at, 210, 52, 0.07); },
+      metal(at) { boom(at, 'sine', 180, 58, 0.12, 0.9); boom(at, 'triangle', 1100, 180, 0.045, 0.7); hiss(at, 0.02, 1.1, 'bandpass', 4200, 0.9); },
+      can(at) { boom(at, 'triangle', 330, 190, 0.14, 1); clang(at, 'square', [417, 688], 0.08, 0.2); },
+    },
+    snare: {
+      live(at) { hiss(at, 0.2, 0.6, 'bandpass', 3400, 0.4); boom(at, 'triangle', 250, 185, 0.13, 0.45); boom(at, 'sine', 430, 335, 0.07, 0.25); },
+      808(at) { hiss(at, 0.1, 0.42, 'highpass', 3800); boom(at, 'sine', 500, 470, 0.07, 0.42); boom(at, 'sine', 250, 236, 0.12, 0.42); },
+      metal(at) { hiss(at, 0.13, 0.9, 'bandpass', 2300, 0.7); hiss(at, 0.24, 0.25, 'highpass', 5000); boom(at, 'triangle', 380, 250, 0.06, 0.6); },
+      can(at) { clang(at, 'square', [563, 921, 1487], 0.16, 0.135); hiss(at, 0.05, 0.4, 'bandpass', 2600, 1.2); },
+    },
+    hat: {
+      live(at) { hiss(at, 0.07, 0.22, 'bandpass', 9500, 0.9); }, 808(at) { clang(at, 'square', [5230, 7411], 0.05, 0.06, cut1('highpass', 6500, 0.7)); },
+      metal(at) { hiss(at, 0.11, 0.12, 'highpass', 6000); }, can(at) { clang(at, 'triangle', [3180, 4870], 0.05, 0.085); },
+    },
+    crash: {
+      live(at) { hiss(at, 1.7, 0.3, 'bandpass', 6200, 0.5); hiss(at, 0.5, 0.2, 'bandpass', 2600, 0.6); }, 808(at) { clang(at, 'square', [2160, 3310, 4770], 0.9, 0.08, cut1('highpass', 3400, 0.7)); hiss(at, 0.7, 0.18, 'highpass', 6000); },
+      metal(at) { hiss(at, 0.8, 0.58, 'bandpass', 3300, 0.9); hiss(at, 1.2, 0.23, 'highpass', 6500); }, can(at) { clang(at, 'triangle', [811, 1307, 2179, 3391], 1.1, 0.105); hiss(at, 0.1, 0.35, 'bandpass', 3000, 1); },
+    },
+    bass: {
+      slap(at, n, len) { const f = MIDI(key + n), g = level(at, len, 0.2, { a: 0.002, fade: 0.1, rest: 0.2 }), b = cut1('lowpass', 3000, 2, g); bend(b.frequency, at, 3800, 420, 0.13); osc('sawtooth', f, at, at + len + LET, b); osc('triangle', f, at, at + len + LET, level(at, len, 0.26, { a: 0.002, fade: 0.25, rest: 0.4 })); hiss(at, 0.014, 0.16, 'bandpass', 2600, 1); },
+      fuzz(at, n, len) { const f = MIDI(key + n), w = dirt(CLIP, cut1('lowpass', 1500, 1.5, level(at, len, 0.075))); osc('sawtooth', f, at, at + len + LET, w); osc('triangle', f, at, at + len + LET, level(at, len, 0.22)); },
+      synth(at, n, len) { const f = MIDI(key + n), g = level(at, len, 0.052, { a: 0.006 }), b = cut1('lowpass', 1800, 11, g); bend(b.frequency, at, 1900, 260, Math.min(0.24, len)); osc('sawtooth', f, at, at + len + LET, b); osc('square', f / 2, at, at + len + LET, b); osc('triangle', f, at, at + len + LET, level(at, len, 0.18)); },
+    },
+    guitar: {
+      clean(at, n, len) { const f = MIDI(key + 12 + n), l = Math.max(len, 0.09), g = level(at, l, 0.275 * even(f, 0.27), { a: 0.006, fade: 0.3, rest: 0.35 }), b = cut1('lowpass', 2600, 0.8, g); bend(b.frequency, at, 4200, 1100, 0.3); osc('triangle', f, at, at + l + LET, b); osc('triangle', f * 1.4983, at, at + l + LET, b); osc('sawtooth', f * 2.004, at, at + l + LET, b); },
+      fuzz(at, n, len) { const f = MIDI(key + 12 + n), l = Math.max(len, 0.09), g = level(at, l, 0.43 * even(f, -0.4), { off: 0.008 }), w = dirt(FOLD, cut1('highpass', 380, 0.7, g)); osc('sawtooth', f, at, at + l + LET, w); osc('square', f * 1.004, at, at + l + LET, w); },
+      wah(at, n, len) { const f = MIDI(key + 12 + n), l = Math.max(len, 0.09), g = level(at, l, 0.72), b = cut1('bandpass', 500, 4, g); b.frequency.setValueAtTime(420, at); b.frequency.exponentialRampToValueAtTime(2300, at + Math.min(0.11, l * 0.6)); b.frequency.exponentialRampToValueAtTime(600, at + Math.max(0.3, l)); osc('sawtooth', f, at, at + l + LET, b); osc('sawtooth', f * 1.4983, at, at + l + LET, b); },
+    },
+    keys: {
+      piano(at, n, len) { const f = MIDI(key + 36 + n), g = level(at, len, 0.15, { a: 0.002, fade: 0.16, rest: 0.15, off: 0.03 }); osc('triangle', f, at, at + len + LET, g); osc('triangle', f * 1.003, at, at + len + LET, g); osc('sine', f * 2.003, at, at + len + LET, level(at, len, 0.08, { a: 0.002, fade: 0.05 })); hiss(at, 0.012, 0.12, 'bandpass', 1800, 1); },
+      organ(at, n, len) { const f = MIDI(key + 36 + n), g = level(at, len, 0.075, { a: 0.008 }), sway = ctx.createGain(); sway.gain.value = 11; osc('sine', 6.6, at, at + len + LET, sway); for (const k of [0.5, 1, 1.5, 2]) sway.connect(osc('sine', f * k, at, at + len + LET, g).detune); },
+      ep(at, n, len) { const f = MIDI(key + 36 + n), g = level(at, len, 0.18, { a: 0.003, fade: 0.35, rest: 0.4, off: 0.03 }), o = osc('sine', f, at, at + len + LET, g), m = level(at, len, f * 1.6, { a: 0.001, fade: 0.09, rest: 0.12, to: o.frequency }); osc('sine', f, at, at + len + LET, m); osc('sine', f * 7, at, at + len + LET, level(at, len, 0.035, { a: 0.001, fade: 0.03 })); },
+      strings(at, n, len) { const f = MIDI(key + 36 + n), g = level(at, len, 0.11, { a: 0.07, off: 0.035 }), b = cut1('lowpass', 2800, 0.5, g); for (const k of [0.994, 1, 1.0065]) osc('sawtooth', f * k, at, at + len + 0.24, b); },
+    },
+    voice: {
+      oo(at, n, len) { const f = MIDI(key + 24 + n), v = even(f, 0.8, 330); sing(at, n, len, [[Math.max(330, f), 3, 0.78 * v], [Math.max(820, f * 2), 6, 0.5 * v], [2300, 10, 0.08]]); },
+      robot(at, n, len) { const f = MIDI(key + 24 + n), l = Math.max(0.12, len), g = level(at, l, 0.85 * even(f, 0.4, 330), { a: 0.006, to: mouth([[Math.max(520, f), 3, 1], [1720, 5, 0.9], [3100, 8, 0.6]]) }), chop = ctx.createGain(), deep = ctx.createGain(); chop.gain.value = 0.55; deep.gain.value = 0.45; chop.connect(g); deep.connect(chop.gain); osc('square', 32, at, at + l + LET, deep); osc('sawtooth', f, at, at + l + LET, chop); },
+      growl(at, n, len) { const f = MIDI(key + 24 + n), l = Math.max(0.12, len), g = level(at, l, 0.4 * even(f, 0.2, 330), { a: 0.02, to: mouth([[610, 2, 1], [1150, 3, 0.8], [2500, 4, 0.5]]) }), w = dirt(CLIP, g), s = ctx.createBufferSource(), air = ctx.createGain(); osc('sawtooth', f, at, at + l + LET, w); osc('sawtooth', f / 2, at, at + l + LET, w); s.buffer = noise; s.loop = true; air.gain.value = 0.5; s.connect(air); air.connect(w); s.start(at); s.stop(at + l + LET); },
     },
   };
+  const voice = (track, kind) => MORE[track]?.[kind] || VOICES[track];
   function play(i, at) {
     if (scene) { key = scene.key; for (const t of LINES) { const x = scene[t] && noteAt(scene[t], i); if (x) VOICES[t](at, x.n, x.len * stepMs(scene) / 1000 * 0.97); } return; }
     const ms = stepMs(song), late = song.swing && i % 4 === 2 ? ms * 0.00066 : 0; key = song.key;
-    for (const [t] of TRACKS) { if (!crew[PART[t]]) continue; const x = noteAt(song[t], i); if (x) through(PART[t], () => VOICES[t](at + late, x.n, x.len * ms / 1000 * 0.97)); }
+    for (const [t] of TRACKS) { if (!crew[PART[t]]) continue; const x = noteAt(song[t], i); if (x) through(PART[t], () => voice(t, kinds[PART[t]])(at + late, x.n, x.len * ms / 1000 * 0.97)); }
     if (crew.clap && i % 8 === 4) VOICES.clap(at + 0.01); if (crew.tick && i % 4 === 0) VOICES.tick(at, i % 16 === 0);   // 혼자 연습할 때는 메트로놈을 켠다
   }
   function loop() {
@@ -141,7 +220,11 @@ export function createBand(make = () => new (globalThis.AudioContext || globalTh
   function stop() { on = false; held = null; clearInterval(timer); timer = 0; ctx?.suspend?.(); }
   return { start, stop, cut, get on() { return on; }, get ctx() { return ctx; }, setSong(s) { if (s === song) return; song = s; if (!scene) next = 0; }, setCrew(c) { for (const k of PARTS) if (crew[k] && !c[k] && doors[k]) { doors[k].forEach(shut); delete doors[k]; } crew = c; }, render(from, count, at = 0) { open(); for (let k = 0; k < count; k++) play(from + k, at + k * stepMs(song) / 1000); },
     /* 리듬 게임은 박을 스스로 세서 친다. 브라우저가 아직 소리를 막고 있으면 마지막에 친 음만 들고 있다가 풀릴 때 낸다. 쌓아 두면 한꺼번에 울린다 */
-    manual(v) { alone = v; }, tap(track, n, at = 0, len = 0.2) { if (!on || !ctx) return; const sound = () => { key = song.key; VOICES[track]?.(Math.max(ctx.currentTime, at), n || 0, len); }; if (ctx.state === 'running') sound(); else held = sound; },
+    manual(v) { alone = v; }, tap(track, n, at = 0, len = 0.2, kind = '') { if (!on || !ctx) return; const sound = () => { key = song.key; voice(track, kind)?.(Math.max(ctx.currentTime, at), n || 0, len); }; if (ctx.state === 'running') sound(); else held = sound; },
+    /* 저절로 나오는 파트를 어떤 소리로 낼지. {파트: 종류}이고 없는 파트는 기본이다. 다 같이 하는 음악(cut)은 늘 기본 소리다 */
+    setKinds(k) { kinds = k || {}; },
+    /* 고른 소리를 잠깐 들려준다. 또 고르면 앞의 것은 끊는다 */
+    taste(part, kind) { if (!on || !ctx) return; const sound = () => { doors.taste?.forEach(shut); delete doors.taste; key = song.key; through('taste', () => { for (const [t, n, at, len] of tasteOf(part)) voice(t, kind)(ctx.currentTime + 0.02 + at, n, len); }); }; if (ctx.state === 'running') sound(); else held = sound; },
     /* 악보를 그리다 누른 한 음을 바로 들려준다 */
     peek(track, n) { if (!on || !ctx) return; key = song.key; VOICES[track]?.(ctx.currentTime + 0.01, n || 0, 0.22); } };
 }

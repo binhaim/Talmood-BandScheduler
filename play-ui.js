@@ -1,9 +1,9 @@
 // 놀이터의 무대. 캐릭터와 소품은 캔버스에 도트로 그리고, 이름과 말풍선은 그 위에 글자로 얹는다.
 // 저장은 하지 않는다. 바뀐 것은 cb로 알리고, 데이터베이스와 주고받는 일은 index.html이 한다.
-import * as Art from './play-art.js?v=2026123108';
-import * as Core from './play-core.js?v=2026123108';
-import * as Sound from './play-sound.js?v=2026123108';
-import * as Bug from './play-bug.js?v=2026123108';
+import * as Art from './play-art.js?v=2026123109';
+import * as Core from './play-core.js?v=2026123109';
+import * as Sound from './play-sound.js?v=2026123109';
+import * as Bug from './play-bug.js?v=2026123109';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
@@ -66,6 +66,7 @@ export function createStage(cb) {
   let frozen = [], shelf2 = Core.hangUp([], Core.SHELF), coldKey = '', iceCame = false;                                   // 냉동 창고의 선반
   let intros = {}, hang = Core.hangUp([]), hangKey = '';                                                // 소개 방의 벽
   const cues = new Set();
+  let toned = '', toneAt = -1e9;                                                                        // 저절로 나오는 파트의 소리, 소리를 고르는 줄이 나오거나 들어간 때
   let note = '';                                                                                        // 게스트가 아직 못 들어온 까닭
   const guest = !!cb.guest, flat = () => !!Core.FLAT[view], hung = () => view === 'board' || view === 'intro' || view === 'ice', serverNow = () => cb.now?.() ?? Date.now(), fingers = new Map(), post = Core.paced(([path, text]) => cb.send(path, text));
 
@@ -82,7 +83,7 @@ export function createStage(cb) {
   const wearing = c => c.wear || c.look, setLook = (c, look) => { const idle = Art.drawFrame(look, 'idle', 0), top = idle.data.findIndex(v => v >= 0); c.look = look; c.wear = null; c.frames = new Map(); c.tall = FEET - Math.floor(top / idle.w); };
   const gone = c => { release(c); c.tag?.remove(); c.bub?.remove(); people.delete(c.mid); if (drag?.o === c) drag = null; };
   /* 명부에 있는 사람은 모두 나온다. 꾸미지 않은 사람은 이름표에서 정해진 모습으로 제 세션의 악기를 든다(parts) */
-  function update({ looks = {}, at = {}, say = {}, art: made = {}, put = {}, show = {}, names = {}, parts: roles = {}, gens = {}, intro = {}, ice = null, came: got = {}, visitors = {}, cue = '', me: who = '', next = '', note: why = '' }) {
+  function update({ looks = {}, at = {}, say = {}, tone: tones = {}, art: made = {}, put = {}, show = {}, names = {}, parts: roles = {}, gens = {}, intro = {}, ice = null, came: got = {}, visitors = {}, cue = '', me: who = '', next = '', note: why = '' }) {
     note = why; intros = intro || {}; if (who !== me) { me = who; cam.follow = true; keys.clear(); }
     if (made !== shelfRaw) { shelfRaw = made; shelf = readShelf(made); for (const c of people.values()) if (c.look?.inst === 'my') c.frames = new Map(); }
     const list = Object.keys(names).map(id => ({ id, part: roles[id] || '' })), ids = JSON.stringify(list); if (ids !== roll) { roll = ids; homes = Core.homes(list); }
@@ -107,6 +108,7 @@ export function createStage(cb) {
     for (const id of items.keys()) if (!put?.[id] || shelf.get(id)?.kind !== 'prop') { items.delete(id); if (picked === id) pick(''); if (drag?.o?.id === id) drag = null; }
     const now = Date.now();
     for (const c of people.values()) { const spot = c.visitor ? visitors[c.mid.slice(6)] : at[c.mid]; if (c.at !== spot) { c.at = spot; arrive(c, spot); } c.idler = !spot; c.say = Core.liveSay(say[c.mid], now); }
+    for (const c of people.values()) c.tone = c.guest || c.visitor ? {} : Sound.parseTone(tones?.[c.mid]);   // 고른 악기 소리. 게스트는 고르지 않는다
     if (show.song !== songId) songId = show.song || ''; whereabouts(now);
     if (!mine()) met = ''; else if (met !== me) { met = me; if (!hung()) turn(mine().where); }                     // 처음 열거나 캐릭터를 만들었을 때는 내 캐릭터가 있는 곳을 보여 준다. 게시판이나 소개를 읽던 중이면 그대로 둔다
     const early = performance.now() - openedAt < 3000;   // 막 열었을 때 오는 것에는 자리를 비운 사이의 지난 일이 섞여 있다
@@ -316,7 +318,13 @@ export function createStage(cb) {
   /* 누가 무엇을 연주하는지 세어 소리와 조명을 맞춘다 */
   function crowd() {
     const n = {}, hands = {}, onStage = view === 'stage', now = performance.now(); for (const c of folk()) { dress(c); const k = c.pass ? '' : c.act === 'play' ? Art.soundOf(wearing(c), ownOf(c.look)) : c.act === 'cheer' || c.act === 'dance' ? 'clap' : ''; if (k && k !== 'none') { n[k] = (n[k] || 0) + 1; if (c.act === 'play' && Core.byHand(c.hit, now)) hands[k] = (hands[k] || 0) + 1; } }
+    voices(now);
     const key = view + JSON.stringify([n, hands]); if (key === crew) return; crew = key; parts = Sound.PARTS.filter(k => n[k]).length; full = parts >= 4 && onStage; if (!parts) delete n.clap; else if (full) n.clap ||= 1; if (view === 'club' && Sound.PARTS.reduce((a, k) => a + (n[k] || 0), 0) === 1) n.tick = 1; beating = !!n.tick; for (const k in hands) if (!(n[k] -= hands[k])) delete n[k]; band.setCrew(n); wake();   // 손으로 치는 사람의 파트는 저절로 나오지 않는다
+  }
+  /* 저절로 나오는 파트는 그 파트를 연주하는 사람이 고른 소리로 난다. 여럿이면 기본이 아닌 것을 고른 사람을, 그런 사람도 여럿이면 번호가 앞선 사람을 따른다. 그래야 어느 화면에서나 같게 들린다 */
+  function voices(now) {
+    const k = {}, by = {}; for (const c of folk()) { if (c.pass || c.act !== 'play' || Core.byHand(c.hit, now)) continue; const part = Art.soundOf(wearing(c), ownOf(c.look)); if (c.tone?.[part] && !(by[part] < c.mid)) { by[part] = c.mid; k[part] = c.tone[part]; } }
+    const text = Sound.formatTone(k); if (text !== toned) { toned = text; band.setKinds(k); }
   }
   /* 머리 위로 지나가는 사람이 있으면 옆에서도 손을 든다 */
   const caught = c => c.act !== 'play' && folk().some(o => { if (!o.dive?.surf || o === c) return false; const p = Core.diveAt(o.dive, performance.now() - o.dive.at); return p.held && p.flat && Math.abs(p.x - c.x) <= Core.DIVE.near[0] && Math.abs(p.y - c.y) <= Core.DIVE.near[1]; });
@@ -589,6 +597,7 @@ export function createStage(cb) {
     const how = pads.length ? HIT[pads[0].black === undefined ? 'drum' : 'tune'][cb.touch() ? 1 : 0] : guest && !has ? WAIT[note] || '' : !has || c.where === view || hung() ? el.how : view === 'club' ? '악기를 누르거나 걸으면 내 캐릭터가 동방으로 들어옵니다.' : `내 캐릭터는 지금 ${NAME[c.where]}에 있습니다. 움직이면 무대로 나옵니다.`, p = el.querySelector('.pl-how'); if (p.textContent !== how) p.textContent = how;
     const pickGen = $('plGen'); if (pickGen && document.activeElement !== pickGen) { const html = '<option value="">기수로 가기</option>' + [...shelf2.labels].reverse().map(l => `<option value="${l.gen}">${l.gen}기 ${l.ids.length}명</option>`).join(''); if (pickGen.dataset.html !== html) { pickGen.dataset.html = html; pickGen.innerHTML = html; } }
     const card = el.querySelector('[data-pl=mycard]'), wrote = has && intros[me] ? '내 소개 고치기' : '내 소개 적기'; if (card && card.textContent !== wrote) card.textContent = wrote; for (const k of Core.POSES) el.querySelector(`[data-pl=${k}]`)?.setAttribute('aria-pressed', String(has && c.where === view && (c.goal || c.act) === k));
+    toneRow(el);
     const b = $('plSound'); b.textContent = loud ? '소리 끄기' : '소리 켜기'; b.setAttribute('aria-pressed', String(loud));
   }
   function songs() {
@@ -663,7 +672,7 @@ export function createStage(cb) {
   const recoil = (c, now) => { const h = c.hit, ms = h ? now - h.at : 1e9; return ms > 120 || c.act !== 'play' || h.part === 'drum' && h.note || still() ? 0 : (h.part === 'guitar' || h.part === 'bass' ? 2 : 1) * (1 - ms / 120); };
   /* 누가 쳤든 똑같이 들리고 보인다. 그 사람의 파트가 저절로 나오던 것을 먼저 끊고 친 음을 낸다 */
   function ring(c, part, note, late = 0) {
-    const pad = Sound.padsOf(part, song)[note], now = performance.now(), side = c.dir === 'l' ? -1 : 1, drum = part === 'drum'; if (!pad) return; c.hit = { part, note, at: now }; crowd(); if (band.on && (c.mid === me || band.ctx.state === 'running')) band.tap(pad.track, pad.n, late && band.ctx.currentTime + late, part === 'mic' ? 0.34 : 0.28);
+    const pad = Sound.padsOf(part, song)[note], now = performance.now(), side = c.dir === 'l' ? -1 : 1, drum = part === 'drum'; if (!pad) return; c.hit = { part, note, at: now }; crowd(); if (band.on && (c.mid === me || band.ctx.state === 'running')) band.tap(pad.track, pad.n, late && band.ctx.currentTime + late, part === 'mic' ? 0.34 : 0.28, Sound.kindOf(c.tone, part));
     sparks.push({ note, drum, at: now, x: c.x + (drum ? side * Art.PIECE[note][0] : (note - 6) * 3), y: drum ? c.y + Art.PIECE[note][1] : c.y - c.tall + 2 }); if (sparks.length > 40) sparks.shift(); wake();
   }
   function strike(note, late) {
@@ -681,6 +690,29 @@ export function createStage(cb) {
   function padRow() {
     const part = playing(), l = part ? Sound.padsOf(part, song) : [], key = part && [part, W, ...l.map(p => p.name + (p.fit || ''))].join(); if (key === padKey) return; padKey = key; pads = l; whites = l.flatMap((p, i) => (p.black ? [] : [i])); for (const [id, f] of fingers) if (f.r) fingers.delete(id);
     padEl.hidden = !part; stage.classList.toggle('jam', !!part); padEl.innerHTML = l.map((p, i) => { const k = whites.filter(w => w < i).length; return `<button type="button" data-n="${i}"${p.black ? ` class="sharp" style="left:${k / whites.length * 100}%"` : ''}>${p.fit ? '<i></i>' : ''}${p.name}${cb.touch() || p.black ? '' : `<kbd>${k + 1}</kbd>`}</button>`; }).join(''); padH = part ? padEl.offsetHeight : 0; cam.follow = true; bar();
+  }
+  /* 들고 있는 악기의 소리를 고르는 줄. 칸이 나와 있는 동안 도움말 앞이나 칸 바로 밑에 나온다(seatTone). 단추라서 숫자 자판은 그대로 칸을 친다 */
+  function toneRow(el) {
+    const part = guest || !pads.length ? '' : playing(); let row = el.querySelector('.pl-tone'); if ((row?.dataset.part || '') !== part) {
+      const acts = el.querySelector('.pl-acts'), was = acts?.getBoundingClientRect().top;
+      row?.remove(); el.querySelector('.pl-how').style.minHeight = ''; if (part) { el.querySelector('.pl-how').insertAdjacentHTML('beforebegin', `<div class="pl-tone" data-part="${part}"><span aria-hidden="true">소리</span><div class="seg" role="group" aria-label="${Sound.TONE_NAME[part]}">${Sound.KINDS[part].map(([k, name]) => `<button type="button" data-tone="${k}">${name}</button>`).join('')}</div></div>`); row = el.querySelector('.pl-tone'); }
+      toneAt = performance.now(); if (part) seatTone(el, row, acts, was); else if (!desk()) fit();
+    }
+    if (part) for (const b of row.querySelectorAll('button')) { const on = b.dataset.tone === Sound.kindOf(mine().tone, part); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  }
+  /* 줄이 나오면 무대가 그만큼 줄어 단추들이 밀려 올라간다. 그러면 연주를 한 번 더 눌러 멈추려던 손가락이 소리를 바꾼다. 그럴 때는 줄을 칸 바로 밑, 단추들 위에 둔다.
+     무대가 더 줄지 못하는 낮은 화면에서는 거꾸로 단추 밑에 있어야 단추가 제자리에 있다. 폭과 높이로 가르지 않고 재어 보아 덜 움직이는 쪽에 둔다 */
+  function seatTone(el, row, acts, was) {
+    const how = el.querySelector('.pl-how'), moved = () => { if (!desk()) fit(); return acts.getBoundingClientRect().top - was; }, low = Math.abs(moved()); if (low <= 16) return;   // 이만큼은 움직여도 누르던 단추가 손가락 밑에 있다
+    el.prepend(row); row.classList.add('top'); let d = moved();
+    if (d > 0 && !desk()) { how.style.minHeight = how.offsetHeight + d + 'px'; const left = moved(); if (left < d) d = left; else { how.style.minHeight = ''; moved(); } }   // 도움말이 두 줄에서 한 줄로 짧아졌으면 그 자리를 비워 둔다
+    if (Math.abs(d) > low) { row.classList.remove('top'); how.style.minHeight = ''; how.before(row); moved(); }
+  }
+  /* 고르면 저장하고 그 소리를 잠깐 들려준다. 그동안 저절로 나오던 내 파트는 쉰다. 줄이 막 나왔을 때 닿은 손가락은 다른 단추를 누르던 것이라 넘긴다 */
+  function chooseTone(e) {
+    const b = e.target.closest('[data-tone]'), part = playing(), c = mine(); if (!b || !part || e.detail && performance.now() - toneAt < 400) return; if (e.detail) b.blur(); listen();
+    const now = performance.now(), text = Sound.formatTone({ ...c.tone, [part]: b.dataset.tone }); if (text !== Sound.formatTone(c.tone)) cb.send('tone/' + me, text || null); c.tone = Sound.parseTone(text);
+    c.hit = { part, note: 0, at: now }; crowd(); band.taste(part, b.dataset.tone); stayOn(); bar(); wake();
   }
   /* 손가락마다 따로 센다. 밀면 지나간 칸이 차례로 울리고, 빨리 밀어 건너뛴 흰 건반도 빠뜨리지 않는다 */
   function slide(f, n) { if (n === f.n) return; if (n < 0 || f.n < 0 || !f.r && playing() === 'drum') { if (n >= 0) strike(n); } else for (let i = f.n, k = 0; i !== n;) { i += Math.sign(n - i); if (i === n || !pads[i].black) strike(i, k++ * 0.03); } f.n = n; }
@@ -762,7 +794,7 @@ export function createStage(cb) {
     if (!root) return;
     const room = window.innerHeight - (stage.getBoundingClientRect().top + window.scrollY); stage.style.height = desk() ? '' : Math.max(200, Math.min(300, room - 64), room - $('plBar').offsetHeight) + 'px';   // 폰을 눕히면 낮아서, 발밑과 단추 한 줄은 보이게 무대를 줄인다
     const r = stage.getBoundingClientRect(); dpr = Math.max(1, window.devicePixelRatio || 1); W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr)); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    s = Core.zoomFor(r.width, r.height, dpr, view); cam.set = false; if (art) { art.board = null; if (!hang.at.size) art.intro = null; } tagH = 0; for (const c of people.values()) c.bw = 0; if (seen !== W + 'x' + H) { seen = W + 'x' + H; if (raf) { cancelAnimationFrame(raf); raf = 0; } clearTimeout(timer); tick(performance.now()); } else wake();
+    const z = s; s = Core.zoomFor(r.width, r.height, dpr, view); cam.set = cam.set && z === s && performance.now() - toneAt < 400; if (art) { art.board = null; if (!hang.at.size) art.intro = null; } tagH = 0; for (const c of people.values()) c.bw = 0; if (seen !== W + 'x' + H) { seen = W + 'x' + H; if (raf) { cancelAnimationFrame(raf); raf = 0; } clearTimeout(timer); tick(performance.now()); } else wake();
   }
   function mount(el) {
     root = el; openedAt = performance.now(); el.innerHTML = stageHTML(guest); stage = $('plStage'); cv = $('plCanvas'); ctx = cv.getContext('2d'); over = $('plOver'); barMine = null; seen = null; cam = { x: 0, y: 0, follow: true, set: false }; clock = ''; led.strip = null; picked = ''; pickEl = call = null;
@@ -770,7 +802,7 @@ export function createStage(cb) {
     props.forEach(o => { o.cv ||= toCanvas(o.art); }); for (const c of people.values()) c.tag = c.bub = null;
     const on = (t, k, fn, o) => { t.addEventListener(k, fn, o); off.push(() => t.removeEventListener(k, fn, o)); };
     on(cv, 'pointerdown', down); on(cv, 'pointermove', move); on(cv, 'pointerup', up); on(cv, 'pointercancel', up); on(cv, 'contextmenu', e => e.preventDefault());
-    on(document, 'keydown', keyDown); on(document, 'keyup', keyUp); on(window, 'blur', letGo); on(root, 'click', click); on(root, 'keydown', sayKey); on(document, 'visibilitychange', () => { if (document.hidden) band.stop(); else if (loud) band.start(); });
+    on(document, 'keydown', keyDown); on(document, 'keyup', keyUp); on(window, 'blur', letGo); on(root, 'click', click); on(root, 'click', chooseTone); on(root, 'keydown', sayKey); on(document, 'visibilitychange', () => { if (document.hidden) band.stop(); else if (loud) band.start(); });
     on(root, 'change', e => { if (e.target.id !== 'plGen') return; const gen = Number(e.target.value); e.target.value = ''; e.target.blur(); toGen(gen); });
     if (!guest) on($('plSong'), 'change', e => { cb.send('show/song', e.target.value); e.target.blur(); });
     padEl = document.createElement('div'); padEl.className = 'pl-pads'; padEl.hidden = true; padEl.setAttribute('role', 'group'); padEl.setAttribute('aria-label', '손으로 치기'); stage.append(padEl); padKey = ''; pads = []; padH = 0; hover = aim = useEl = heard = null; sparks = []; fingers.clear(); count = -1;

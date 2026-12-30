@@ -1,9 +1,9 @@
 // 놀이터의 만들기 창: 캐릭터 꾸미기, 직접 찍기, 소품과 악기 그리기, 곡 만들기, 우리가 만든 것.
 // 여기서는 고르고 그리는 일만 한다. 저장은 cb.save로 넘기고, 되돌리기도 그쪽이 맡는다.
-import * as Art from './play-art.js?v=2026123108';
-import * as Sound from './play-sound.js?v=2026123108';
-import { formatPut, hash } from './play-core.js?v=2026123108';
-import { esc, still, toCanvas, songById } from './play-ui.js?v=2026123108';
+import * as Art from './play-art.js?v=2026123109';
+import * as Sound from './play-sound.js?v=2026123109';
+import { bestKey, formatPut, hash } from './play-core.js?v=2026123109';
+import { esc, still, toCanvas, songById } from './play-ui.js?v=2026123109';
 
 const TABS = [['base', '기본'], ['hair', '머리'], ['face', '얼굴'], ['hat', '모자'], ['top', '옷'], ['legs', '하의'], ['inst', '악기'], ['dots', '직접 찍기']];
 /* 탭마다 고르는 것: [부위, 이름, [[색 자리, 이름, 색 묶음]]] */
@@ -58,16 +58,25 @@ export function dropNote(v, start) { const a = [...v]; a[start] = '.'; cut(a, st
 /* 한 번에 한 음만 난다. 새 음이 덮은 자리의 옛 음은 잘리거나 사라진다 */
 export function putNote(v, i, n, len) { const a = [...v], end = Math.min(a.length, i + Math.max(1, len)); a[i] = NOTE[n]; for (let k = i + 1; k < end; k++) a[k] = '-'; cut(a, end); return a.join(''); }
 
+/* 꾸미기에서 골라 본 소리는 저장하지 않고 닫으면 버린다. 남겨 두면 다음에 모자만 고쳐 저장해도, 그 사이에 동방에서 고른 소리를 덮는다.
+   소리만 다른 걸음은 하나로 합쳐서, 되돌리기를 눌렀는데 아무 일도 없는 걸음이 남지 않게 한다 */
+export function dropTone(s) {
+  const all = [...s.past, s.now, ...[...s.next].reverse()], out = []; if (!all.some(l => l.tone)) return s; let at = 0;
+  all.forEach((l, i) => { const { tone, ...bare } = l, last = out.at(-1); if (!last || Object.keys({ ...last, ...bare }).some(k => last[k] !== bare[k])) out.push(tone ? bare : l); if (i === s.past.length) at = out.length - 1; });
+  return Object.assign(s, { past: out.slice(0, at), now: out[at], next: out.slice(at + 1).reverse() });
+}
+
 export function createMaker(cb) {
   let root = null, box = null, off = [], timer = 0, raf = 0, act = 'idle', tab = 'base', tool = 'pen', ink = PALETTE[6], mirror = false, cur = null, work = null, pad = null, busy = false, thumbs = [];
   let part = 'drum', bar = 0, scale = 'minor', roll = null, band = null, playing = false, resume = false, trail = [];
   const kept = new Map(), $ = id => root?.querySelector('#' + id), now = () => work || cur.now, me = () => cb.me(), data = () => cb.data(), shelf = () => cb.stage.shelf, made = k => [...shelf().values()].filter(x => x.kind === k).sort((a, b) => b.ts - a.ts);
 
   const it = name => `‘${name}’${cb.josa(name, '을', '를')}`;
-  /* 저장하지 않고 닫아도 하던 것은 남아서, 다시 열면 이어서 한다. 한 일은 하나씩 되돌린다 */
+  /* 저장하지 않고 닫아도 하던 것은 남아서, 다시 열면 이어서 한다. 고른 소리만 남지 않는다(dropTone). 한 일은 하나씩 되돌린다 */
   function slot(key, make) { cur = kept.get(key); if (!cur) { cur = { key, past: [], next: [], ...make() }; cur.first = cur.now; kept.set(key, cur); } return cur; }
   const dirty = () => !!cur && cur.now !== cur.first;
-  function set(next) { work = null; if (next !== cur.now) { cur.past.push(cur.now); if (cur.past.length > 100) cur.past.shift(); cur.next = []; cur.now = next; } fresh(); }
+  function set(next) { work = null; if (cur.now.tone && !next.tone) next = { ...next, tone: cur.now.tone };   // 옷을 통째로 갈아입어도 고른 소리는 남는다
+    if (next !== cur.now) { cur.past.push(cur.now); if (cur.past.length > 100) cur.past.shift(); cur.next = []; cur.now = next; } fresh(); }
   function step(from, to) { if (work || !cur?.[from]?.length) return; cur[to].push(cur.now); cur.now = cur[from].pop(); fresh(); }
   const change = o => set({ ...cur.now, ...o });
 
@@ -107,10 +116,17 @@ export function createMaker(cb) {
     },
     inst(l) {
       const own = made('inst');
-      return `<h3>악기</h3><div class="mk-grid inst">${INSTS.map(([k, s, t]) => opt('inst', k + '-' + s, t, thumb(body(() => figure({ ...l, inst: k, shape: s }, k === 'drum' || s === 'synth' ? 'play' : 'idle', 1)), CROP.inst), l.inst === k && l.shape === s)).join('')}</div>${l.inst !== 'my' && l.inst !== 'none' && matters(l, 'instC', 'inst') ? `<h4>악기 색</h4>${colors('instC', l.instC, Art.COLORS.inst, '악기 색')}` : ''}
+      return `<h3>악기</h3><div class="mk-grid inst">${INSTS.map(([k, s, t]) => opt('inst', k + '-' + s, t, thumb(body(() => figure({ ...l, inst: k, shape: s }, k === 'drum' || s === 'synth' ? 'play' : 'idle', 1)), CROP.inst), l.inst === k && l.shape === s)).join('')}</div>${l.inst !== 'my' && l.inst !== 'none' && matters(l, 'instC', 'inst') ? `<h4>악기 색</h4>${colors('instC', l.instC, Art.COLORS.inst, '악기 색')}` : ''}${toneHTML(l)}
         <h3>직접 그린 악기</h3><div class="mk-grid inst">${own.map(x => opt('inst', 'my-' + x.id, x.name, thumb(body(() => figure({ ...l, inst: 'my', shape: x.id })), CROP.inst), l.inst === 'my' && l.shape === x.id)).join('')}<button type="button" class="mk-opt new" data-mk="go" data-view="draw" data-kind="inst"><i>+</i><span>새 악기 그리기</span></button></div>`;
     },
   };
+  /* 든 악기의 소리. 이 창에서 고른 것만 now().tone에 담아 두고, 저장할 때 전에 고른 것과 합친다 */
+  const toneNow = l => ({ ...Sound.parseTone(data().tone?.[me()]), ...l.tone }), toneHTML = l => { const p = Art.soundOf(l, ownOf(l)), name = Sound.TONE_NAME[p]; return name ? `<h4>${name}</h4><div class="mk-tone">${seg('tone', Sound.KINDS[p], Sound.kindOf(toneNow(l), p), name)}</div>` : ''; };
+  /* 고르면 잠깐 들려준다. 곡 만들기처럼 무대의 소리는 멈추고, 꺼 두었어도 여기서는 들린다 */
+  function pickTone(kind) {
+    const p = Art.soundOf(cur.now, ownOf(cur.now)); if (!Sound.KINDS[p]) return; if (Sound.kindOf(toneNow(cur.now), p) !== kind) change({ tone: { ...cur.now.tone, [p]: kind } });
+    if (cb.stage.band.on) { cb.stage.band.stop(); resume = true; } band ||= Sound.createBand(); if (!band.on) { band.setCrew({}); band.setSong(cb.stage.song); band.start(); } band.taste(p, kind);
+  }
   function lookFresh() {
     const l = now(); thumbs = []; $('mkActs').innerHTML = seg('act', ACTS, act, '움직임'); fill($('mkTabs'), TABS.map(([k, t]) => `<button type="button" class="${k === tab ? 'on' : ''}" data-mk="tab" data-v="${k}" aria-pressed="${k === tab}">${t}</button>`).join(''));
     const dots = tab === 'dots', el = $('mkBody'); root.firstElementChild.classList.toggle('paint', dots);
@@ -121,6 +137,7 @@ export function createMaker(cb) {
   async function saveLook() {
     const mid = me(), up = { ['looks/' + mid]: Art.formatLook(cur.now) }; if (!mid) return;
     if (up['looks/' + mid].length > Art.MAX_TEXT) { cb.tell('찍은 점이 너무 많아 저장할 수 없습니다. 색을 조금 줄여 주세요'); return; }
+    if (cur.now.tone) { if (up['looks/' + mid] === Art.formatLook(cur.first)) delete up['looks/' + mid]; up['tone/' + mid] = Sound.formatTone(toneNow(cur.now)) || null; }   // 소리만 고쳤으면 모습은 건드리지 않는다
     if (await save(up, '캐릭터를 저장했습니다')) { kept.delete('look:' + mid); cb.close(); }
   }
 
@@ -225,7 +242,7 @@ export function createMaker(cb) {
     put: x => save({ ['put/' + x.id]: formatPut({ ...cb.stage.middle(), dir: 'r' }) }, `${it(x.name)} ${cb.stage.here()}에 놓았습니다`), away: x => save({ ['put/' + x.id]: null }, `${it(x.name)} 치웠습니다`),
     hold: x => wearInst(x.id, `${it(x.name)} 들었습니다`), lay: () => wearInst('', '악기를 내려놓았습니다'), tune: x => save({ 'show/song': x.id }, `${it(x.name)} 틀었습니다`),
     try(x) { if (!me()) { cb.needMe(); return; } go({ view: 'look' }); tab = 'base'; set({ ...wear(x.look) }); },
-    drop(x) { const up = { ['art/' + x.id]: null }; if (data().put[x.id]) up['put/' + x.id] = null; if (data().best?.[x.id]) up['best/' + x.id] = null; if (data().show.song === x.id) up['show/song'] = null; return save(up, `${it(x.name)} 지웠습니다`); },
+    drop(x) { const up = { ['art/' + x.id]: null }; if (data().put[x.id]) up['put/' + x.id] = null; for (const k of [x.id, bestKey(x.id, true)]) if (data().best?.[k]) up['best/' + k] = null; if (data().show.song === x.id) up['show/song'] = null; return save(up, `${it(x.name)} 지웠습니다`); },
   };
   function wearInst(id, say) { const mid = me(), l = startLook(mid); if (!mid) { cb.needMe(); return; } const first = INSTS.find(([k]) => k === cb.part(mid)); kept.delete('look:' + mid); return save({ ['looks/' + mid]: Art.formatLook({ ...l, inst: id ? 'my' : first?.[0] || 'none', shape: id || first?.[1] || 'x' }) }, say); }
   async function putStock(i) { if (full()) return; const s = Art.STARTERS[i], id = cb.id(); await save({ ['art/' + id]: { kind: 'prop', name: s.name, by: me(), px: Art.formatArt(s.art), ts: Date.now() }, ['put/' + id]: formatPut({ ...cb.stage.middle(), dir: 'r' }) }, `${it(s.name)} ${cb.stage.here()}에 놓았습니다`); }
@@ -298,6 +315,7 @@ export function createMaker(cb) {
     color(d) { if (d.k === 'ink') { ink = d.v; if (tool !== 'fill') tool = 'pen'; inkFresh(); } else change({ [d.k]: d.v }); }, random() { set(Art.randomLook(Math.random, { inst: cur.now.inst, shape: cur.now.shape, instC: cur.now.instC })); }, undo() { step('past', 'next'); }, redo() { step('next', 'past'); },
     tool(d) { tool = d.v; fill($('mkTools'), toolsHTML()); }, mirror() { mirror = !mirror; fill($('mkTools'), toolsHTML()); drawPad(); }, clear() { set(pad.laws.clear(cur.now)); }, hold(d) { change({ hold: d.v }); }, size(d) { const s = Number(d.v); if (s !== cur.now.w) set({ ...cur.now, ...onto(cur.now, s) }); },
     go(d) { if (d.kind === 'inst' && !me()) { cb.needMe(); return; } go({ view: d.view, kind: d.kind, id: d.id, ...(d.from !== undefined ? { from: Number(d.from) } : {}) }); }, savelook: saveLook, savedraw: saveDraw, savesong: saveSong, share: shareLook, stock(d) { putStock(Number(d.v)); },
+    tone(d) { pickTone(d.v); },
     async leave() { const mid = me(); if (await save({ ['looks/' + mid]: null }, '처음 모습으로 되돌렸습니다')) { kept.delete('look:' + mid); cb.close(); } },
     partof(d) { part = d.v; fresh(); }, bar(d) { bar = Number(d.v); fresh(); }, listen() { listen(); }, clearbar() { set(eachTrack(v => clean(v.slice(0, bar * 16) + '.'.repeat(16) + v.slice(bar * 16 + 16)))); },
     copybar() { set(eachTrack(v => clean(bar ? v.slice(0, bar * 16) + v.slice(bar * 16 - 16, bar * 16) + v.slice(bar * 16 + 16) : v.slice(0, 16).repeat(4)))); },
@@ -317,6 +335,7 @@ export function createMaker(cb) {
   }
   function unmount() {
     if (!root) return; if ($('mkName') && cur) cur.name = $('mkName').value; hush(); off.forEach(f => f()); off = []; clearInterval(timer); root = null; pad = roll = work = null;
+    for (const [k, s] of kept) if (k.startsWith('look:')) dropTone(s);
     for (const [k, s] of kept) if (s.now === s.first) kept.delete(k);   // 고치지 않은 것은 남기지 않는다. 다음에 열 때 새로 읽는다
   }
   return { mount, unmount, refresh, back: goBack, get view() { return box?.view; }, get dirty() { return dirty(); }, get now() { return cur ? now() : null; }, get pad() { return pad; }, get roll() { return roll; }, get playing() { return playing; }, get kept() { return kept; } };

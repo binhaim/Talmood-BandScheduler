@@ -26,11 +26,17 @@ test('동방에는 누가 언제 있는지만 나가고, 이름과 제목은 나
 });
 
 test('놀이터에서는 고른 것만 나간다', () => {
-  assert.deepEqual(OPEN_PLAY, ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug', 'say']);
+  assert.deepEqual(OPEN_PLAY, ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug', 'say', 'tone']);
   for (const path of ['say', 'say/m1/text', 'best/a1/m1', 'stamp/x', 'bug', 'bug/n', 'hit', 'looks', 'art/a1/name', 'show/who', 'at/m1/x', 'intro', 'intro/m1', 'intro/m1/text', 'intro/m1/line', 'ice', 'ice/i0101', 'ice/i0101/name', 'ice/i0101/text']) assert.equal(openLine(path, 'x'), undefined, path);
   assert.deepEqual(openLine('art/a1', { kind: 'prop', name: '가람이 만든 것', by: '#m1', px: 'abc', ts: 5 }), { kind: 'prop', px: 'abc' }); assert.deepEqual(openLine('art/a2', { kind: 'inst', hold: 'hand', px: 'abc', name: '이름' }), { kind: 'inst', px: 'abc', hold: 'hand' });
   assert.equal(openLine('art/a1', { kind: 'other', px: 'abc' }), null); assert.equal(openLine('looks/m1', 'x'.repeat(4001)), null); assert.equal(openLine('at/m1', null), null); assert.equal(openLine('at/m1', '1,2,r,idle,0'), '1,2,r,idle,0');
   assert.equal(openLine('hit/m1', 'drum,1,3'), 'drum,1,3'); assert.equal(openLine('bug/now', { w: 7, m: 'm1' }), 7, '누가 잡았는지는 나가지 않는다'); assert.equal(openLine('bug/now', { w: 'x' }), null); assert.deepEqual(diffPlay({ bug: { now: { w: 7, m: 'm1' }, n: { m1: 3 } } }, members, {}), { 'bug/now': 7 });
+});
+
+test('고른 악기 소리는 정해진 꼴일 때만 나가고, 명부에서 지운 사람의 것은 거둔다', () => {
+  assert.equal(openLine('tone/m1', 'drum=808;keys=piano;'), 'drum=808;keys=piano;'); assert.equal(openLine('tone/m1', null), null, '기본으로 돌아가면 밖에서도 지운다');
+  for (const bad of ['', '가람', 'drum=808', 'name=garam;', 'drum=가람;', 'drum=808;가람', 'drum=808;\n', 'x'.repeat(81), 'drum=808;'.repeat(12), 7, true, { drum: '808' }, ['drum=808;']]) assert.equal(openLine('tone/m1', bad), null, JSON.stringify(bad)); for (const path of ['tone', 'tone/m1/drum', 'tone/']) assert.equal(openLine(path, 'drum=808;'), undefined, path);
+  const play = { tone: { m1: 'drum=808;', m2: '가람', gone: 'bass=slap;' } }; assert.deepEqual(diffPlay(play, members, { tone: { m2: 'mic=oo;', gone: 'bass=slap;' } }), { 'tone/m1': 'drum=808;', 'tone/m2': null, 'tone/gone': null }); assert.deepEqual(diffPlay(play, members, { tone: { m1: 'drum=808;' } }), {}); assert.deepEqual(diffPlay({}, members, { tone: { m1: 'drum=808;' } }), { 'tone/m1': null });
 });
 
 test('말풍선은 글과 때만 나가고, 말한 사람의 화면이 내보낸 것만 밖에 있다', () => {

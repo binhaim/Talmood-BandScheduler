@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import * as Art from '../play-art.js';
 import * as Core from '../play-core.js';
 import * as Sound from '../play-sound.js';
-import { chartOf, formatBest, judge, keyName, KEYS, laneOf, LEVELS, parseBest, parseKeys, PARTS, percent, scoreOf, swapKey } from '../play-game.js';
+import { chartOf, formatBest, judge, keyName, KEYS, KEYS5, laneOf, LEVELS, parseBest, parseKeys, PARTS, percent, scoreOf, swapKey } from '../play-game.js';
 import { dropNote, fold, noteStart, onto, putNote, region, settle, unfold } from '../play-make.js';
+import { dropTone } from '../play-make.js';
 import { INTRO_MAX, NAME_MAX, OLD, introText, tidy } from '../play-intro.js';
 import { sampleData } from './sample-data.mjs';
+import { openLine } from '../guest-core.js';
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 const seeded = n => { let r = n * 7919 + 1; return () => { r = Math.imul(r ^ (r >>> 15), 2246822519) + 0x9e3779b9 >>> 0; return r / 4294967296; }; };
@@ -340,6 +343,41 @@ test('게임 기록은 규칙을 통과하고, 있을 수 없는 점수는 읽�
   for (const bad of ['101,1,drum,1,1790000000000', '1001,1,drum,10,1790000000000', '50,1,kazoo,3,1790000000000', '50,1,drum,0,1790000000000', '50,1,drum,11,1790000000000', '50,1,drum,easy,1790000000000', '', null]) assert.equal(parseBest(bad), null, String(bad));
 });
 
+test('5칸 펌프의 악보: 어느 곡 어느 파트든 한 발에 하나씩, 왼발과 오른발을 번갈아 밟는다', () => {
+  const side = l => Math.sign(l - 2), jumps = new Map(LEVELS.map(l => [l.no, 0])), used = [0, 0, 0, 0, 0];
+  for (const { name, score } of Sound.SONGS) for (const [part] of PARTS) { let before = 0; for (const { no, rate } of LEVELS) {
+    const song = Sound.normalizeSong(score), c = chartOf(song, part, no, true), at = `${name} ${part} ${no}단계`, per = c.notes.length / (c.steps * c.ms / 1000), seen = [-1e9, -1e9, -1e9, -1e9, -1e9], steps = [...Map.groupBy(c.notes, n => n.i).values()]; let prev = [];
+    assert.ok(per > before * 1.04 && per <= rate + 0.05, `${at}: 1초에 ${per.toFixed(2)}개`); before = per; assert.deepEqual(chartOf(song, part, no, true), c, `${at}: 다시 만들어도 같다`);
+    for (const l of steps) {
+      const lanes = l.map(n => n.lane).sort(), [{ t }] = l; assert.ok(lanes.every(k => Number.isInteger(k) && k >= 0 && k <= 4) && l.every(n => n.t === t && n.len >= 1 && n.track), at); assert.ok(lanes.length < 3 && (no >= 4 || lanes.length === 1), `${at}: 발은 둘이다`);
+      if (lanes.length > 1) { jumps.set(no, jumps.get(no) + 1); assert.ok(lanes[0] < lanes[1] && lanes[0] < 3 && lanes[1] > 1, `${at}: 한 발로 두 판을 밟을 수는 없다 ${lanes}`); if (part === 'drum') assert.notEqual(l[0].track, l[1].track, `${at}: 같은 북이 겹치지 않는다`); }
+      for (const k of lanes) { assert.ok(t - seen[k] >= 100, `${at}: 한 판을 ${Math.round(t - seen[k])}ms 만에 다시 밟는다`); used[k]++; }
+      if (lanes.length + prev.length === 2 && t - Math.max(...seen) < 300 && side(lanes[0])) assert.notEqual(side(lanes[0]), side(prev[0]), `${at}: ${Math.round(t)}ms에서 같은 발로 두 번 디딘다`);
+      for (const k of lanes) seen[k] = t; prev = lanes;
+    }
+    const mid = c.notes.filter(n => n.lane === 2).length / c.notes.length; assert.ok(mid > 0.12 && mid < 0.5, `${at}: 가운데를 ${Math.round(mid * 100)}% 밟는다`); assert.equal(c.mine.size, c.notes.filter(n => n.own).length, at);
+  } }
+  assert.ok([4, 6, 8, 10].every(no => jumps.get(no) > 100), '네 단계부터는 두 발로 뛴다'); const all = used.reduce((a, b) => a + b); assert.ok(used.every(n => n / all > 0.15 && n / all < 0.3), `다섯 판을 고르게 밟는다 ${used}`);
+  assert.deepEqual(chartOf(Sound.normalizeSong({ bass: '0...' }), 'guitar', 5, true).notes, []);
+});
+test('5칸 펌프가 생겨도 4칸의 악보는 한 글자도 바뀌지 않는다', () => {
+  const song = Sound.normalizeSong({ bpm: 132, key: 28, swing: 1, kick: 'x...x.x.x...x..x', snare: '....x.......x.x.', hat: 'x.x.x.x.x.x.xxx.', crash: 'x' + '.'.repeat(31), bass: '0-0-3---5-3-0---', guitar: '0---7-5-3--.c-7-', keys: '0-------5-------', voice: '7---5-3-....c---' });
+  const text = JSON.stringify(PARTS.map(([p]) => LEVELS.map(({ no }) => { const c = chartOf(song, p, no); return [c.steps, c.ms, c.lead, [...c.mine], c.notes.map(n => [n.t, n.i, n.lane, n.track, n.n, n.len, n.own])]; })));
+  assert.equal(createHash('sha256').update(text).digest('hex').slice(0, 16), 'f409858b1885a931', '펌프를 넣기 전의 코드로 낸 값이다. 4칸의 악보를 일부러 고쳤을 때만 바꾼다');
+});
+test('5칸 펌프의 키는 자판에 발판처럼 놓이고, 숫자 키패드도 듣는다. 4칸의 키와 섞이지 않는다', () => {
+  assert.deepEqual(KEYS5.map(keyName), ['Z', 'Q', 'S', 'E', 'C']); const pad = ['Numpad1', 'Numpad7', 'Numpad5', 'Numpad9', 'Numpad3']; assert.deepEqual(KEYS5.map(k => laneOf(KEYS5, k)), [0, 1, 2, 3, 4]); assert.deepEqual(pad.map(k => laneOf(KEYS5, k)), [0, 1, 2, 3, 4]);
+  for (const k of ['ArrowLeft', 'ArrowUp', 'KeyD', 'Numpad2', 'Digit7']) assert.equal(laneOf(KEYS5, k), -1, k); for (const k of pad) assert.equal(laneOf(KEYS, k), -1, '4칸은 숫자 키패드를 듣지 않는다');
+  for (const [name, own, want] of [['가운데를 Num 5로 골라도 나머지 넷이 그대로 된다', ['KeyZ', 'KeyQ', 'Numpad5', 'KeyE', 'KeyC'], [0, 1, 2, 3, 4]], ['다른 발판에 고른 것만 고른 대로 친다', ['KeyZ', 'KeyQ', 'Numpad7', 'KeyE', 'KeyC'], [0, 2, 2, 3, 4]], ['다섯을 다 고르면 고른 대로다', [...pad].reverse(), [4, 3, 2, 1, 0]]]) assert.deepEqual([pad.map(k => laneOf(own, k)), own.map(k => laneOf(own, k))], [want, [0, 1, 2, 3, 4]], name);
+  const own = ['KeyA', 'KeyW', 'Space', 'KeyO', 'KeyL']; assert.deepEqual(parseKeys(own.join(','), KEYS5), own); for (const bad of [null, '', KEYS.join(','), 'KeyA,KeyW,Space,KeyO', 'KeyA,KeyA,Space,KeyO,KeyL', 'KeyA,KeyW,Escape,KeyO,KeyL']) assert.deepEqual(parseKeys(bad, KEYS5), KEYS5, String(bad));
+  assert.deepEqual(parseKeys(KEYS5.join(',')), KEYS); assert.deepEqual(swapKey(KEYS5, 0, 'KeyC'), ['KeyC', 'KeyQ', 'KeyS', 'KeyE', 'KeyZ']); assert.deepEqual(KEYS5, ['KeyZ', 'KeyQ', 'KeyS', 'KeyE', 'KeyC'], '처음 키는 그대로다');
+});
+test('5칸 펌프의 순위는 곡마다 따로 모으고, 규칙이 받는 이름이며, 어느 곡의 id와도 겹치지 않는다', () => {
+  const rule = play.best.$songId['.validate'], long = 'a_' + 'x'.repeat(22), ids = [...Sound.SONGS.map(s => s.id), 'a_1', 'a_k3j9x2q', 'a_' + 'y'.repeat(17), 'a_' + 'y'.repeat(18), long, long.slice(0, 23) + 'y', long.slice(0, 23)], keys = ids.map(id => Core.bestKey(id, true));
+  ids.forEach((id, i) => { assert.equal(Core.bestKey(id), id, '4칸은 예전 그대로다'); assert.ok(Art.ART_ID.test(id) && allowed(rule, keys[i]), keys[i]); assert.equal(Core.bestKey(id, true), keys[i]); assert.match(keys[i], /^pumpx?_/); }); assert.equal(new Set([...ids, ...keys]).size, ids.length * 2); assert.equal(Core.bestKey('rock', true), 'pump_rock');
+  assert.match(read('index.html'), /genId\('a'\)/, '만든 곡의 id는 a_로 시작한다'); assert.ok(Sound.SONGS.every(s => !s.id.includes('_')));
+});
+
 test('월 오브 데스와 모쉬핏의 음악은 움직임과 길이가 같고, 부딪히는 순간에 터진다', () => {
   for (const kind of Object.keys(Core.PIT)) { const s = Sound.SCENES[kind]; assert.ok(Math.abs(s.steps * Sound.stepMs(s) - Core.PIT[kind]) < 1, kind); for (const t of ['kick', 'snare', 'bass', 'guitar', 'crash', 'roar', 'shout']) assert.equal(s[t].length, s.steps, `${kind} ${t}`); for (const t of ['kick', 'guitar', 'crash']) assert.ok(Sound.noteAt(s[t], 0), '첫 박에 연다'); }
   const s = Sound.SCENES.wall, step = ms => ms / Sound.stepMs(s), whole = ms => Math.abs(step(ms) - Math.round(step(ms))) < 0.01 && Math.round(step(ms)) % 4 === 0; for (const k of ['split', 'wait', 'clash', 'leave']) assert.ok(whole(Core.WALL[k]), `${k}은 박에 맞는다`); for (const k of ['in', 'leave']) assert.ok(Math.abs(Core.RING[k] / Sound.stepMs(Sound.SCENES.pit) % 16) < 0.01, k);
@@ -363,6 +401,47 @@ test('다 같이 추는 춤은 줄을 맞추고, 모두 같은 때에 같은 동
   for (let ms = 0; ms < Core.PIT.disco; ms += 16) { const a = Core.pitAt('disco', ms, cast[5]), b = Core.pitAt('disco', ms + 16, cast[5]); assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 9, `${ms}에 순간이동하지 않는다`); if (a.act === 'dance') assert.ok(a.pose >= 0 && a.pose < Art.DANCE_FRAMES); }
   for (let q = 0; q < 96; q += 0.25) { const a = Core.danceNow(q, 40), b = Core.danceNow(q + 96 * 5000, 40); assert.deepEqual(a, b, '언제 눌러도 같은 자리를 추고 있다'); assert.ok(Number.isInteger(a.pose) && a.pose < Art.DANCE_FRAMES && a.up >= 0 && a.up < 20 && Math.abs(a.dx) < 14); }
   const s = Sound.SCENES.disco, claps = Array.from({ length: s.steps }, (_, i) => i).filter(i => Sound.noteAt(s.clap, i)); for (const i of claps) assert.equal(Core.discoStep(i * 120 + 1).pose, 1, `${i}번째 칸의 손뼉은 손뼉 치는 그림과 맞는다`); assert.ok(claps.length >= 6); assert.ok(Math.abs(Core.DISCO.bar - Sound.stepMs(s) * 16) < 0.01);
+});
+
+test('고른 악기 소리: 기본이 아닌 것만 적고, 모르는 것은 기본으로 읽고, 규칙이 같은 종류만 받는다', () => {
+  const rules = JSON.parse(read('database.rules.json')).rules, inside = play.tone.$memberId, rule = inside['.validate'], ok = text => text.length > 0 && allowed(rule, text), { PARTS, KINDS } = Sound;
+  assert.deepEqual(Object.keys(KINDS), PARTS); for (const p of PARTS) { assert.ok(KINDS[p].length >= 4 && KINDS[p].length <= 6, p); for (const i of [0, 1]) assert.equal(new Set(KINDS[p].map(k => k[i])).size, KINDS[p].length); assert.ok(Sound.TONE_NAME[p]); }
+  assert.equal(inside['.write'], play.looks.$memberId['.write'], '모습과 같은 사람만 쓴다'); assert.equal(rules.open.play.tone.$memberId['.validate'], rule, '밖에 나가는 사본도 같은 꼴이다'); assert.match(rule, /length >= 1 /);
+  let all = [{}]; for (const p of PARTS) all = all.flatMap(o => KINDS[p].map(([k]) => ({ ...o, [p]: k }))); assert.equal(all.length, 1600);
+  for (const o of all) { const text = Sound.formatTone(o), back = Sound.parseTone(text); for (const p of PARTS) { assert.equal(Sound.kindOf(back, p), o[p]); assert.equal(p in back, o[p] !== KINDS[p][0][0], '기본은 적지 않는다'); } if (text) assert.ok(ok(text), text); assert.equal(openLine('tone/m1', text), text || null); }
+  assert.equal(Sound.formatTone({ mic: 'oo', drum: '808', keys: 'arcade' }), 'drum=808;mic=oo;', '적는 차례가 늘 같다'); assert.equal(Sound.formatTone({}), ''); assert.equal(Sound.formatTone(null), '');
+  for (const bad of [null, undefined, 7, {}, '', 'drum', 'drum=', 'drum=arcade;', 'drum=toString;', 'kazoo=808;', '__proto__=808;', 'x'.repeat(5000), 'drum=808;'.repeat(20)]) { assert.deepEqual(Sound.parseTone(bad), {}, String(bad).slice(0, 20)); for (const p of PARTS) assert.equal(Sound.kindOf(Sound.parseTone(bad), p), KINDS[p][0][0]); }
+  assert.deepEqual(Sound.parseTone('drum=nope;bass=slap;'), { bass: 'slap' }, '모르는 종류는 그 파트만 기본이다'); assert.equal(Sound.kindOf(undefined, 'drum'), 'arcade'); assert.equal(Sound.kindOf({ drum: 'slap' }, 'drum'), 'arcade'); assert.equal(Sound.kindOf({}, 'none'), '');
+  for (const bad of ['', 'drum=arcade;', 'drum=808', 'mic=oo;drum=808;', 'drum=808;drum=808;', 'drum=slap;', 'drum=808;x', '<b>', ' drum=808;']) assert.ok(!ok(bad), bad);
+});
+
+test('꾸미기에서 들어만 본 소리는 닫으면 버리고, 고치던 모습과 되돌릴 걸음은 남긴다', () => {
+  const first = { hat: 'none', dots: {} }, metal = { ...first, tone: { drum: 'metal' } }, cap = { ...metal, hat: 'cap' }, red = { ...cap, hatC: 'red' }, bare = l => { const { tone, ...o } = l; return o; }, slot = (past, now, next = []) => ({ key: 'look:m1', name: 'x', first, past, now, next });
+  assert.equal(dropTone(slot([first], metal)).now, first, '소리만 골랐으면 고친 것이 없다'); assert.deepEqual(dropTone(slot([first, metal], { ...first, tone: { drum: 'can' } })), slot([], first));
+  assert.deepEqual(dropTone(slot([first, metal], cap)), slot([first], bare(cap)), '모습은 남는다'); assert.deepEqual(dropTone(slot([first, metal, cap], red)), slot([first, bare(cap)], bare(red)));
+  assert.deepEqual(dropTone(slot([first], metal, [red, cap])), slot([], first, [bare(red), bare(cap)]), '되돌려 둔 것도 다시 할 수 있다'); assert.deepEqual(dropTone(slot([first, metal], cap, [{ ...red, tone: { drum: 'can' } }, { ...cap, tone: { drum: 'can' } }])), slot([first], bare(cap), [bare(red)]));
+  const plain = slot([first, { ...first }], { ...first }); assert.equal(dropTone(plain), plain); assert.equal(plain.past.length, 2, '소리를 고르지 않았으면 그대로 둔다');
+});
+
+test('종류마다 다른 소리가 나고, 낸 소리는 모두 끝이 있고, 다 같이 하는 음악은 늘 기본 소리다', () => {
+  let made = [], now = 0; const param = (o, k) => ({ get value() { return 0; }, set value(v) { o.set.push(`${k}=${v}`); }, setValueAtTime(v, t) { assert.ok(Number.isFinite(v) && Number.isFinite(t), `${o.kind} ${k} ${v} ${t}`); o.set.push(`${k}@${v}`); }, linearRampToValueAtTime(v) { assert.ok(Number.isFinite(v)); }, exponentialRampToValueAtTime(v) { assert.ok(v > 0, '0으로는 갈 수 없다'); }, setTargetAtTime(v) { assert.ok(Number.isFinite(v)); }, cancelScheduledValues() {} });
+  const node = kind => { const o = { kind, set: [], to: [], connect(n) { o.to.push(n); return n; }, disconnect() {}, start(at) { o.from = at; }, stop(at) { o.till = at; }, getChannelData: () => new Float32Array(8) }; for (const k of ['gain', 'frequency', 'detune', 'Q', 'threshold', 'ratio']) o[k] = param(o, k); made.push(o); return o; }, end = node('end');
+  const ctx = new Proxy({}, { get: (_, k) => (k === 'state' ? 'running' : k === 'sampleRate' ? 8 : k === 'currentTime' ? now : k === 'destination' ? end : /^create/.test(k) ? () => node(k.slice(6)) : () => {}) }), band = Sound.createBand(() => ctx), song = Sound.normalizeSong(Sound.SONGS[0].score), DRUMS = ['kick', 'snare', 'hat', 'crash'], TRACK = { drum: DRUMS, bass: ['bass'], guitar: ['guitar'], keys: ['keys'], mic: ['voice'] };
+  const said = run => { made = []; run(); return made.map(o => `${o.kind} ${o.type || ''} ${o.set.join(' ')}`).join('|'); }, voices = l => l.filter(o => /Oscillator|BufferSource/.test(o.kind)), heard = o => o === end || o.to.some(x => x.to ? heard(x) : true);
+  band.setSong(song); band.start(); band.tap('kick', 0);
+  for (const p of Sound.PARTS) for (const t of TRACK[p]) {
+    const seen = new Map(), base = said(() => band.tap(t, 7, 1, 0.3)), most = made.length; for (const [k, name] of Sound.KINDS[p]) {
+      const one = said(() => band.tap(t, 7, 1, 0.3, k)); assert.ok(!seen.has(one), `${t} ${name}: ${seen.get(one)}와 같은 소리다`); seen.set(one, name); assert.ok(voices(made).length > 0);
+      assert.ok(made.length <= Math.max(most + 3, 11), `${t} ${name}: 한 음에 ${made.length}개는 폰에 무겁다`); for (const o of voices(made)) { assert.ok(o.till > o.from && o.till < o.from + 2.5, `${t} ${name}: 끝나지 않는 소리가 있다`); assert.ok(heard(o), `${t} ${name}: 어디에도 이어지지 않은 소리가 있다`); }
+    }
+    assert.equal(said(() => band.tap(t, 7, 1, 0.3, Sound.KINDS[p][0][0])), base, '맨 앞이 기본 소리다'); assert.equal(said(() => band.tap(t, 7, 1, 0.3, 'nope')), base, '모르는 종류는 기본 소리다'); assert.notEqual(base, said(() => {}));
+  }
+  /* 저절로 나오는 곡은 파트마다 고른 소리로 난다 */
+  const play1 = (crew, kinds) => { band.setCrew({}); band.setKinds(kinds); band.setCrew(crew); return said(() => band.render(0, 32)); }, solo = play1({ bass: 1 }, {}); assert.notEqual(play1({ bass: 1 }, { bass: 'slap' }), solo); assert.equal(play1({ bass: 1 }, { drum: '808', bass: 'round' }), solo, '다른 파트의 소리는 그대로다'); assert.equal(play1({ bass: 1 }, null), solo);
+  const wall = kinds => { band.setCrew({}); band.setKinds(kinds); return said(() => { band.cut({ ...Sound.SCENES.wall, from: Sound.clockNow() }); band.cut(); }); }, plain = wall({}).split('|').length; assert.ok(plain > 5); assert.equal(wall({ drum: '808', bass: 'slap', guitar: 'fuzz' }).split('|').length, plain);
+  /* 고르면 잠깐 들려주고, 또 고르면 앞의 것을 끊는다 */
+  for (const p of Sound.PARTS) { made = []; band.taste(p, Sound.KINDS[p][1][0]); const l = voices(made); assert.ok(l.length >= 3 && Math.max(...l.map(o => o.till)) < 2.6, `${p}: 짧게 들려준다`); const shut = [], doors = made.filter(o => o.kind === 'Gain').slice(0, 2); for (const d of doors) d.gain.setTargetAtTime = v => shut.push(v); band.taste(p, Sound.KINDS[p][0][0]); assert.deepEqual(shut, [0, 0], p); }
+  band.stop(); made = []; band.taste('drum', '808'); assert.equal(voices(made).length, 0, '소리를 꺼 두었으면 들려주지 않는다');
 });
 
 test('음악을 갈아 끼우면 하던 곡은 멎고, 여는 음을 놓치지 않고, 끝나면 하던 곡으로 돌아온다', async () => {

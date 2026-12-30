@@ -60,6 +60,11 @@
             ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^(drum,[0-3]|(bass|guitar|keys|mic),([0-9]|1[0-2])),[0-9][0-9]?$/)"
           }
         },
+        "tone": {
+          "$memberId": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80 && newData.val().matches(/^(drum=(live|808|metal|can);)?(bass=(slap|fuzz|synth);)?(guitar=(clean|fuzz|wah);)?(keys=(piano|organ|ep|strings);)?(mic=(oo|robot|growl);)?$/)"
+          }
+        },
         "say": {
           "$memberId": {
             ".validate": "newData.hasChildren(['text', 'ts'])",
@@ -278,6 +283,12 @@
             "$memberId": {
               ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
               ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^(drum,[0-3]|(bass|guitar|keys|mic),([0-9]|1[0-2])),[0-9][0-9]?$/)"
+            }
+          },
+          "tone": {
+            "$memberId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80 && newData.val().matches(/^(drum=(live|808|metal|can);)?(bass=(slap|fuzz|synth);)?(guitar=(clean|fuzz|wah);)?(keys=(piano|organ|ep|strings);)?(mic=(oo|robot|growl);)?$/)"
             }
           },
           "say": {

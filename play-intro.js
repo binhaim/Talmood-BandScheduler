@@ -1,8 +1,8 @@
 // 놀이터의 소개 창: 한 사람의 카드를 보여 주고, 내 카드면 고친다. 냉동 창고의 사람은 부원 누구나 이름과 소개글을 적어 줄 수 있다.
 // 저장과 되돌리기는 cb.save가 맡는다. 여기 적는 글은 부원끼리만 보는 것이라 게스트가 읽는 open에는 적지 않는다.
-import * as Art from './play-art.js?v=2026123108';
-import { coldName, coldPart, hash } from './play-core.js?v=2026123108';
-import { esc, still, toCanvas } from './play-ui.js?v=2026123108';
+import * as Art from './play-art.js?v=2026123109';
+import { coldName, coldPart, hash } from './play-core.js?v=2026123109';
+import { esc, still, toCanvas } from './play-ui.js?v=2026123109';
 
 export const INTRO_MAX = 500;                // 소개글 하나의 길이. database.rules.json의 play/intro/text와 같다
 /* 처음에는 칸이 여섯이었다. 그때 적은 것은 버리지 않고 소개글 뒤에 이어서 보여 주고, 고쳐서 저장하면 소개글 하나로 합친다 */
