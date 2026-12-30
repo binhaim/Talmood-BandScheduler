@@ -27,7 +27,7 @@ test('동방에는 누가 언제 있는지만 나가고, 이름과 제목은 나
 
 test('놀이터에서는 고른 것만 나간다', () => {
   assert.deepEqual(OPEN_PLAY, ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug', 'say']);
-  for (const path of ['say', 'say/m1/text', 'best/a1/m1', 'stamp/x', 'bug', 'bug/n', 'hit', 'looks', 'art/a1/name', 'show/who', 'at/m1/x', 'intro', 'intro/m1', 'intro/m1/line']) assert.equal(openLine(path, 'x'), undefined, path);
+  for (const path of ['say', 'say/m1/text', 'best/a1/m1', 'stamp/x', 'bug', 'bug/n', 'hit', 'looks', 'art/a1/name', 'show/who', 'at/m1/x', 'intro', 'intro/m1', 'intro/m1/text', 'intro/m1/line']) assert.equal(openLine(path, 'x'), undefined, path);
   assert.deepEqual(openLine('art/a1', { kind: 'prop', name: '가람이 만든 것', by: '#m1', px: 'abc', ts: 5 }), { kind: 'prop', px: 'abc' }); assert.deepEqual(openLine('art/a2', { kind: 'inst', hold: 'hand', px: 'abc', name: '이름' }), { kind: 'inst', px: 'abc', hold: 'hand' });
   assert.equal(openLine('art/a1', { kind: 'other', px: 'abc' }), null); assert.equal(openLine('looks/m1', 'x'.repeat(4001)), null); assert.equal(openLine('at/m1', null), null); assert.equal(openLine('at/m1', '1,2,r,idle,0'), '1,2,r,idle,0');
   assert.equal(openLine('hit/m1', 'drum,1,3'), 'drum,1,3'); assert.equal(openLine('bug/now', { w: 7, m: 'm1' }), 7, '누가 잡았는지는 나가지 않는다'); assert.equal(openLine('bug/now', { w: 'x' }), null); assert.deepEqual(diffPlay({ bug: { now: { w: 7, m: 'm1' }, n: { m1: 3 } } }, members, {}), { 'bug/now': 7 });
@@ -43,7 +43,7 @@ test('말풍선은 글과 때만 나가고, 말한 사람의 화면이 내보낸
 });
 
 test('밖에 적힌 것을 다른 줄만 맞춘다', () => {
-  const play = { looks: { m1: 'L', gone: 'L' }, at: { m1: '1,2,r,idle,0' }, say: { m1: { text: '안녕', ts: 1 } }, art: { a1: { kind: 'prop', name: '이름', by: '#m1', px: 'p', ts: 1 } }, put: { a1: '5,5', a9: '1,1' }, best: { a1: { m1: 3 } }, intro: { m1: { line: '부원끼리 보는 소개', tmi: '왼손잡이' } } };
+  const play = { looks: { m1: 'L', gone: 'L' }, at: { m1: '1,2,r,idle,0' }, say: { m1: { text: '안녕', ts: 1 } }, art: { a1: { kind: 'prop', name: '이름', by: '#m1', px: 'p', ts: 1 } }, put: { a1: '5,5', a9: '1,1' }, best: { a1: { m1: 3 } }, intro: { m1: { text: '부원끼리 보는 소개', tmi: '왼손잡이' } } };
   const up = diffPlay(play, members, { at: { m1: '0,0,r,idle,0', gone: '1,1,r,idle,0' }, art: { a0: { kind: 'prop', px: 'old' } }, say: { m1: '몰래' } });
   assert.deepEqual(up, { 'looks/m1': 'L', 'at/m1': '1,2,r,idle,0', 'at/gone': null, 'art/a1': { kind: 'prop', px: 'p' }, 'art/a0': null, 'put/a1': '5,5', 'say/m1': null });
   const there = { looks: { m1: 'L' }, at: { m1: '1,2,r,idle,0' }, art: { a1: { kind: 'prop', px: 'p' } }, put: { a1: '5,5' } }; assert.deepEqual(diffPlay(play, members, there), {}, '같으면 아무것도 적지 않는다');
@@ -52,7 +52,7 @@ test('밖에 적힌 것을 다른 줄만 맞춘다', () => {
 
 test('걷는 동안의 자리는 마지막 것만 모아 적고, 못 적으면 조금 있다가 다시 적는다', async () => {
   const sent = [], waits = []; let bad = 0, go; const m = createMirror({ live: () => true, random: () => 0, wait: ms => { waits.push(ms); return tick(); }, post: async up => { if (bad-- > 0) throw new Error('같은 순간'); sent.push(up); if (go) await go; } });
-  m.put({ 'at/m1': '1,1,r,walk,0' }); m.put({ 'at/m1': '2,1,r,walk,0', 'at/m2': '5,5,r,idle,0' }); assert.equal(m.put({ 'best/a1/m1': 3 }), false); assert.equal(m.put({ 'intro/m1': { line: '부원끼리 보는 소개' } }), false); for (let i = 0; i < 9; i++) await tick();
+  m.put({ 'at/m1': '1,1,r,walk,0' }); m.put({ 'at/m1': '2,1,r,walk,0', 'at/m2': '5,5,r,idle,0' }); assert.equal(m.put({ 'best/a1/m1': 3 }), false); assert.equal(m.put({ 'intro/m1': { text: '부원끼리 보는 소개' } }), false); for (let i = 0; i < 9; i++) await tick();
   assert.deepEqual(sent, [{ 'at/m1': '2,1,r,walk,0', 'at/m2': '5,5,r,idle,0' }]); assert.equal(m.left, 0);
   bad = 2; m.put({ 'at/m1': '3,1,r,idle,0' }); for (let i = 0; i < 12; i++) await tick(); assert.deepEqual(sent.slice(1), [{ 'at/m1': '3,1,r,idle,0' }]);
   const warn = console.warn; console.warn = () => {}; try { bad = 99; m.put({ 'at/m1': '4,1,r,idle,0' }); for (let i = 0; i < 30; i++) await tick(); } finally { console.warn = warn; } assert.equal(sent.length, 2); assert.equal(m.left, 0, '계속 안 되면 그만둔다');

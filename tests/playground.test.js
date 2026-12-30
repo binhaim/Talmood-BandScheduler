@@ -6,7 +6,7 @@ import * as Core from '../play-core.js';
 import * as Sound from '../play-sound.js';
 import { chartOf, formatBest, judge, LEVELS, parseBest, PARTS, percent, scoreOf } from '../play-game.js';
 import { dropNote, fold, noteStart, onto, putNote, region, settle, unfold } from '../play-make.js';
-import { FIELDS, INTRO_MAX, cleanIntro } from '../play-intro.js';
+import { INTRO_MAX, OLD, introText, tidy } from '../play-intro.js';
 import { sampleData } from './sample-data.mjs';
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
@@ -25,17 +25,15 @@ test('게시판과 소개 방의 자리도 저장되고, 모르는 방은 거절
   const seat = JSON.parse(read('database.rules.json')).rules.guest.$slot.at['.validate']; for (const room of ['b', 'i']) assert.ok(!allowed(seat, `120,200,r,idle,0,${room}29712345`), '게스트는 두 방에 들어가지 못한다');
 });
 
-test('자기소개는 아는 칸만 다듬어 남기고, 규칙과 길이가 같다', () => {
-  const rule = play.intro.$memberId, keys = FIELDS.map(([k]) => k); assert.deepEqual(keys, ['line', 'music', 'song', 'food', 'now', 'tmi']);
-  assert.deepEqual(Object.keys(rule).filter(k => !/^[.$]/.test(k)), keys); assert.equal(rule.$other['.validate'], false); assert.equal(rule['.write'], play.looks.$memberId['.write'], '캐릭터와 같은 사람이 적는다');
-  for (const k of keys) { const text = rule[k]['.validate']; assert.ok(allowed(text, '가'.repeat(INTRO_MAX)) && !allowed(text, '가'.repeat(INTRO_MAX + 1)) && text.includes('newData.isString()') && text.includes('length >= 1'), k); }
-  for (const [, name, eg] of FIELDS) assert.ok(name && eg.length <= 24, `${name}: 좁은 폰에서도 보기가 잘리지 않는다`);
-  assert.deepEqual(cleanIntro({ line: '  안녕\n하세요\t\u0000 ', food: '   ', tmi: '\u0007', now: 5, song: null, music: { x: 1 }, extra: '몰래' }), { line: '안녕 하세요' });
-  for (const none of [null, undefined, '', '글자', 7, [], {}, { line: '' }, { line: ' \n ' }, { extra: 'x' }]) assert.equal(cleanIntro(none), null, JSON.stringify(none));
-  const cut = cleanIntro({ line: '가'.repeat(59) + '🎸🎸', music: '가'.repeat(59) + '\ud83c', song: '\udfb8 곡', food: '🎸'.repeat(30) }); assert.deepEqual(cut, { line: '가'.repeat(59), music: '가'.repeat(59), song: '곡', food: '🎸'.repeat(30) }, '이모지 반쪽은 남기지 않고, 온전한 것은 그대로 둔다');
-  assert.deepEqual(cleanIntro(cut), cut); const html = { tmi: '<img src=x onerror=alert(1)> "따옴표" & \'작은 것\'' }; assert.deepEqual(cleanIntro(html), html, '글자는 바꾸지 않는다. 화면에 넣을 때 바꾼다');
+test('소개글은 줄을 살려 다듬고, 예전 칸에 적은 것은 이어 붙인다. 규칙과 길이가 같다', () => {
+  const rule = play.intro.$memberId, old = OLD.map(([k]) => k), fits = (k, n) => { const text = rule[k]['.validate']; assert.ok(allowed(text, '가'.repeat(n)) && !allowed(text, '가'.repeat(n + 1)) && text.includes('newData.isString()') && text.includes('length >= 1'), k); };
+  assert.deepEqual(Object.keys(rule).filter(k => !/^[.$]/.test(k)), ['text', ...old]); assert.equal(rule.$other['.validate'], false); assert.equal(rule['.write'], play.looks.$memberId['.write'], '캐릭터와 같은 사람이 적는다'); fits('text', INTRO_MAX); for (const k of old) fits(k, 60);
+  assert.equal(tidy('  안녕\r\n하세요\t \u0000\n\n\n\n\n끝 \n '), '안녕\n하세요\n\n끝'); assert.equal(tidy('🎸\ud83c 곡\udfb8'), '🎸 곡', '이모지 반쪽은 남기지 않는다'); assert.equal(tidy('🎸'.repeat(250)), '🎸'.repeat(250)); const html = '<img src=x onerror=alert(1)> "따옴표" & \'작은 것\''; assert.equal(tidy(html), html, '글자는 바꾸지 않는다. 화면에 넣을 때 바꾼다');
+  for (const none of [null, undefined, '', '글자', 7, [], {}, { text: '' }, { text: ' \n ' }, { text: 5 }, { text: { x: 1 } }, { line: '', food: '\u0007' }, { extra: 'x' }]) assert.equal(introText(none), '', JSON.stringify(none));
+  assert.equal(introText({ text: '하나\n둘' }), '하나\n둘'); assert.equal(introText({ tmi: '왼손잡이', line: '안녕', food: ' 떡\n볶이 ', extra: '몰래' }), '안녕\n좋아하는 음식: 떡 볶이\nTMI: 왼손잡이', '예전 칸은 이름을 붙여 차례대로'); assert.equal(introText({ text: '새 글', line: '예전 화면에서 적은 것' }), '새 글\n예전 화면에서 적은 것', '새로고침하지 않은 화면에서 적은 것도 보인다');
+  const full = introText(Object.fromEntries(old.map(k => [k, '가'.repeat(60)]))); assert.ok(full.length <= INTRO_MAX && tidy(full) === full, `여섯 칸을 모두 채웠어도 한 글에 다 들어간다 ${full.length}`);
   const { members, play: { intro } } = sampleData('2026-09-09'), ids = Object.keys(members), wrote = Object.keys(intro); assert.ok(wrote.every(id => ids.includes(id)) && wrote.length * 2 >= ids.length - 1 && wrote.length * 2 <= ids.length + 1, `${wrote.length}/${ids.length}`);
-  for (const id of wrote) assert.deepEqual(cleanIntro(intro[id]), intro[id], id); assert.ok(wrote.some(id => keys.every(k => intro[id][k]?.length === INTRO_MAX)), '모두 60자인 사람이 있다');
+  assert.ok(wrote.some(id => intro[id].text?.length > INTRO_MAX - 60), '길게 적은 사람이 있다'); assert.ok(wrote.some(id => old.every(k => intro[id][k])), '예전 칸을 다 채운 사람이 있다'); for (const id of wrote) assert.ok(introText(intro[id]) && introText(intro[id]).length <= INTRO_MAX, id);
 });
 
 test('캐릭터를 글로 적고 읽어도 그대로이고, 저장할 수 있는 길이를 넘지 않는다', () => {

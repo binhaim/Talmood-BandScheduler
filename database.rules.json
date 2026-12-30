@@ -299,6 +299,9 @@
             "$memberId": {
               ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
               ".validate": "newData.hasChildren()",
+              "text": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+              },
               "line": {
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
               },

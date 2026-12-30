@@ -1,30 +1,29 @@
 // 놀이터의 소개 창: 한 사람의 카드를 보여 주고, 내 카드면 고친다.
 // 저장과 되돌리기는 cb.save가 맡는다. 여기 적는 글은 부원끼리만 보는 것이라 게스트가 읽는 open에는 적지 않는다.
-import * as Art from './play-art.js?v=2026123105';
-import { SAY_MAX, cleanSay, hash } from './play-core.js?v=2026123105';
-import { esc, still, toCanvas } from './play-ui.js?v=2026123105';
+import * as Art from './play-art.js?v=2026123106';
+import { hash } from './play-core.js?v=2026123106';
+import { esc, still, toCanvas } from './play-ui.js?v=2026123106';
 
-/* 적는 칸: [저장하는 이름, 보이는 이름, 보기]. 한마디는 카드의 제목이 되고 나머지는 이 차례로 나온다 */
-export const FIELDS = [
-  ['line', '한마디', '예: 떨려도 무대는 좋습니다'], ['music', '좋아하는 음악', '예: 90년대 록, 요즘은 시티팝'], ['song', '같이 하고 싶은 곡', '예: 후렴을 다 같이 부르는 곡'],
-  ['food', '좋아하는 음식', '예: 학교 앞 순두부찌개'], ['now', '요즘 빠진 것', '예: 필름 카메라, 새벽 달리기'], ['tmi', 'TMI', '예: 기타만 오른손으로 치는 왼손잡이'],
-];
-export const INTRO_MAX = SAY_MAX;            // database.rules.json의 play/intro와 같은 길이다
+export const INTRO_MAX = 500;                // 소개글 하나의 길이. database.rules.json의 play/intro/text와 같다
+/* 처음에는 칸이 여섯이었다. 그때 적은 것은 버리지 않고 소개글 뒤에 이어서 보여 주고, 고쳐서 저장하면 소개글 하나로 합친다 */
+export const OLD = [['line', ''], ['music', '좋아하는 음악'], ['song', '같이 하고 싶은 곡'], ['food', '좋아하는 음식'], ['now', '요즘 빠진 것'], ['tmi', 'TMI']];
 const PLAY_MS = 3840, STEP_MS = 120;         // 누르면 두 마디를 연주한다
 
-/* 아는 칸만 다듬어 남긴다. 남는 것이 없으면 null이고, 그대로 저장하면 지워진다.
-   붙여 넣다가 60자에서 잘리면 이모지 반쪽이 남을 수 있다. 글자가 아니라서 저장되지 않는다 */
-export function cleanIntro(raw) {
-  const out = {};
-  for (const [k] of FIELDS) { const t = typeof raw?.[k] === 'string' ? [...cleanSay(raw[k])].filter(c => !/^[\ud800-\udfff]$/.test(c)).join('').trim() : ''; if (t) out[k] = t; }
-  return Object.keys(out).length ? out : null;
+/* 줄은 그대로 두고 보이지 않는 글자와 넘치는 빈 줄만 걷는다. 붙여 넣다가 잘리면 이모지 반쪽이 남을 수 있는데, 글자가 아니라서 저장되지 않는다 */
+export function tidy(text) {
+  if (typeof text !== 'string') return '';
+  const t = text.replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ');
+  return [...t].filter(c => !/^[\ud800-\udfff]$/.test(c)).join('').replace(/ +$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+/* 저장된 것에서 소개글을 꺼낸다. 적은 것이 없으면 빈 글이다 */
+export function introText(raw) {
+  return [tidy(raw?.text), ...OLD.map(([k, name]) => { const t = tidy(raw?.[k]).replace(/\s+/g, ' '); return t && name ? `${name}: ${t}` : t; })].filter(Boolean).join('\n');
 }
 
 export function createIntro(cb) {
-  let root = null, box = null, off = [], timer = 0, text = '', drawn = '', from = 0, until = 0, saving = '', worn = {}, writing = null, composed = -1e9;
-  /* 고친 칸만 사람마다 남겨 둔다. 손대지 않은 칸은 저장된 것을 따라가서, 다른 기기에서 고친 것을 옛것으로 덮지 않는다 */
-  const kept = new Map(), $ = s => root?.querySelector(s), inputs = () => [...root.querySelectorAll('input[data-it-f]')];
-  const saved = mid => cleanIntro(cb.data().intro?.[mid]), same = (a, b) => FIELDS.every(([k]) => (a?.[k] || '') === (b?.[k] || '')), working = mid => Object.keys(kept.get(mid) || {}).length > 0;
+  let root = null, box = null, off = [], timer = 0, text = '', drawn = '', from = 0, until = 0, saving = '', worn = {}, writing = false, ready = false;
+  /* 고친 글만 사람마다 {text, seen}으로 남겨 둔다. 손대지 않았으면 저장된 것을 따라간다. seen은 고치기 시작할 때 저장되어 있던 것이다 */
+  const kept = new Map(), $ = s => root?.querySelector(s), raw = mid => cb.data().intro?.[mid], saved = mid => introText(raw(mid));
   const came = () => !!cb.data().came?.intro, order = () => { const all = cb.roster(), l = (cb.wall?.() || []).filter(mid => all.includes(mid)); return l.length ? l : all; };
 
   /* ---------------- 카드 ---------------- */
@@ -35,13 +34,13 @@ export function createIntro(cb) {
   }
   /* 달라진 것만 바꾼다. 누가 옷을 갈아입었다고 읽던 카드가 다시 그려지지 않는다 */
   function cardFresh() {
-    const mid = box.mid, name = cb.nameOf(mid), own = !!name && mid === cb.me(), it = saved(mid), rest = FIELDS.slice(1).filter(([k]) => it?.[k]);
+    const mid = box.mid, name = cb.nameOf(mid), own = !!name && mid === cb.me(), it = saved(mid);
     const none = !name ? '명부에 없는 사람입니다.' : !came() ? '불러오는 중입니다.' : own ? '아직 소개를 적지 않았습니다. 한 줄만 적어도 됩니다.' : '아직 적은 소개가 없습니다.';
-    const html = `${name ? `<p class="it-name"><b>${esc(name)}</b><span>${esc(cb.subOf(mid))}</span></p>` : ''}${it?.line ? `<p class="it-line">${esc(it.line)}</p>` : ''}${rest.length ? `<dl>${rest.map(([k, t]) => `<dt>${t}</dt><dd>${esc(it[k])}</dd>`).join('')}</dl>` : ''}${it ? '' : `<p class="mut">${none}</p>`}`;
+    const html = `${name ? `<p class="it-name"><b>${esc(name)}</b><span>${esc(cb.subOf(mid))}</span></p>` : ''}${it ? `<p class="it-about">${esc(it)}</p>` : `<p class="mut">${none}</p>`}`;
     if (html !== text) { text = html; $('.it-text').innerHTML = html; }
     cb.title(name ? `${name} 소개` : '소개', false); $('.it-pic').setAttribute('aria-label', `${name || '모르는 사람'}의 캐릭터. 누르면 연주합니다`);
     const go = order().filter(x => x !== mid).length > 0, edit = $('[data-it="edit"]'); root.querySelectorAll('.it-go').forEach(b => { b.hidden = !go; });
-    edit.hidden = !own || !came(); edit.textContent = working(mid) ? '이어서 적기' : it ? '고치기' : '소개 적기'; $('.it-foot').classList.toggle('own', !edit.hidden); draw();
+    edit.hidden = !own || !came(); edit.textContent = kept.has(mid) ? '이어서 적기' : it ? '고치기' : '소개 적기'; $('.it-foot').classList.toggle('own', !edit.hidden); draw();
   }
   function step(n) {
     const l = order(), i = l.indexOf(box.mid), to = l[i < 0 ? (n > 0 ? 0 : l.length - 1) : (i + n + l.length) % l.length]; if (!to || to === box.mid) return;
@@ -59,23 +58,28 @@ export function createIntro(cb) {
 
   /* ---------------- 적기 ---------------- */
   function form() {
-    const mid = box.mid = cb.me(), was = saved(mid), draft = kept.get(mid) || {}; kept.set(mid, draft); box.edit = true; cb.title(was ? '소개 고치기' : '소개 적기', !box.direct);
-    root.innerHTML = `<div class="it-form"><p class="mut">적고 싶은 것만 적으면 됩니다. 초대 링크가 있는 부원에게만 보이고, 게스트에게는 보이지 않습니다.</p><fieldset>${FIELDS.map(([k, name, eg], i) => `<div class="q-f"><label for="it-${k}">${name}</label><input type="text" id="it-${k}" data-it-f="${k}" maxlength="${INTRO_MAX}" value="${esc(draft[k] ?? was?.[k] ?? '')}" placeholder="${esc(eg)}" autocomplete="off" enterkeyhint="${i < FIELDS.length - 1 ? 'next' : 'done'}"></div>`).join('')}</fieldset><div class="agg-edit-actions"><span class="sp"></span><button type="button" class="btn ghost" data-it="cancel">취소</button><button type="button" class="btn" data-it="save">저장</button></div></div>`;
-    lock(); if (!cb.touch()) $('input:not(:disabled)')?.focus({ preventScroll: true });   // 폰에서는 자판이 카드를 가리니, 누른 칸부터 적는다
+    const mid = box.mid = cb.me(), was = saved(mid); box.edit = true; cb.title(was ? '소개 고치기' : '소개 적기', !box.direct);
+    root.innerHTML = `<div class="it-form"><p class="mut" id="it-why" role="status"></p><fieldset><textarea id="it-text" rows="7" maxlength="${INTRO_MAX}" aria-label="소개글" aria-describedby="it-why it-count"></textarea><p class="it-count mut" id="it-count"></p></fieldset><div class="agg-edit-actions"><span class="sp"></span><button type="button" class="btn ghost" data-it="cancel">취소</button><button type="button" class="btn" data-it="save">저장</button></div></div>`;
+    $('#it-text').value = kept.get(mid)?.text ?? was; lock(); if (!cb.touch()) $('textarea:not(:disabled)')?.focus({ preventScroll: true });   // 폰에서는 자판이 카드를 가리니, 눌렀을 때부터 적는다
   }
-  function lock() { const on = !!saving; $('fieldset').disabled = $('[data-it="cancel"]').disabled = on; $('[data-it="save"]').disabled = on || !came(); $('[data-it="save"]').textContent = on ? '저장 중' : '저장'; }
-  /* 다른 기기에서 고친 것은 손대지 않은 칸에만 채운다. 적고 있는 칸을 건드리면 한글이 끊긴다 */
-  function formFresh() { const now = saved(box.mid), draft = kept.get(box.mid) || {}; for (const t of inputs()) { const k = t.dataset.itF, v = now?.[k] || ''; if (!(k in draft) && t !== writing && t.value !== v) t.value = v; } lock(); }
-  function typed(e) { const t = e.target, k = t.dataset?.itF, draft = kept.get(box.mid); if (!k || !draft) return; if (t.value === (saved(box.mid)?.[k] || '')) delete draft[k]; else draft[k] = t.value; }
+  /* 저장된 소개를 받기 전에는 적지 못한다. 받기 전에 적으면 이미 적어 둔 것을 모르고 덮는다 */
+  function lock() {
+    const on = !!saving, t = $('#it-text'), put = (el, s) => { if (el.textContent !== s) el.textContent = s; }, k = kept.get(box.mid), other = !on && k && tidy(raw(box.mid)?.text) !== tidy(k.seen.text);
+    $('fieldset').disabled = $('[data-it="save"]').disabled = on || !came(); $('[data-it="cancel"]').disabled = on; put($('[data-it="save"]'), on ? '저장 중' : '저장'); put($('#it-count'), `${t.value.length} / ${INTRO_MAX}`);
+    t.placeholder = came() ? '자유롭게 적어 주세요' : '불러오는 중입니다.'; put($('#it-why'), other ? '그 사이 다른 기기에서 소개를 고쳤습니다. 저장하면 이 글로 바뀝니다.' : '초대 링크가 있는 부원에게만 보이고, 게스트에게는 보이지 않습니다.');
+  }
+  /* 다른 기기에서 고친 것은 손대지 않았을 때만 채운다. 적고 있는 칸을 건드리면 한글이 끊긴다 */
+  function formFresh() { const t = $('#it-text'), now = saved(box.mid); if (!kept.has(box.mid) && !writing && t.value !== now) t.value = now; lock(); }
+  function typed(e) { const v = e.target.value; if (e.target.id !== 'it-text') return; if (v === saved(box.mid)) kept.delete(box.mid); else kept.set(box.mid, { text: v, seen: kept.get(box.mid)?.seen || { ...raw(box.mid) } }); lock(); }
   async function save() {
-    const mid = box.mid, was = saved(mid), next = cleanIntro({ ...was, ...kept.get(mid) }); if (saving) return; if (!mid || mid !== cb.me()) { cb.tell('명부에 없는 이름이라 저장하지 못했습니다'); return; }
-    if (!next && !was) { cb.tell('한 칸은 적어 주세요'); inputs()[0].focus(); return; }
-    if (same(next, was)) { kept.delete(mid); card(); return; }
-    const up = Object.fromEntries(FIELDS.filter(([k]) => (next?.[k] || '') !== (was?.[k] || '')).map(([k]) => [`intro/${mid}/${k}`, next?.[k] ?? null]));   // 바뀐 칸만 보낸다. 다른 기기에서 방금 고친 칸을 덮지 않는다
+    const mid = box.mid, was = saved(mid), k = kept.get(mid), next = tidy(k?.text ?? was); if (saving || !came()) return; if (!mid || mid !== cb.me()) { cb.tell('명부에 없는 이름이라 저장하지 못했습니다'); return; }
+    if (!next && !was) { cb.tell('소개글을 적어 주세요'); $('#it-text').focus(); return; }
+    if (next.length > INTRO_MAX) { cb.tell(`${INTRO_MAX}자까지 적을 수 있습니다`); $('#it-text').focus(); return; }
+    if (next === was) { kept.delete(mid); card(); return; }
+    const now = raw(mid), up = { [`intro/${mid}/text`]: next || null }; for (const [o] of OLD) if (now?.[o] != null && now[o] === k.seen[o]) up[`intro/${mid}/${o}`] = null;   // 예전 칸에 적은 것은 이 글에 들어 있다. 고치는 사이에 새로 들어온 것은 들어 있지 않으니 남겨 둔다
     saving = mid; lock(); const ok = await cb.save(up, next ? '소개를 저장했습니다' : '소개를 지웠습니다'); saving = '';
     if (ok) kept.delete(mid); if (!root) return; if (!box.edit) cardFresh(); else if (ok) card(); else lock();
   }
-  function after(t) { const l = inputs(), i = l.indexOf(t); if (i < 0) return; if (l[i + 1]) l[i + 1].focus(); else save(); }
 
   /* ---------------- 열고 닫기 ---------------- */
   const press = {
@@ -83,20 +87,18 @@ export function createIntro(cb) {
     cancel() { kept.delete(box.mid); if (box.direct) cb.close(); else card(); },
   };
   function key(e) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!box.edit) { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); step(n); } return; }
-    const t = e.target; if (e.key !== 'Enter' || !t.dataset?.itF) return;
-    if (e.isComposing) { composed = e.timeStamp; t.addEventListener('compositionend', () => setTimeout(() => { if (root) after(t); }, 0), { once: true }); return; }   // 한글은 Enter가 글자 완성에 먼저 쓰인다. 완성된 다음에 넘어간다
-    e.preventDefault(); if (!e.repeat && e.timeStamp - composed > 60) after(t);   // 완성한 Enter가 한 번 더 오는 브라우저에서 두 칸을 넘어가지 않게
+    if (box.edit || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); step(n); }
   }
+  const show = () => { ready = came(); if (box.edit && cb.me()) form(); else card(); };   // 받기 전에 열었으면 받고 나서 다시 그린다
   function mount(el, b) {
     unmount(); root = el; box = b; box.direct ??= !!b.edit; box.mid ||= cb.me() || order()[0];
     const on = (t, k, fn) => { t.addEventListener(k, fn); off.push(() => t.removeEventListener(k, fn)); };
-    on(root, 'click', e => { const x = e.target.closest('[data-it]'); if (x && !x.disabled) press[x.dataset.it](); }); on(root, 'input', typed); on(root, 'compositionstart', e => { writing = e.target; }); on(root, 'compositionend', () => { writing = null; }); on(document, 'keydown', key);
-    timer = setInterval(() => { if (!document.hidden) draw(); }, STEP_MS / 2); if (box.edit && cb.me()) form(); else card();
+    on(root, 'click', e => { const x = e.target.closest('[data-it]'); if (x && !x.disabled) press[x.dataset.it](); }); on(root, 'input', typed); on(root, 'compositionstart', () => { writing = true; }); on(root, 'compositionend', () => { writing = false; }); on(document, 'keydown', key);
+    timer = setInterval(() => { if (!ready && came()) show(); if (!document.hidden) draw(); }, STEP_MS / 2); show();
   }
-  function unmount() { if (!root) return; off.forEach(f => f()); off = []; clearInterval(timer); root = writing = null; for (const mid of [...kept.keys()]) if (!working(mid) && mid !== saving) kept.delete(mid); }
+  function unmount() { if (!root) return; off.forEach(f => f()); off = []; clearInterval(timer); root = null; writing = false; }
   /* 카드에서 고치러 온 것이면 카드로 돌아간다. 적던 것은 남아 있다 */
   function back() { if (!box?.edit || box.direct) return false; card(); return true; }
-  return { mount, unmount, back, refresh() { if (!root) return; if (box.edit) formFresh(); else cardFresh(); }, get kept() { return kept; } };
+  return { mount, unmount, back, refresh() { if (!root) return; if (!ready && came()) show(); else if (box.edit) formFresh(); else cardFresh(); }, get kept() { return kept; } };
 }
