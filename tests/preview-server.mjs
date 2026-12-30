@@ -92,8 +92,10 @@ export function onValue(ref,fn,fail){
   const s={ref,fn,last:undefined};subs.add(s);pull(s).catch(e=>fail?.(e));return()=>subs.delete(s);
 }
 export const get=async ref=>snap(ref.path,limited(ref,(await load(ref.path)).value));
-export const update=async(ref,patch)=>{await post('write',{updates:Object.fromEntries(Object.entries(patch).map(([k,v])=>[(ref.path?ref.path+'/':'')+k,v]))});};
-export const set=async(ref,value)=>{await post('write',{updates:{[ref.path]:value}});};
+/* 진짜 데이터베이스처럼 한 화면에서 보낸 것은 보낸 차례대로 적힌다 */
+let line=Promise.resolve();const write=body=>{const done=line.then(()=>post('write',body));line=done.catch(()=>{});return done;};
+export const update=async(ref,patch)=>{await write({updates:Object.fromEntries(Object.entries(patch).map(([k,v])=>[(ref.path?ref.path+'/':'')+k,v]))});};
+export const set=async(ref,value)=>{await write({updates:{[ref.path]:value}});};
 export const remove=ref=>set(ref,null);
 export const serverTimestamp=()=>({'.sv':'timestamp'}),goOffline=()=>{},goOnline=()=>{};
 const last=new Map();addEventListener('pagehide',()=>{for(const [path,value] of last)navigator.sendBeacon(api+'write',JSON.stringify({updates:{[path]:value}}));});

@@ -1,16 +1,16 @@
 // 놀이터의 규칙: 자리, 움직임, 말풍선. 화면 없이 돌아가서 시험할 수 있다.
 // 자리는 발끝의 도트 좌표다. 위쪽은 무대, 아래쪽은 객석이고 그 사이의 턱에는 설 수 없다.
 
-export const ROOMS = { intro: { x: -90, y: -56, w: 580, h: 296 }, board: { x: -90, y: 0, w: 580, h: 240 }, stage: { x: -90, y: -36, w: 580, h: 350 }, club: { x: 0, y: 0, w: 400, h: 240 } };   // 방의 왼쪽 위와 크기. 소개 방은 걸린 사람만큼 넓어진다(widen). 무대는 나중에 사방으로 넓혀서 음수부터 시작한다. 가운데(x 200)와 턱의 자리는 그대로라 예전에 저장한 자리도 맞는다
+export const ROOMS = { ice: { x: -90, y: -80, w: 580, h: 320 }, intro: { x: -90, y: -56, w: 580, h: 296 }, board: { x: -90, y: 0, w: 580, h: 240 }, stage: { x: -90, y: -36, w: 580, h: 350 }, club: { x: 0, y: 0, w: 400, h: 240 } };   // 방의 왼쪽 위와 크기. 소개 방과 냉동 창고는 사람 수만큼 넓어진다(widen). 무대는 나중에 사방으로 넓혀서 음수부터 시작한다. 가운데(x 200)와 턱의 자리는 그대로라 예전에 저장한 자리도 맞는다
 export const roomOf = where => ROOMS[where] || ROOMS.stage;
 export const FLOOR = { top: 74, lip: 139, floor: 158, bottom: 307, side: 15 };   // 무대 위 74~139, 객석 158~307
 export const CLUB = { top: 112, bottom: 233, door: { x: 34, y: 114 } };             // 동방은 턱이 없는 한 바닥이다. door는 문 앞
-export const FLAT = { intro: CLUB, board: CLUB, club: CLUB };                      // 턱이 없는 방의 바닥. 무대만 두 층이다
+export const FLAT = { ice: CLUB, intro: CLUB, board: CLUB, club: CLUB };                      // 턱이 없는 방의 바닥. 무대만 두 층이다
 export const MID = 200;                      // 모든 방의 가운데의 x
-export const PLACES = [['intro', '소개'], ['board', '게시판'], ['stage', '무대'], ['club', '동방']];   // 왼쪽에 있는 방부터. 옆으로 걸어 나가면 옆 방이다
-const LETTER = { stage: 's', club: 'c', board: 'b', intro: 'i' }, WHERE = Object.fromEntries(Object.entries(LETTER).map(([k, v]) => [v, k]));   // 저장할 때 쓰는 글자
+export const PLACES = [['ice', '냉동 창고'], ['intro', '소개'], ['board', '게시판'], ['stage', '무대'], ['club', '동방']];   // 왼쪽에 있는 방부터. 옆으로 걸어 나가면 옆 방이다
+const LETTER = { stage: 's', club: 'c', board: 'b', intro: 'i', ice: 'f' }, WHERE = Object.fromEntries(Object.entries(LETTER).map(([k, v]) => [v, k]));   // 저장할 때 쓰는 글자
 export const SPEED = { x: 88, y: 62 }, WIDE = 1.25;   // 1초에 가는 칸. 넓은 무대에서는 그만큼 빨리 걷는다
-const pace = where => (where === 'club' ? 1 : WIDE);
+const pace = where => (where === 'club' ? 1 : where === 'ice' ? 2.4 : WIDE);   // 냉동 창고는 길어서 미끄러지듯 빨리 간다
 export const HOP = { high: 17, ms: 460 };
 export const SAY_MAX = 60, SAY_MS = 24 * 3600e3;
 const HELD_MS = 3000;                        // 들고 있던 사람이 창을 닫아도 이만큼 지나면 내려놓는다
@@ -45,23 +45,23 @@ export function velocity(keys, where) {
 }
 export const hopHeight = ms => (ms < 0 || ms > HOP.ms ? 0 : HOP.high * 4 * (ms / HOP.ms) * (1 - ms / HOP.ms));
 
-/* 저장하는 자리: '가로,세로,보는 쪽,하는 일,뛴 횟수,곳과 움직인 때'. 곳은 무대가 s, 동방이 c, 게시판이 b, 소개가 i이고 때는 분으로 적는다: 200,178,r,play,0,c29712345
+/* 저장하는 자리: '가로,세로,보는 쪽,하는 일,뛴 횟수,곳과 움직인 때'. 곳은 무대가 s, 동방이 c, 게시판이 b, 소개가 i, 냉동 창고가 f이고 때는 분으로 적는다: 200,178,r,play,0,c29712345
    읽을 때는 무엇이 적혀 있어도 설 수 있는 자리로 바꾼다 */
 export const POSES = ['idle', 'play', 'cheer', 'sit', 'mosh', 'dance'];   // 멈춰 있어도 이어지는 동작
 const DOING = [...POSES, 'walk', 'held', 'dive', 'slam', 'bump'];
 export const formatAt = c => [Math.round(c.x), Math.round(c.y), c.dir === 'l' ? 'l' : 'r', DOING.includes(c.act) ? c.act : 'idle', (Number(c.hop) || 0) % 10, (LETTER[c.where] || 's') + Math.floor((Number(c.when) || 0) / 60e3)].join(',');
 export function parseAt(text) {
-  const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr]),([a-z]{1,8}),(\d)(?:,([scbi])(\d{1,9}))?$/.exec(typeof text === 'string' ? text : ''), where = WHERE[m?.[6]] || 'stage';
+  const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr]),([a-z]{1,8}),(\d)(?:,([scbif])(\d{1,9}))?$/.exec(typeof text === 'string' ? text : ''), where = WHERE[m?.[6]] || 'stage';
   return m ? { ...spot(m[1], m[2], where), dir: m[3], act: DOING.includes(m[4]) ? m[4] : 'idle', hop: Number(m[5]), where, when: (Number(m[7]) || 0) * 60e3 } : null;
 }
 /* 소품은 벽에도 걸 수 있어서 어디든 놓인다 */
 export const putBox = where => { const r = roomOf(where); return { left: r.x + 8, right: r.x + r.w - 8, top: r.y + 22, bottom: (FLAT[where] || FLOOR).bottom }; };
 export const place = (x, y, where) => { const b = putBox(where); return { x: clamp(Number(x) || 0, b.left, b.right), y: clamp(Number(y) || 0, b.top, b.bottom) }; };
 export const formatPut = o => [Math.round(o.x), Math.round(o.y), o.dir === 'l' ? 'l' : 'r', ...(FLAT[o.where] ? [LETTER[o.where]] : [])].join(',');
-export function parsePut(text) { const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr])(?:,([cbi]))?$/.exec(typeof text === 'string' ? text : ''); const where = WHERE[m?.[4]] || 'stage'; return m ? { ...place(m[1], m[2], where), dir: m[3], where } : null; }
+export function parsePut(text) { const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr])(?:,([cbif]))?$/.exec(typeof text === 'string' ? text : ''); const where = WHERE[m?.[4]] || 'stage'; return m ? { ...place(m[1], m[2], where), dir: m[3], where } : null; }
 
 /* 누가 어디에 있나. 동방에 일정이 잡힌 사람은 그 시간에 동방에 있다. 일정 중에 스스로 움직였으면 간 곳에 있다.
-   일정 없이 동방이나 게시판이나 소개 방에 놀러 간 사람은 한동안 가만히 있으면 무대로 돌아온다. slot은 지금 일정 {s}, ended는 방금 끝난 일정이 끝난 때다 */
+   일정 없이 무대 말고 다른 방에 놀러 간 사람은 한동안 가만히 있으면 무대로 돌아온다. slot은 지금 일정 {s}, ended는 방금 끝난 일정이 끝난 때다 */
 export const VISIT_MS = 20 * 60e3;
 export function whereIs(at, slot, now, ended = 0) {
   const when = at && at.when < now + 600e3 ? at.when : 0;            // 시계가 한참 앞선 기기가 적은 때는 믿지 않는다
@@ -268,15 +268,33 @@ export function entry(to, from, y = 0) {
 /* 소개 방의 벽. 기수마다 모아 석 줄로 걸고, 요즘 기수가 들어오는 쪽(오른쪽)에 온다. list=[{id, gen}]의 차례가 기수 안의 차례다.
    → w: 방의 너비, x: 사람마다 액자의 가운데, row: 몇째 줄, order: 넘겨 보는 차례, labels: 기수를 적을 자리 */
 export const HANG = { cell: 44, gap: 16, rows: 3, side: 30, min: 460, max: 1110 };
-export function hangUp(list) {
+/* 냉동 창고의 선반. 사람이 훨씬 많아서 좁히지 않고 왼쪽으로 길어진다. 들어오는 오른쪽 끝은 그대로다. step은 벽의 무늬가 되풀이되는 폭 */
+export const SHELF = { cell: 40, gap: 18, rows: 3, side: 40, min: 580, max: 9000, step: 120, right: 490 };
+export function hangUp(list, H = HANG) {
   const by = new Map(); for (const o of list) { const g = Number(o.gen) || 0; by.set(g, [...(by.get(g) || []), o.id]); }
-  let groups = [...by].sort((a, b) => a[0] - b[0]), cell = HANG.cell; const cols = l => Math.ceil(l.length / HANG.rows), wide = () => groups.reduce((n, [, l]) => n + cols(l) * cell, (groups.length - 1) * HANG.gap), room = HANG.max - HANG.side * 2;
+  let groups = [...by].sort((a, b) => a[0] - b[0]), cell = H.cell; const cols = l => Math.ceil(l.length / H.rows), wide = () => groups.reduce((n, [, l]) => n + cols(l) * cell, (groups.length - 1) * H.gap), room = H.max - H.side * 2;
   if (groups.length > 1 && wide() > room) groups = [[0, groups.flatMap(([, l]) => l)]]; if (wide() > room) cell = Math.floor(room / cols(groups[0][1]));   // 너무 많으면 기수를 나누지 않고 이어 걸고, 그래도 넘치면 좁힌다
-  const all = Math.max(0, wide()), w = Math.round(clamp(all + HANG.side * 2, HANG.min, HANG.max) / 2) * 2, at = new Map(), labels = []; let left = MID - all / 2;
-  for (const [gen, l] of groups) { const n = cols(l); l.forEach((id, i) => at.set(id, { x: Math.round(left + (i % n + 0.5) * cell), row: Math.floor(i / n) })); if (gen) labels.push({ gen, x: Math.round(left + n * cell / 2) }); left += n * cell + HANG.gap; }
+  const all = Math.max(0, wide()), need = clamp(all + H.side * 2, H.min, H.max), w = H.step ? H.min + Math.ceil((need - H.min) / H.step) * H.step : Math.round(need / 2) * 2, at = new Map(), labels = []; let left = H.right ? H.right - H.side - all : MID - all / 2;
+  for (const [gen, l] of groups) { const n = cols(l); l.forEach((id, i) => at.set(id, { x: Math.round(left + (i % n + 0.5) * cell), row: Math.floor(i / n) })); if (gen) labels.push({ gen, x: Math.round(left + n * cell / 2), left: Math.round(left), w: n * cell, ids: l }); left += n * cell + H.gap; }
   return { w, at, order: groups.flatMap(([, l]) => l), labels, cell };
 }
-export const widen = w => { ROOMS.intro = { ...ROOMS.intro, x: MID - w / 2, w }; };
+export const widen = (w, where = 'intro') => { ROOMS[where] = { ...ROOMS[where], x: where === 'ice' ? SHELF.right - w : MID - w / 2, w }; };
+
+/* 냉동 창고는 화면 열 장이 넘게 길다. 먼 데로 가는 사람은 다 걷지 않고 가려는 곳의 near칸 앞에서부터 걷는다. 다른 방에서는 그대로 걷는다 */
+export const hurry = (from, to, where, far = 800, near = 400) => (where === 'ice' && Math.abs(from.x - to.x) > far ? { ...from, x: to.x + Math.sign(from.x - to.x) * near } : from);
+
+/* 냉동 창고에 있는 사람: 동아리 명단에는 있고 지금 명부에는 없는 사람. here=[{id, gen, name}]은 지금 명부다. 명부에 들어오면 나오고(mid가 있거나 기수와 이름이 같다), 빠지면 다시 들어간다.
+   이름이 같은 다른 기수가 있어서 이름만으로는 맞추지 않는다. 이름을 모르는 자리는 name이 빈 글이다 */
+const plain = t => String(t ?? '').normalize('NFC').replace(/\s+/g, '');
+export function frozenOf(ice, here = []) {
+  const ids = new Set(here.map(o => o.id)), who = new Set(here.map(o => `${Number(o.gen) || 0} ${plain(o.name)}`)), many = {};
+  for (const v of Object.values(ice || {})) if (plain(v?.name)) many[plain(v.name)] = (many[plain(v.name)] || 0) + 1;   // 명부에 기수를 적지 않은 사람은, 명단에 그 이름이 하나뿐일 때만 같은 사람으로 본다
+  return Object.entries(ice || {}).filter(([, v]) => v && typeof v === 'object' && Number(v.gen) > 0).map(([id, v]) => ({ id, gen: Number(v.gen), part: typeof v.part === 'string' ? v.part : '', name: typeof v.name === 'string' ? v.name.trim() : '', text: v.text, mid: v.mid }))
+    .filter(o => !ids.has(o.mid) && !(plain(o.name) && (who.has(`${o.gen} ${plain(o.name)}`) || many[plain(o.name)] === 1 && who.has(`0 ${plain(o.name)}`)))).sort((a, b) => a.gen - b.gen || (a.id < b.id ? -1 : 1));
+}
+/* 명단에 적힌 세션. 둘이면 앞의 것이 악기이고, 모르는 글자는 적힌 그대로 보여 준다 */
+const COLD_PART = { V: ['mic', '보컬'], G: ['guitar', '기타'], B: ['bass', '베이스'], D: ['drum', '드럼'], K: ['keys', '키보드'] };
+export const coldPart = part => COLD_PART[String(part || '')[0]]?.[0] || '', coldName = part => String(part || '').split('/').filter(Boolean).map(k => COLD_PART[k]?.[1] || k).join(', ');
 
 /* 말풍선 */
 export function cleanSay(text) {

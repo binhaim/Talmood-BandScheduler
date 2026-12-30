@@ -27,7 +27,7 @@ test('동방에는 누가 언제 있는지만 나가고, 이름과 제목은 나
 
 test('놀이터에서는 고른 것만 나간다', () => {
   assert.deepEqual(OPEN_PLAY, ['looks', 'at', 'art', 'put', 'show', 'hit', 'bug', 'say']);
-  for (const path of ['say', 'say/m1/text', 'best/a1/m1', 'stamp/x', 'bug', 'bug/n', 'hit', 'looks', 'art/a1/name', 'show/who', 'at/m1/x', 'intro', 'intro/m1', 'intro/m1/text', 'intro/m1/line']) assert.equal(openLine(path, 'x'), undefined, path);
+  for (const path of ['say', 'say/m1/text', 'best/a1/m1', 'stamp/x', 'bug', 'bug/n', 'hit', 'looks', 'art/a1/name', 'show/who', 'at/m1/x', 'intro', 'intro/m1', 'intro/m1/text', 'intro/m1/line', 'ice', 'ice/i0101', 'ice/i0101/name', 'ice/i0101/text']) assert.equal(openLine(path, 'x'), undefined, path);
   assert.deepEqual(openLine('art/a1', { kind: 'prop', name: '가람이 만든 것', by: '#m1', px: 'abc', ts: 5 }), { kind: 'prop', px: 'abc' }); assert.deepEqual(openLine('art/a2', { kind: 'inst', hold: 'hand', px: 'abc', name: '이름' }), { kind: 'inst', px: 'abc', hold: 'hand' });
   assert.equal(openLine('art/a1', { kind: 'other', px: 'abc' }), null); assert.equal(openLine('looks/m1', 'x'.repeat(4001)), null); assert.equal(openLine('at/m1', null), null); assert.equal(openLine('at/m1', '1,2,r,idle,0'), '1,2,r,idle,0');
   assert.equal(openLine('hit/m1', 'drum,1,3'), 'drum,1,3'); assert.equal(openLine('bug/now', { w: 7, m: 'm1' }), 7, '누가 잡았는지는 나가지 않는다'); assert.equal(openLine('bug/now', { w: 'x' }), null); assert.deepEqual(diffPlay({ bug: { now: { w: 7, m: 'm1' }, n: { m1: 3 } } }, members, {}), { 'bug/now': 7 });

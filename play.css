@@ -35,7 +35,7 @@
 .pl-pads:has(.sharp) button{position:relative;align-items:flex-end;height:84px;padding-bottom:9px;gap:7px}.pl-pads .sharp{position:absolute!important;z-index:1;top:0;width:8%;height:58%!important;transform:translateX(-50%);background:#141414;color:#fff;border:2px solid #141414;border-top:0}
 .pl-pads i{position:absolute;left:50%;bottom:40px;width:6px;height:6px;margin-left:-3px;background:currentColor}.pl-pads .sharp i{bottom:36px}@media(max-width:479px){.pl-pads .sharp{font-size:12px}.pl-pads .sharp i{bottom:26px}}.pl-pads button.on{background:#141414;color:#fff}.pl-pads:has(.sharp) button.on{background:#b4b4b4;color:#141414}
 @media(min-width:1000px){.play .pl-stage{flex:1;min-height:0}}
-@media(min-width:1000px) and (max-width:1200px){.play .tb{gap:6px}.play .tb .w{display:none}.play .tb .btn{padding:0 10px}.play .pl-where{margin-left:4px}.play .pl-where button{padding:0 9px}.play #plSong{width:92px}}
+@media(min-width:1000px) and (max-width:1200px){.play .tb:not(.few) .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pl-where .cut{display:none}.play .tb{gap:6px}.play .tb .w{display:none}.play .tb .btn{padding:0 10px}.play .pl-where{margin-left:4px}.play .pl-where button{padding:0 9px}.play #plSong{width:92px}}
 @media(max-width:999px){
   .pl-now{left:8px;top:auto;bottom:8px;max-width:calc(100% - 16px)}.pl-stage.jam .pl-now{display:none}.pl-pads button{height:56px}
   .play .tb{gap:6px;padding-bottom:9px}.play .tb .sp~*{order:2}.play .tb .w{display:none}.play .tb .btn{padding:0 12px}.pl-tag{padding:0 3px}
@@ -45,9 +45,10 @@
   .play .tb .sp+:last-child{order:0}.play .tb::after{content:"";order:1;flex:0 0 100%;height:0;margin-top:-6px}.play .tb .sp~[data-act=playshelf],.play .tb .sp~[data-act=playedit]{order:0}.play #plSong{flex:1 1 90px;min-width:0}
   .play .tb.few .sp~*{order:0}.play .tb.few::after{display:none}   /* 게스트는 단추가 둘뿐이라 한 줄에 들어간다 */
 }
-@media(max-width:480px){.play .tb:not(.few) .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.play .tb:not(.few) .pl-where{margin-left:0}.play .tb:not(.few) .pl-where button{padding:0 8px}.pl-where i{margin-left:4px}}   /* 방이 넷이라 제목까지 한 줄에 들어가지 않는다. 바로 위의 탭에 놀이터라고 적혀 있다 */
-@media(max-width:379px){.play .tb:not(.few) .pl-where i{display:none}}
-@media(max-width:350px){.pl-acts{gap:3px}.pl-acts .btn{padding:0 1px;font-size:13.5px}.play .tb:not(.few) .btn{padding:0 8px}.play .tb:not(.few) .pl-where button{padding:0 6px}.play .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pl-where{margin-left:0}}
+@media(max-width:480px){.play .tb:not(.few) .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.play .tb:not(.few) .pl-where{margin-left:0}.play .tb:not(.few) .pl-where button{padding:0 8px}.pl-where i{margin-left:4px}.play .tb:not(.few) .sp~[data-act=playshelf]{order:2}}   /* 방이 다섯이라 제목까지 한 줄에 들어가지 않는다. 바로 위의 탭에 놀이터라고 적혀 있다 */
+@media(max-width:379px){.play .tb:not(.few) .pl-where i,.pl-where .cut{display:none}}
+@media(max-width:374px){.play #plSong{flex-basis:60px;padding-left:9px;padding-right:22px}.play .tb:not(.few) .btn{padding:0 8px}}
+@media(max-width:350px){.pl-acts{gap:3px}.pl-acts .btn{padding:0 1px;font-size:13.5px}.play .tb:not(.few) .pl-where button{padding:0 6px}.play .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pl-where{margin-left:0}}
 /* ---- 만들기 창 ---- */
 .pl-box{display:flex;flex-direction:column;max-width:940px;height:min(760px,calc(94vh - 24px));overflow:hidden}
 .pl-box>.modal-head{flex:none;justify-content:flex-start;gap:4px;padding:14px 12px 10px 22px}.pl-box>.modal-head h2{flex:1}.pl-box>.modal-head .sq{margin-left:-10px}
@@ -104,7 +105,7 @@
 .it-text{padding:18px 24px 24px}.it-name b{font-size:22px;font-weight:760;letter-spacing:-.04em}.it-name span{margin-left:8px;font-size:14.5px;color:var(--mut)}.it-name+.mut{margin-top:10px}
 .it-about{margin-top:12px;font-size:17px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .it-foot{display:flex;align-items:center;gap:6px}.it-foot.own{padding:0 24px 22px}.it-go{position:absolute;top:91px;left:10px;width:44px;height:44px;font-size:30px}.it-go+.it-go{left:auto;right:10px}@media(hover:hover){.it-go:hover{background:#d2d2d2}}
-.it-form{padding:4px 22px 22px}.it-form>.mut{margin-bottom:14px;font-size:14.5px}.it-form textarea{display:block;width:100%;min-height:176px;max-height:46vh;padding:11px 13px;line-height:1.6;resize:vertical}.it-count{margin-top:5px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.it-form{padding:4px 22px 22px}.it-form>.mut{margin-bottom:14px;font-size:14.5px}.it-form textarea{display:block;width:100%;min-height:176px;max-height:46vh;padding:11px 13px;line-height:1.6;resize:vertical}.it-form input[type=text]{display:block;width:100%;margin-bottom:8px;font-weight:650}.it-count{margin-top:5px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
 /* 폰에서는 카드의 아래쪽이 화면에 붙는다. 넘기는 단추도 아래에 두어야 사람마다 카드 길이가 달라도 같은 자리에 있다 */
 @media(max-width:999px){
   .pl-card{margin:auto auto 0}.pl-card:has(.it-form)>.modal-head{padding-left:16px}.it-text{padding:16px 18px 14px}.it-form{padding:2px 16px calc(18px + env(safe-area-inset-bottom))}

@@ -67,10 +67,18 @@ const INTRO = {
   ra: { text: ['드럼 의자에 앉으면 말이 없어지지만 내려오면 제일 시끄러운 사람입니다. 박자가 흔들리면 눈으로 말해 주세요.', '심벌이 길게 남는 느린 록과 브라스가 나오는 펑크를 번갈아 듣습니다. 비 오는 날에는 종일 재즈만 듣습니다. 처음에는 조용하다가 마지막 후렴에서 다 같이 터지는 곡이면 무엇이든 좋습니다.', '합주 끝나고 먹는 매운 라면과 김밥, 여름에는 콩국수, 겨울에는 붕어빵입니다. 민트만 빼면 다 잘 먹습니다. 집에서 두부 만들기와 동네 뒷산 걷기에 빠졌고, 요즘은 헌책방을 다니며 오래된 악보를 찾아보고 있습니다.', '스틱을 다섯 벌 가지고 다니는데 쓰는 것은 늘 한 벌입니다. 나머지 네 벌은 필요한 분께 그냥 빌려드립니다. 무대 뒤에서는 늘 물과 수건을 넉넉히 챙겨 두니, 급하면 말없이 가져가도 괜찮습니다. 새로 들어온 분들은 언제든 드럼 자리에 앉아 보세요. 처음 두드리는 소리가 제일 재미있습니다.'].join('\n\n') },
   id: { text: '빠른 곡이면 다 좋습니다' }, sw: { text: '43기 막내입니다. 잘 부탁드립니다!\n게임 음악과 초코우유를 좋아합니다.' },
 };
+/* 냉동 창고. 이름은 모두 겨울에 나오는 낱말이다. 이름을 모르는 자리, 세션을 모르거나 둘인 사람, 지금 명부에 있어서 나와 있는 사람(하늘샘, 아라솔), 명부의 사람과 이름만 같은 다른 기수(7기 가람)가 섞여 있다 */
+const COLD = '고드름 눈송이 살얼음 함박눈 진눈깨비 싸락눈 얼음골 눈보라 설인 빙하 성에꽃 동장군 꽃샘 입김 손난로 털모자 장갑 목도리 썰매 이글루 펭귄 북극곰 바다표범 순록 팥빙수 슬러시 냉면 동치미 수정과 식혜 붕어빵 군고구마 호빵 어묵 화롯불 온돌 아랫목 담요 솜이불 겨울밤 새벽별 첫눈 눈사람 눈싸움 스키 난로 유자차 코코아 귤껍질 까치밥'.split(' ');
+export function frozenPeople() {
+  const out = {}, parts = ['G', 'B', 'D', 'V', 'K', 'G', 'V', 'B', 'D']; let n = 0;
+  for (let gen = 1; gen <= 43; gen++) for (let i = 0; i < 4 + gen * 7 % 6; i++, n++) out[`i${String(gen).padStart(2, '0')}${String(i).padStart(2, '0')}`] = { gen, part: parts[i % 9], ...(n % 6 === 4 ? {} : { name: COLD[n * 7 % COLD.length] }) };
+  delete out.i0201.part; out.i0302.part = 'V/G'; out.i2501.part = 'E'; Object.assign(out.i0700, { name: '가람', part: 'V' }); Object.assign(out.i4000, { name: '하늘샘', part: 'G', mid: 'm_ha' }); Object.assign(out.i4100, { name: '아라솔', part: 'V' });
+  out.i4301.text = '봄이 오면 깨워 주세요.\n그때까지 앰프는 끄지 말아 주세요.'; out.i4200.text = '합주실 열쇠를 가지고 얼었습니다'; out.i0100.text = '첫 공연의 첫 곡을 친 사람입니다'; return out;
+}
 function playground(now) {
   const put = o => Object.fromEntries(Object.entries(PLAY).map(([id, v]) => [`m_${id}`, o(v, id)]));
   return {
-    looks: put(([i]) => formatLook(TEMPLATES[i].look)), at: put(([, at]) => at), say: { m_na: { text: '소리 질러!', ts: now } }, intro: Object.fromEntries(Object.entries(INTRO).map(([id, v]) => [`m_${id}`, v])), show: { song: 'rock' }, best: { rock: { m_na: '142,64,guitar,2,' + now, m_ra: '440,120,drum,5,' + now } },
+    looks: put(([i]) => formatLook(TEMPLATES[i].look)), at: put(([, at]) => at), say: { m_na: { text: '소리 질러!', ts: now } }, intro: Object.fromEntries(Object.entries(INTRO).map(([id, v]) => [`m_${id}`, v])), ice: frozenPeople(), show: { song: 'rock' }, best: { rock: { m_na: '142,64,guitar,2,' + now, m_ra: '440,120,drum,5,' + now } },
     art: { a_sofa01: { kind: 'prop', name: '소파', by: 'm_na', px: formatArt(STARTERS[0].art), ts: 1 }, a_dog001: { kind: 'prop', name: '강아지', by: 'm_ga', px: formatArt(STARTERS[6].art), ts: 2 } }, put: { a_sofa01: '344,206,l' },
   };
 }
