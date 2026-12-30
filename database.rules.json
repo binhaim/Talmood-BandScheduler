@@ -271,7 +271,7 @@
           "at": {
             "$memberId": {
               ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
-              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr],[a-z]+,[0-9](,[sc][0-9]+)?$/)"
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr],[a-z]+,[0-9](,[scbi][0-9]+)?$/)"
             }
           },
           "hit": {
@@ -289,6 +289,33 @@
               },
               "ts": {
                 ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "intro": {
+            "$memberId": {
+              ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().parent().child('members').child($memberId).exists())",
+              ".validate": "newData.hasChildren()",
+              "line": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "music": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "song": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "food": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "now": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "tmi": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
               },
               "$other": {
                 ".validate": false
@@ -325,7 +352,7 @@
           "put": {
             "$artId": {
               ".write": "root.child('keys').child($key).val() === 'rw' && (!newData.exists() || newData.parent().parent().child('art').child($artId).exists())",
-              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr](,c)?$/)"
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr](,[cbi])?$/)"
             }
           },
           "show": {

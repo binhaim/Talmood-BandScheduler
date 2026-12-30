@@ -66,10 +66,10 @@
 .wb-photo-caption{margin:14px 0 6px;font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .wb-photo-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
 .wb-photo-date{font-size:13.5px;color:var(--mut,#6a6a6a)}
-.wb-thread-modal{max-width:560px;height:min(720px,calc(100dvh - 80px))}
+.wb-thread-modal{display:flex;flex-direction:column;max-width:560px;height:min(720px,calc(100dvh - 80px));overflow:hidden}.wb-thread-modal>.modal-head{flex:none}
 .wb-thread-scroll.modal-body{flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
 .wb-thread-post{display:flex;align-items:flex-start;gap:12px;margin-bottom:6px;padding:12px 14px;border-radius:12px;background:var(--fill,#f3f3f3)}
-.wb-thread-photo{flex:none;width:84px;height:84px;border-radius:10px;object-fit:cover}
+.wb-thread-photo{flex:none;width:84px;height:84px;padding:0;border:0;border-radius:10px;background:none;overflow:hidden;cursor:zoom-in}.wb-thread-photo img{display:block;width:100%;height:100%;object-fit:cover}
 .wb-thread-post-content{flex:1;min-width:0}
 .wb-comment-meta{min-width:0;color:var(--mut,#6a6a6a)}.wb-comment-meta .wb-author{color:var(--ink,#141414)}.wb-comment-meta time{white-space:nowrap}
 .wb-thread-caption,.wb-comment-text{margin:4px 0 0;font-size:15.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -83,6 +83,16 @@
 .wb-comment-form input,.wb-comment-form textarea{background:var(--fill,#f3f3f3)}
 .wb-comment-form textarea{min-height:68px;max-height:170px;resize:vertical}
 .wb-comment-submit{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+/* 놀이터 위에 여는 창. 제목과 글 남기기는 위에 붙어 있고 그 밑만 넘어간다 */
+.wb-box{display:flex;flex-direction:column;max-width:860px;max-height:calc(94vh - 24px);overflow:hidden}
+.wb-box>.modal-head{flex:none;gap:8px;padding:14px 12px 12px 22px}.wb-box>.modal-head h2{flex:1;min-width:0}
+.wb-box>.modal-body{flex:1;min-height:0;padding:2px 22px 24px;overflow-y:auto;overscroll-behavior:contain}.wb-box .wb-composer{max-width:none}
+@media(max-width:999px){
+  .wb-box{height:calc(100vh - 24px);height:calc(100dvh - 24px);max-height:none}.wb-box>.modal-head{position:static;padding:10px 8px 10px 16px}.wb-box>.modal-body{padding:2px 16px calc(24px + env(safe-area-inset-bottom))}
+  /* 폰의 자판이 창의 아래쪽을 덮는다. 글이 몇 장 없어도 등록 단추를 자판 위로 밀어 올릴 수 있게 한다 */
+  .wb-box:has(#wb-composer)>.modal-body{padding-bottom:45vh}
+  .wb-thread-modal>.modal-head{position:static}
+}
 @media(max-width:899px){
   .wb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .wb-post-content{padding:12px 12px 0}.wb-post-text{font-size:15px}.wb-post-actions{padding:2px 4px 4px}
@@ -92,5 +102,12 @@
   .wb-thread-photo{width:64px;height:64px}
   .wb-comment-form{max-height:calc(100dvh - 110px);padding:12px 14px max(12px,env(safe-area-inset-bottom))}
   .wb-comment-form fieldset{grid-template-columns:minmax(0,1fr);gap:8px}
+}
+/* 눕힌 폰에서는 댓글 칸이 창을 다 차지해 읽을 자리가 없다. 이름과 댓글과 등록을 한 줄에 놓는다 */
+@media(max-height:480px){
+  .wb-thread-modal>.modal-head{padding-top:6px;padding-bottom:4px}
+  .wb-comment-form{padding:8px 14px max(8px,env(safe-area-inset-bottom))}.wb-comment-form fieldset{grid-template-columns:minmax(72px,.4fr) minmax(0,1.6fr) auto;gap:0 8px;align-items:end}
+  .wb-comment-form label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wb-comment-form :is(.wb-count,.wb-shared-hint){display:none}
+  .wb-comment-form textarea{display:block;height:44px;min-height:44px;max-height:88px}.wb-comment-form .wb-comment-submit{grid-column:auto;margin:0}.wb-comment-form .wb-error{margin:6px 0 0}
 }
 @media(max-width:359px){.wb-grid{grid-template-columns:minmax(0,1fr)}}

@@ -505,18 +505,30 @@ export function drawProps() {
   const tower = () => { const p = paper(32, 96); p.rect(0, 0, 32, 96, '#1f1f1f'); for (const y of [3, 34, 65]) { p.rect(2, y, 28, 28, '#383838'); for (let b = 0; b < 28; b++) for (let a = 0; a < 28; a++) { const d = Math.hypot(a - 13.5, b - 13.5); if (d < 12) p.rect(2 + a, y + b, 1, 1, d < 4 ? '#8d8d8d' : d < 10 ? '#565656' : '#c9c9c9'); } } return p; };
   return [...[0, 82, 161, 239, 318, 400].map(x => ({ x, y: 139.5, art: wedge() })), ...[-88, 488].map(x => ({ x, y: 155, art: tower() }))];
 }
-/* 무대 양옆에 세운 동방 표지판. 화살표가 바깥을 가리킨다. 앞에 선 사람 위로 보이게 판을 높이 단다 */
-export function drawSigns() {
-  const one = side => { const p = paper(38, 54); p.rect(17, 17, 4, 35, '#4a4a4a'); p.rect(18, 17, 1, 35, '#8d8d8d'); p.rect(11, 51, 16, 3, '#2b2b2b'); p.rect(0, 0, 38, 18, '#161616'); p.rect(1, 1, 36, 16, '#f4f4f4'); p.rect(2, 2, 34, 14, '#161616'); SIGN.forEach((m, i) => p.map((side ? 4 : 13) + i * 11, 4, m, '#ffffff')); for (let i = 0; i < 4; i++) p.rect(side ? 32 - i : 5 + i, 9 - i, 1, 1 + i * 2, '#ffffff'); return p; };
-  return [-54, 454].map((x, side) => ({ part: 'edge', side, x, y: 168, art: one(side) }));
+/* 옆방을 가리키는 표지판. 화살표가 바깥을 가리킨다. 앞에 선 사람 위로 보이게 판을 높이 단다. 세 글자는 판이 넓다 */
+const TO = { intro: '소개', board: '게시판', stage: '무대', club: '동방' };
+export function drawSign(to, side) {
+  const name = [...TO[to]], w = name.length > 2 ? 50 : 38, p = paper(w, 54), m = w / 2; p.rect(m - 2, 17, 4, 35, '#4a4a4a'); p.rect(m - 1, 17, 1, 35, '#8d8d8d'); p.rect(m - 8, 51, 16, 3, '#2b2b2b'); p.rect(0, 0, w, 18, '#161616'); p.rect(1, 1, w - 2, 16, '#f4f4f4'); p.rect(2, 2, w - 4, 14, '#161616');
+  name.forEach((ch, i) => p.map((side ? 4 : 13) + i * 11, 4, LETTER[ch], '#ffffff')); for (let i = 0; i < 4; i++) p.rect(side ? w - 6 - i : 5 + i, 9 - i, 1, 1 + i * 2, '#ffffff'); return p;
 }
+export const drawSigns = () => [-54, 454].map((x, side) => ({ part: 'edge', side, x, y: 168, art: drawSign('club', side) }));
 export function drawClock(text) { const p = paper(27, 11); p.rect(0, 0, 27, 11, '#161616'); let x = 4; for (const ch of text) { const m = NUMBER[ch]; if (!m) continue; p.map(x, 3, m, '#ffffff'); x += m[0].length + 1; } return p; }
 export const CLOCK = { x: 407, y: 3 }, CAT_AT = { x: -43, y: 13 };
 export function drawCat(awake, look = 0) { const p = paper(13, 8); p.map(0, 0, CAT[awake ? 0 : 1], '#161616'); if (awake) { p.rect(2, 3, 1, 1, '#ffffff'); p.rect(5, 3, 1, 1, '#ffffff'); p.rect(8, 3, 1, 1, '#ffffff'); p.rect(2, 3, 1, 1, '#161616'); p.rect(8, 3, 1, 1, '#161616'); } if (look) { p.rect(5, 3, 1, 1, '#161616'); for (const x of [3, 7]) p.rect(x + look, 3, 1, 2, '#ffffff'); } return p; }   // look은 부르면 쳐다보는 쪽(-1, 1)
 /* ---------------- 동방 ----------------
    무대처럼 흑백이다. 칠판의 글, 창밖, 열린 문처럼 그때그때 다른 것은 따로 그려서 위에 얹는다 */
 export const CLUB_AT = { door: { x: 20, y: 42 }, clock: { x: 56, y: 27 }, board: { x: 92, y: 19, w: 116, h: 57 }, sky: { x: 322, y: 25 }, beat: { x: 352, y: 63 }, cat: { x: 325, y: 107 }, hang: { guitar: 229, bass: 251 } };
-const SIGN = [['.#######.', '.#.......', '.#.......', '.#######.', '....#....', '#########', '.........', '..#####..', '.#.....#.', '..#####..'], ['#...#..#.', '#...#..#.', '#####..##', '#...#..#.', '#####..#.', '.......#.', '..#####..', '.#.....#.', '.#.....#.', '..#####..']];
+const LETTER = {   // 표지판과 문패의 글자. 9×10칸이고 획은 한 칸이다
+  동: ['.#######.', '.#.......', '.#.......', '.#######.', '....#....', '#########', '.........', '..#####..', '.#.....#.', '..#####..'],
+  방: ['#...#..#.', '#...#..#.', '#####..##', '#...#..#.', '#####..#.', '.......#.', '..#####..', '.#.....#.', '.#.....#.', '..#####..'],
+  게: ['####..#.#', '...#..#.#', '...#..#.#', '...#..#.#', '...####.#', '..#...#.#', '..#...#.#', '.#....#.#', '#.....#.#', '......#.#'],
+  시: ['..#.....#', '..#.....#', '..#.....#', '..#.....#', '.#.#....#', '.#.#....#', '#...#...#', '#...#...#', '........#', '........#'],
+  판: ['#####..#.', '.#.#...#.', '.#.#...##', '.#.#...#.', '#####..#.', '.......#.', '..#......', '..#......', '..#......', '..######.'],
+  소: ['....#....', '....#....', '...#.#...', '..#...#..', '.#.....#.', '.........', '....#....', '....#....', '....#....', '#########'],
+  개: ['####..#.#', '...#..#.#', '...#..#.#', '...#..#.#', '...#..###', '..#...#.#', '..#...#.#', '.#....#.#', '#.....#.#', '......#.#'],
+  무: ['.#######.', '.#.....#.', '.#.....#.', '.#.....#.', '.#######.', '.........', '#########', '....#....', '....#....', '....#....'],
+  대: ['####..#.#', '#.....#.#', '#.....#.#', '#.....#.#', '#.....###', '#.....#.#', '#.....#.#', '#####.#.#', '......#.#', '......#.#'],
+}, SIGN = [LETTER.동, LETTER.방];
 const BODY = [5, 7, 9, 9, 8, 7, 7, 8, 9, 11, 11, 11, 11, 10, 9, 6];   // 세워 둔 기타 몸통의 폭
 const AXE = { guitar: ['#e4e4e4', '#2b2b2b', 0], bass: ['#2b2b2b', '#e8e8e8', 7] };   // 몸통, 픽가드, 기타보다 긴 목. 밝은 것이 기타이고 어둡고 긴 것이 베이스다
 function axe(p, x, y, part) {
@@ -524,9 +536,11 @@ function axe(p, x, y, part) {
   p.rect(x - 2, y + 24, 5, 7, plate); p.rect(x - 2, y + 25, 5, 1, '#1b1b1b'); p.rect(x - 2, y + 28, 5, 1, '#1b1b1b'); p.rect(x - 1, y + 5, 1, 26, '#c9c9c9');
 }
 function combo(p, x, y, w = 26, h = 25) { p.rect(x, y, w, h, '#262626'); p.rect(x + 2, y + 2, w - 4, 4, '#5a5a5a'); for (let i = 0; i < 4; i++) p.rect(x + 4 + i * 5, y + 3, 2, 2, '#f0f0f0'); p.rect(x + 2, y + 8, w - 4, h - 11, '#d8d8d8'); for (let b = 0; b < h - 13; b++) for (let a = 0; a < w - 6; a++) p.rect(x + 3 + a, y + 9 + b, 1, 1, (a + b) % 2 ? '#3d3d3d' : '#4f4f4f'); p.rect(x, y + h, w, 1, '#111111'); }
+/* 건물의 벽돌. 방 밖은 모두 이것이다 */
+function bricks(p) { const L = -ROOM.ox, T = -ROOM.oy, { w, h } = ROOM; p.rect(L, T, w, h, '#8c8c8c'); for (let y = T, r = 0; y < h; y += 8, r++) { p.rect(L, y, w, 1, '#7f7f7f'); for (let x = L + (r % 2 ? 9 : 0); x < L + w; x += 18) p.rect(x, y, 1, 8, '#7f7f7f'); } }
 export function drawClub() {
-  const p = paper(ROOM.w, ROOM.h, ROOM.ox, ROOM.oy), L = -ROOM.ox, T = -ROOM.oy, { w, h } = ROOM, foam = (x, y, cols, rows) => { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = x + c * 11, b = y + r * 11; p.rect(a, b, 11, 11, '#9a9a9a'); p.rect(a, b, 10, 10, '#b4b4b4'); p.rect(a + 1, b + 1, 8, 4, '#c6c6c6'); p.rect(a + 1, b + 5, 8, 4, '#a5a5a5'); p.rect(a + 3, b + 3, 4, 4, '#b9b9b9'); } };
-  p.rect(L, T, w, h, '#8c8c8c'); for (let y = T, r = 0; y < h; y += 8, r++) { p.rect(L, y, w, 1, '#7f7f7f'); for (let x = L + (r % 2 ? 9 : 0); x < L + w; x += 18) p.rect(x, y, 1, 8, '#7f7f7f'); }   // 건물의 벽돌
+  const p = paper(ROOM.w, ROOM.h, ROOM.ox, ROOM.oy), { h } = ROOM, foam = (x, y, cols, rows) => { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = x + c * 11, b = y + r * 11; p.rect(a, b, 11, 11, '#9a9a9a'); p.rect(a, b, 10, 10, '#b4b4b4'); p.rect(a + 1, b + 1, 8, 4, '#c6c6c6'); p.rect(a + 1, b + 5, 8, 4, '#a5a5a5'); p.rect(a + 3, b + 3, 4, 4, '#b9b9b9'); } };
+  bricks(p);
   p.rect(-14, -2, 428, h, '#4a4a4a'); p.rect(-9, 3, 418, 97, '#d3d3d3'); for (let x = -9; x < 409; x += 38) p.rect(x, 3, 1, 94, '#cacaca'); p.rect(-9, 94, 418, 6, '#a9a9a9'); p.rect(-9, 94, 418, 1, '#bcbcbc');   // 벽과 걸레받이
   p.rect(-9, 100, 418, h, '#dfdfdf'); for (let y = 100, r = 0; y < h; y += 10, r++) { p.rect(-9, y, 418, 1, '#d0d0d0'); for (let x = -9 + r * 47 % 74; x < 409; x += 74) p.rect(x, y, 1, 10, '#d0d0d0'); }   // 마루
   foam(214, 9, 9, 7);
@@ -577,6 +591,73 @@ export function drawFurniture() {
   sofa.rect(3, 0, 68, 24, '#5a5a5a'); sofa.rect(4, 1, 66, 14, '#747474'); sofa.rect(36, 1, 1, 14, '#5a5a5a'); sofa.rect(0, 7, 9, 22, '#4c4c4c'); sofa.rect(1, 8, 7, 3, '#7c7c7c'); sofa.rect(65, 7, 9, 22, '#4c4c4c'); sofa.rect(66, 8, 7, 3, '#7c7c7c'); sofa.rect(9, 15, 56, 8, '#8a8a8a'); sofa.rect(36, 15, 1, 8, '#5a5a5a'); sofa.rect(9, 23, 56, 6, '#565656'); sofa.rect(4, 29, 5, 3, '#2a2a2a'); sofa.rect(65, 29, 5, 3, '#2a2a2a'); sofa.rect(50, 5, 13, 11, '#c9c9c9'); sofa.rect(51, 6, 11, 9, '#dcdcdc');
   table.rect(0, 9, 46, 3, '#e9e9e9'); table.rect(0, 12, 46, 1, '#8a8a8a'); table.rect(3, 13, 2, 9, '#5a5a5a'); table.rect(41, 13, 2, 9, '#5a5a5a'); table.rect(7, 3, 9, 6, '#f7f7f7'); table.rect(8, 5, 7, 2, '#5a5a5a'); table.rect(7, 2, 9, 1, '#8a8a8a'); table.rect(13, 0, 1, 3, '#4a4a4a'); table.rect(15, 0, 1, 3, '#4a4a4a'); table.rect(22, 3, 4, 6, '#3a3a3a'); table.rect(22, 3, 4, 1, '#c9c9c9'); table.rect(30, 7, 11, 2, '#c4c4c4'); table.rect(31, 6, 9, 1, '#ffffff');
   return [{ part: 'sofa', x: 345, y: 139, art: sofa }, { x: 346, y: 171, art: table }];
+}
+/* ---------------- 게시판과 소개 ----------------
+   무대 왼쪽으로 이어지는 두 방. 동방과 같은 건물이라 벽돌, 자른 벽, 마루가 같다. 벽은 y 112까지이고 그 아래가 바닥이다 */
+export const BOARD_AT = { wall: { x: -62, y: 4, w: 524, h: 98 }, note: { w: 82, h: 46 }, slots: Array.from({ length: 12 }, (_, i) => [374 - (i >> 1) * 86, i % 2 ? 54 : 6]), text: { x: 5, y: 5, w: 72, line: 13 } };   // slots는 새 글부터 붙는 자리다. 들어오는 오른쪽부터 채워서 폰에서도 새 글이 먼저 보인다. text는 쪽지에서 글이 들어가는 자리
+export const INTRO_AT = { label: -54, rows: [-38, 9, 56], cell: 44, frame: { w: 34, h: 32 }, name: 33, side: 24 };   // side는 양 끝의 벽에 비워 둘 폭
+const planks = (p, x, y, w, face, line) => { p.rect(x, y, w, ROOM.h, face); for (let r = 0; y < ROOM.h; y += 10, r++) { p.rect(x, y, w, 1, line); for (let a = x + r * 47 % 74; a < x + w; a += 74) p.rect(a, y, 1, 10, line); } };
+/* 옆방으로 난 길. 문짝 없이 뚫려 있고 멀어질수록 어두워진다. x는 방이 끝나는 자리, dir은 나가는 쪽(-1 왼쪽, 1 오른쪽), top은 방의 천장, hint는 저쪽 벽에 어렴풋이 보이는 것 */
+const DIM = [[0, 0.52, 0.86], [16, 0.42, 0.72], [44, 0.33, 0.58], [90, 0.25, 0.45], [150, 0.18, 0.33]];   // 거리, 벽의 밝기, 바닥의 밝기
+function way(p, x, dir, top, hint) {
+  const far = dir < 0 ? -ROOM.ox : ROOM.w - ROOM.ox, long = Math.abs(far - x), left = (d, n) => (dir < 0 ? x - d - n : x + d), rect = (d, y, n, h, c) => p.rect(left(d, n), y, n, h, c);
+  rect(0, 14, long, 98, '#d3d3d3'); for (let d = 34; d < long; d += 38) rect(d, 14, 1, 92, '#cacaca'); rect(0, 106, long, 6, '#a9a9a9'); rect(0, 106, long, 1, '#bcbcbc'); hint(rect, left);
+  for (let d = 0; d < long; d++) { const [, wall, floor] = DIM.filter(([from]) => d >= from).pop(); for (let i = left(d, 1) + ROOM.ox + (14 + ROOM.oy) * ROOM.w, y = 14; i < p.data.length; i += ROOM.w, y++) { const v = Math.round((p.data[i] & 255) * (y < 112 ? wall : floor)); p.data[i] = v << 16 | v << 8 | v; } }
+  rect(0, 9, long, 5, '#4a4a4a'); rect(0, top, 5, 14 - top, '#4a4a4a');
+}
+const tube = (p, x, y) => { p.rect(x + 4, y, 1, 4, '#6f6f6f'); p.rect(x + 65, y, 1, 4, '#6f6f6f'); p.rect(x, y + 4, 70, 3, '#8b8b8b'); p.rect(x + 2, y + 7, 66, 2, '#ffffff'); };   // 동방과 같은 형광등
+export function drawBoardRoom() {
+  const p = paper(ROOM.w, ROOM.h, ROOM.ox, ROOM.oy), L = -ROOM.ox, { wall: b } = BOARD_AT, low = b.y + b.h; bricks(p);
+  p.rect(-84, -44, 568, 156, '#4a4a4a'); p.rect(-79, -39, 558, 151, '#d3d3d3'); for (let x = -79; x < 479; x += 38) p.rect(x, -39, 1, 145, '#cacaca'); p.rect(-79, 106, 558, 6, '#a9a9a9'); p.rect(-79, 106, 558, 1, '#bcbcbc');
+  planks(p, L, 112, ROOM.w, '#dfdfdf', '#d0d0d0');
+  way(p, -79, -1, -44, rect => { for (const d of [26, 60]) { rect(d, 40, 22, 26, '#2b2b2b'); rect(d + 1, 41, 20, 24, '#ffffff'); rect(d + 4, 44, 14, 18, '#a9a9a9'); } });              // 소개 방의 액자
+  way(p, 479, 1, -44, (rect, left) => { amp(p, left(24, 30), 61); });                                                                                                                 // 무대의 앰프
+  for (let i = 0; i < 5; i++) tube(p, -55 + i * 110, -39);
+  POSTERS.forEach((m, i) => { const x = [26, 356][i]; p.rect(x, -31, 18, 25, '#f3f3f3'); p.rect(x + 1, -6, 18, 1, '#aeaeae'); p.map(x + 5, -25, m, '#2a2a2a'); });
+  for (const x of [-72, 459]) { p.rect(x + 4, -31, 5, 3, '#6f6f6f'); p.rect(x, -28, 13, 19, '#262626'); p.rect(x + 2, -26, 9, 9, '#4f4f4f'); p.rect(x + 4, -24, 5, 5, '#8d8d8d'); p.rect(x + 4, -15, 5, 3, '#6a6a6a'); }          // 벽에 단 스피커
+  p.rect(78, -25, 46, 15, '#8a8a8a'); p.rect(79, -24, 44, 13, '#f4f4f4'); p.rect(79, -15, 44, 1, '#c4c4c4'); p.rect(82, -13, 38, 1, '#8a8a8a'); p.rect(116, -21, 4, 2, '#4a4a4a'); p.rect(124, -20, 9, 2, '#c4c4c4'); p.rect(131, -18, 2, 18, '#c4c4c4');   // 에어컨
+  const sag = i => Math.round(4 - ((i - 52) / 52) ** 2 * 4) - 28; for (let i = 0; i < 105; i++) p.rect(196 + i, sag(i), 1, 1, '#6a6a6a');                                              // 줄에 집어 둔 사진
+  for (let i = 0; i < 6; i++) { const at = 6 + i * 17, x = 196 + at, y = sag(at + 5) + 1, a = 1 + i % 2, dark = i % 3 === 1; p.rect(x, y, 11, 13, '#f7f7f7'); p.rect(x + 1, y + 13, 10, 1, '#b5b5b5'); p.rect(x + 1, y + 1, 9, 9, dark ? '#4a4a4a' : '#a9a9a9'); for (const [b, up, c] of [[a, 4, dark ? '#d8d8d8' : '#3a3a3a'], [a + 4, 3 + i % 2 * 2, dark ? '#9b9b9b' : '#6a6a6a']]) { p.rect(x + 1 + b, y + up, 2, 2, c); p.rect(x + b, y + up + 3, 4, 7 - up, c); } p.rect(x + 5, y - 2, 1, 3, '#2b2b2b'); }
+  p.rect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, '#8a8a8a'); p.rect(b.x, b.y, b.w, b.h, '#fcfcfc');                                                                                       // 화이트보드
+  for (const [x, y, n] of [[-24, 22, 52], [92, 62, 60], [226, 20, 46], [338, 70, 56]]) for (let i = 0; i < 3; i++) p.rect(x + i * 7 % 10, y + i * 5, n - i * 6, 4, '#f7f7f7');   // 지운 자국
+  p.rect(b.x + 6, low + 2, b.w - 12, 2, '#c4c4c4'); p.rect(b.x + 6, low + 4, b.w - 12, 2, '#6f6f6f');
+  for (const [x, c, cap] of [[14, '#2a2a2a', '#8d8d8d'], [30, '#f4f4f4', '#2a2a2a'], [46, '#f4f4f4', '#7a7a7a'], [340, '#2a2a2a', '#8d8d8d'], [356, '#f4f4f4', '#5a5a5a']]) { p.rect(x - 1, low - 1, 15, 4, '#6f6f6f'); p.rect(x, low, 13, 2, c); p.rect(x + 9, low, 4, 2, cap); }
+  p.rect(184, low - 3, 19, 6, '#2b2b2b'); p.rect(185, low - 2, 17, 2, '#6a6a6a'); p.rect(185, low + 1, 17, 1, '#e6e6e6');                                                                 // 지우개
+  for (const y of [74, 80, 86, 92]) { p.rect(458, y, 3, 3, '#2b2b2b'); p.rect(458, y, 1, 1, '#8a8a8a'); }                                                                               // 남는 자석
+  p.rect(102, 210, 196, 94, '#a9a9a9'); p.rect(104, 212, 192, 90, '#c6c6c6'); for (let y = 216; y < 300; y += 12) p.rect(107, y, 186, 6, '#bababa'); for (let y = 211; y < 303; y += 3) { p.rect(98, y, 4, 1, '#c9c9c9'); p.rect(298, y, 4, 1, '#c9c9c9'); }   // 깔개
+  for (const [x, c, d] of [[155, '#c9c9c9', '#dcdcdc'], [225, '#7c7c7c', '#8d8d8d']]) { p.rect(x + 1, 245, 18, 9, c); p.rect(x, 247, 20, 7, c); p.rect(x + 2, 246, 16, 7, d); }
+  p.rect(136, 260, 128, 24, '#4c4c4c'); p.rect(138, 258, 124, 2, '#4c4c4c'); p.rect(138, 259, 9, 1, '#7c7c7c'); p.rect(253, 259, 9, 1, '#7c7c7c'); p.rect(146, 253, 108, 28, '#5a5a5a'); p.rect(148, 251, 104, 2, '#5a5a5a'); p.rect(148, 252, 104, 2, '#7c7c7c'); p.rect(147, 254, 106, 25, '#686868'); p.rect(200, 254, 1, 25, '#565656'); for (const x of [173, 227]) p.rect(x, 262, 2, 2, '#565656'); p.rect(136, 279, 128, 5, '#565656'); p.rect(140, 284, 5, 3, '#2a2a2a'); p.rect(255, 284, 5, 3, '#2a2a2a'); axe(p, 278, 249, 'guitar');   // 칠판을 보고 놓은 소파의 등. 걸어 다니는 데보다 앞이라 아무도 가리지 않는다
+  p.rect(-73, 56, 4, 6, '#f7f7f7'); p.rect(-72, 57, 2, 2, '#8a8a8a');                                                                                                                   // 스위치
+  return p;
+}
+const PAPER = { butter: ['#ffe9a6', '#4a3600'], pink: ['#ffdcdc', '#5c1a1d'], mint: ['#cdf3d5', '#07401c'], lilac: ['#e7deff', '#3a1d73'] };   // 화이트보드 화면의 네 가지 종이와 글씨 색
+/* 자석으로 붙인 쪽지 한 장. 글은 화면에서 쓴다 */
+export function drawNote2(color) {
+  const { w, h } = BOARD_AT.note, p = paper(w, h), [face, ink] = PAPER[color] || PAPER.butter; p.rect(1, 2, w - 1, h - 2, '#cfcfcf'); p.rect(0, 1, w - 1, h - 2, face); p.rect(0, h - 2, w - 1, 1, mix(face, ink, 0.16));
+  p.map(w / 2 - 3, 0, ['.###.', '#####', '#####', '.###.'], '#2b2b2b'); p.rect(w / 2 - 2, 1, 1, 1, '#9b9b9b'); return p;
+}
+export function drawIntroRoom(w) {
+  const p = paper(ROOM.w, ROOM.h, ROOM.ox, ROOM.oy), x0 = 200 - Math.floor(w / 2), l = x0 + 6, r = x0 + w - 11, wide = r - l; bricks(p);
+  p.rect(l - 5, -78, wide + 10, ROOM.h, '#4a4a4a'); p.rect(l, -73, wide, 185, '#e9e9e9');
+  const many = Math.round(wide / 88), lamp = i => Math.round(l + wide * (i + 0.5) / many), half = wide / many / 2;
+  for (let i = 0; i < many; i++) for (let d = -Math.ceil(half); d <= half; d++) { const x = lamp(i) + d; if (x >= l && x < r) p.rect(x, -73, 1, Math.round(16 + (d / half) ** 2 * 34), '#dadada'); }   // 조명이 비추지 못하는 벽의 위쪽
+  p.rect(l, -67, wide, 2, '#3a3a3a'); for (let i = 0; i < many; i++) { const x = lamp(i); p.rect(x - 1, -65, 2, 2, '#6f6f6f'); p.rect(x - 4, -63, 8, 6, '#262626'); p.rect(x - 3, -57, 6, 2, '#ffffff'); }   // 레일 조명
+  p.rect(l, -41, wide, 1, '#fbfbfb'); p.rect(l, -40, wide, 1, '#a9a9a9'); p.rect(l, 106, wide, 6, '#bdbdbd'); p.rect(l, 106, wide, 1, '#d3d3d3');                                    // 액자를 거는 몰딩과 걸레받이
+  planks(p, l, 112, ROOM.w, '#d6d6d6', '#c8c8c8');
+  for (let i = 0; i < many; i++) for (let y = 116; y < 146; y++) { const n = Math.round(half * 0.8 * Math.sqrt(1 - ((y - 131) / 15.5) ** 2)); for (let x = Math.max(l, lamp(i) - n); x < Math.min(r, lamp(i) + n); x++) p.rect(x, y, 1, 1, p.data[(y + ROOM.oy) * ROOM.w + x + ROOM.ox] === 0xc8c8c8 ? '#d2d2d2' : '#dfdfdf'); }   // 바닥에 비친 조명
+  p.rect(l + 30, 154, ROOM.w, 50, '#b0b0b0'); p.rect(l + 32, 156, ROOM.w, 46, '#cacaca'); p.rect(l + 35, 159, ROOM.w, 40, '#bfbfbf'); for (let y = 155; y < 203; y += 3) p.rect(l + 26, y, 4, 1, '#c3c3c3');   // 긴 깔개
+  for (let i = 0, n = Math.max(1, Math.round(w / 400)); i < n; i++) { const x = Math.round(x0 + w * (i + 0.5) / n) - 38; p.rect(x, 247, 76, 6, '#2b2b2b'); p.rect(x + 1, 247, 74, 2, '#6a6a6a'); for (const a of [5, 68]) p.rect(x + a, 253, 3, 11, '#4a4a4a'); p.rect(x + 8, 257, 60, 1, '#8d8d8d'); p.rect(x + 2, 264, 72, 1, '#c0c0c0'); }   // 걸어 다니는 데보다 앞에 놓은 긴 의자
+  p.rect(l + 5, 98, 11, 14, '#8a8a8a'); p.rect(l + 4, 97, 13, 3, '#6f6f6f'); p.rect(l + 6, 111, 9, 1, '#5a5a5a'); p.rect(l + 11, 82, 1, 15, '#4a4a4a'); for (const [a, b, m, c] of [[10, 78, ['.#.', '###', '###', '###'], '#4a4a4a'], [3, 84, ['##....', '####..', '.####.', '..####', '...###', '....##', '.....#', '.....#'], '#5a5a5a'], [12, 82, ['....##', '..####', '.####.', '####..', '###...', '##....', '#.....'], '#6a6a6a'], [4, 91, ['.##...', '####..', '..###.', '...###', '.....#'], '#6a6a6a'], [12, 90, ['...##.', '.#####', '####..', '##....'], '#4a4a4a']]) p.map(l + a, b, m, c);   // 화분
+  way(p, r, 1, -78, rect => { for (const [d, y, c] of [[22, 34, '#ffffff'], [44, 38, '#dcdcdc'], [24, 62, '#dcdcdc'], [47, 65, '#ffffff']]) rect(d, y, 18, 20, c); });                       // 게시판의 쪽지
+  return p;
+}
+/* 액자에 든 한 사람. frame은 가만히 선 그림이고 머리와 어깨만 쓴다. 모자가 높으면 그만큼 내려서 자르지 않고, 넓은 머리는 안쪽 종이를 살짝 넘긴다. 자기소개를 적은 사람은 액자 귀퉁이에 카드가 꽂혀 있다 */
+export function drawPortrait(frame, card) {
+  const { w, h } = INTRO_AT.frame, p = paper(w, h), low = h - 4, top = boundsOf(frame)[1], neck = low - frame.oy - 20, up = Math.min(neck, Math.max(neck - 4, 1 - top)), left = frame.ox - 5;
+  p.rect(0, 0, w, h, '#2b2b2b'); p.rect(1, 1, w - 2, h - 2, '#f4f4f4'); p.rect(3, 3, w - 6, h - 6, '#cfcfcf');
+  for (let y = 1; y <= low; y++) { const r = y - up, cut = r - frame.oy > 20 ? 3 : 1; for (let x = cut; r >= 0 && x < w - cut; x++) { const v = frame.data[r * frame.w + x + left]; if (v >= 0) p.data[y * w + x] = v; } }
+  if (card) { p.rect(w - 12, h - 9, 11, 8, '#2b2b2b'); p.rect(w - 11, h - 8, 10, 7, '#ffffff'); p.rect(w - 9, h - 6, 6, 1, '#8a8a8a'); p.rect(w - 9, h - 4, 4, 1, '#8a8a8a'); }
+  return p;
 }
 /* 고른 물건에 두르는 한 칸짜리 테두리. 그림보다 사방으로 한 칸 크고 속은 비어 있다 */
 export function edge(art, ink = INK) {

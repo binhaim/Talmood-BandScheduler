@@ -60,10 +60,20 @@ const practice = (name, from, to) => Object.fromEntries(Array.from({ length: (to
 
 /* 놀이터에 올라가 있는 사람과 물건. 자리는 '가로,세로,보는 쪽,하는 일,뛴 횟수' */
 const PLAY = { ga: [3, '196,128,r,play,0'], na: [0, '118,124,r,play,0'], da: [1, '276,124,l,play,0'], ra: [8, '226,112,l,play,0'], bo: [6, '88,186,r,idle,0'], ha: [5, '312,190,l,cheer,0'], id: [9, '150,212,r,idle,0'], sw: [4, '262,214,l,sit,0'], yn: [7, '206,186,r,idle,0'] };
+/* 자기소개. 적지 않은 사람이 반쯤이고, ra는 여섯 칸을 모두 60자로 채웠다 */
+const INTRO = {
+  na: { line: '기타 솔로는 짧을수록 좋습니다', music: '잔향이 많은 드림팝', food: '떡볶이' }, da: { line: '베이스는 작년 봄에 시작했습니다' }, bo: { music: '90년대 발라드', song: '고음이 없는 곡', now: '새벽 달리기, 필름 카메라', tmi: '노래방에서는 노래를 안 합니다' },
+  ra: {
+    line: '드럼 의자에 앉으면 말이 없어지지만 내려오면 제일 시끄러운 사람입니다. 박자가 흔들리면 눈으로 말해 주세요.', music: '심벌이 길게 남는 느린 록과 브라스가 나오는 펑크를 번갈아 듣습니다. 비 오는 날에는 종일 재즈만 듣습니다.',
+    song: '처음에는 조용하다가 마지막 후렴에서 다 같이 터지는 곡이면 무엇이든 좋습니다. 박자가 자주 바뀌어도 됩니다.', food: '합주 끝나고 먹는 매운 라면과 김밥, 여름에는 콩국수, 겨울에는 붕어빵입니다. 민트만 빼면 다 잘 먹습니다.',
+    now: '집에서 두부 만들기와 동네 뒷산 걷기에 빠졌습니다. 요즘은 헌책방을 다니며 오래된 악보를 찾아보고 있습니다.', tmi: '스틱을 다섯 벌 가지고 다니는데 쓰는 것은 늘 한 벌입니다. 나머지 네 벌은 필요한 분께 그냥 빌려드립니다.',
+  },
+  ha: { line: '졸업했지만 합주는 계속합니다', food: '학교 앞 순두부찌개' }, id: { song: '빠른 곡이면 다 좋습니다' }, sw: { line: '43기 막내입니다. 잘 부탁드립니다', music: '게임 음악', food: '초코우유', tmi: '왼손잡이입니다' },
+};
 function playground(now) {
   const put = o => Object.fromEntries(Object.entries(PLAY).map(([id, v]) => [`m_${id}`, o(v, id)]));
   return {
-    looks: put(([i]) => formatLook(TEMPLATES[i].look)), at: put(([, at]) => at), say: { m_na: { text: '소리 질러!', ts: now } }, show: { song: 'rock' }, best: { rock: { m_na: '142,64,guitar,2,' + now, m_ra: '440,120,drum,5,' + now } },
+    looks: put(([i]) => formatLook(TEMPLATES[i].look)), at: put(([, at]) => at), say: { m_na: { text: '소리 질러!', ts: now } }, intro: Object.fromEntries(Object.entries(INTRO).map(([id, v]) => [`m_${id}`, v])), show: { song: 'rock' }, best: { rock: { m_na: '142,64,guitar,2,' + now, m_ra: '440,120,drum,5,' + now } },
     art: { a_sofa01: { kind: 'prop', name: '소파', by: 'm_na', px: formatArt(STARTERS[0].art), ts: 1 }, a_dog001: { kind: 'prop', name: '강아지', by: 'm_ga', px: formatArt(STARTERS[6].art), ts: 2 } }, put: { a_sofa01: '344,206,l' },
   };
 }

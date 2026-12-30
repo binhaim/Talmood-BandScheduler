@@ -1,12 +1,14 @@
 // 놀이터의 규칙: 자리, 움직임, 말풍선. 화면 없이 돌아가서 시험할 수 있다.
 // 자리는 발끝의 도트 좌표다. 위쪽은 무대, 아래쪽은 객석이고 그 사이의 턱에는 설 수 없다.
 
-export const ROOMS = { stage: { x: -90, y: -36, w: 580, h: 350 }, club: { x: 0, y: 0, w: 400, h: 240 } };   // 방의 왼쪽 위와 크기. 무대는 나중에 사방으로 넓혀서 음수부터 시작한다. 가운데(x 200)와 턱의 자리는 그대로라 예전에 저장한 자리도 맞는다
-export const roomOf = where => (where === 'club' ? ROOMS.club : ROOMS.stage);
+export const ROOMS = { intro: { x: -90, y: -56, w: 580, h: 296 }, board: { x: -90, y: 0, w: 580, h: 240 }, stage: { x: -90, y: -36, w: 580, h: 350 }, club: { x: 0, y: 0, w: 400, h: 240 } };   // 방의 왼쪽 위와 크기. 소개 방은 걸린 사람만큼 넓어진다(widen). 무대는 나중에 사방으로 넓혀서 음수부터 시작한다. 가운데(x 200)와 턱의 자리는 그대로라 예전에 저장한 자리도 맞는다
+export const roomOf = where => ROOMS[where] || ROOMS.stage;
 export const FLOOR = { top: 74, lip: 139, floor: 158, bottom: 307, side: 15 };   // 무대 위 74~139, 객석 158~307
 export const CLUB = { top: 112, bottom: 233, door: { x: 34, y: 114 } };             // 동방은 턱이 없는 한 바닥이다. door는 문 앞
-export const MID = 200;                      // 두 방 모두 가운데의 x
-export const PLACES = [['stage', '무대'], ['club', '동방']];
+export const FLAT = { intro: CLUB, board: CLUB, club: CLUB };                      // 턱이 없는 방의 바닥. 무대만 두 층이다
+export const MID = 200;                      // 모든 방의 가운데의 x
+export const PLACES = [['intro', '소개'], ['board', '게시판'], ['stage', '무대'], ['club', '동방']];   // 왼쪽에 있는 방부터. 옆으로 걸어 나가면 옆 방이다
+const LETTER = { stage: 's', club: 'c', board: 'b', intro: 'i' }, WHERE = Object.fromEntries(Object.entries(LETTER).map(([k, v]) => [v, k]));   // 저장할 때 쓰는 글자
 export const SPEED = { x: 88, y: 62 }, WIDE = 1.25;   // 1초에 가는 칸. 넓은 무대에서는 그만큼 빨리 걷는다
 const pace = where => (where === 'club' ? 1 : WIDE);
 export const HOP = { high: 17, ms: 460 };
@@ -17,12 +19,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const onStage = y => y < (FLOOR.lip + FLOOR.floor) / 2;
 /* 설 수 있는 가장 가까운 자리 */
 export function spot(x, y, where) {
-  const club = where === 'club', { x: left, w } = roomOf(where), fx = clamp(Number(x) || 0, left + FLOOR.side, left + w - FLOOR.side), fy = clamp(Number(y) || 0, club ? CLUB.top : FLOOR.top, club ? CLUB.bottom : FLOOR.bottom);
-  return { x: fx, y: club || fy <= FLOOR.lip || fy >= FLOOR.floor ? fy : onStage(fy) ? FLOOR.lip : FLOOR.floor };
+  const flat = FLAT[where], { x: left, w } = roomOf(where), fx = clamp(Number(x) || 0, left + FLOOR.side, left + w - FLOOR.side), fy = clamp(Number(y) || 0, (flat || FLOOR).top, (flat || FLOOR).bottom);
+  return { x: fx, y: flat || fy <= FLOOR.lip || fy >= FLOOR.floor ? fy : onStage(fy) ? FLOOR.lip : FLOOR.floor };
 }
 /* 한 걸음. 턱을 만나면 뛰어서 건넌다 */
 export function walk(p, vx, vy, dt, where) {
-  const x = p.x + vx * dt, y = p.y + vy * dt, up = onStage(p.y); if (where === 'club') return { ...spot(x, y, where), leap: false };
+  const x = p.x + vx * dt, y = p.y + vy * dt, up = onStage(p.y); if (FLAT[where]) return { ...spot(x, y, where), leap: false };
   if (up && vy > 0 && y > FLOOR.lip) return { ...spot(x, FLOOR.floor), leap: true };
   if (!up && vy < 0 && y < FLOOR.floor) return { ...spot(x, FLOOR.lip), leap: true };
   return { ...spot(x, y), leap: false };
@@ -32,7 +34,7 @@ export function toward(p, to, dt, rush = 1, where = 'stage') {
   const dx = to.x - p.x, dy = to.y - p.y, far = Math.hypot(dx, dy);
   if (far < 0.6) return { x: to.x, y: to.y, leap: false, there: true, dx: 0 };
   const t = Math.max(Math.abs(dx) / SPEED.x, Math.abs(dy) / SPEED.y) / rush / pace(where);   // 이대로 가면 걸리는 시간
-  if (t <= dt) return { x: to.x, y: to.y, leap: where !== 'club' && onStage(p.y) !== onStage(to.y), there: true, dx };
+  if (t <= dt) return { x: to.x, y: to.y, leap: !FLAT[where] && onStage(p.y) !== onStage(to.y), there: true, dx };
   const next = walk(p, dx / t, dy / t, dt, where);
   return { ...next, there: false, dx };
 }
@@ -43,28 +45,28 @@ export function velocity(keys, where) {
 }
 export const hopHeight = ms => (ms < 0 || ms > HOP.ms ? 0 : HOP.high * 4 * (ms / HOP.ms) * (1 - ms / HOP.ms));
 
-/* 저장하는 자리: '가로,세로,보는 쪽,하는 일,뛴 횟수,곳과 움직인 때'. 곳은 무대가 s, 동방이 c이고 때는 분으로 적는다: 200,178,r,play,0,c29712345
+/* 저장하는 자리: '가로,세로,보는 쪽,하는 일,뛴 횟수,곳과 움직인 때'. 곳은 무대가 s, 동방이 c, 게시판이 b, 소개가 i이고 때는 분으로 적는다: 200,178,r,play,0,c29712345
    읽을 때는 무엇이 적혀 있어도 설 수 있는 자리로 바꾼다 */
 export const POSES = ['idle', 'play', 'cheer', 'sit', 'mosh', 'dance'];   // 멈춰 있어도 이어지는 동작
 const DOING = [...POSES, 'walk', 'held', 'dive', 'slam', 'bump'];
-export const formatAt = c => [Math.round(c.x), Math.round(c.y), c.dir === 'l' ? 'l' : 'r', DOING.includes(c.act) ? c.act : 'idle', (Number(c.hop) || 0) % 10, (c.where === 'club' ? 'c' : 's') + Math.floor((Number(c.when) || 0) / 60e3)].join(',');
+export const formatAt = c => [Math.round(c.x), Math.round(c.y), c.dir === 'l' ? 'l' : 'r', DOING.includes(c.act) ? c.act : 'idle', (Number(c.hop) || 0) % 10, (LETTER[c.where] || 's') + Math.floor((Number(c.when) || 0) / 60e3)].join(',');
 export function parseAt(text) {
-  const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr]),([a-z]{1,8}),(\d)(?:,([sc])(\d{1,9}))?$/.exec(typeof text === 'string' ? text : ''), where = m?.[6] === 'c' ? 'club' : 'stage';
+  const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr]),([a-z]{1,8}),(\d)(?:,([scbi])(\d{1,9}))?$/.exec(typeof text === 'string' ? text : ''), where = WHERE[m?.[6]] || 'stage';
   return m ? { ...spot(m[1], m[2], where), dir: m[3], act: DOING.includes(m[4]) ? m[4] : 'idle', hop: Number(m[5]), where, when: (Number(m[7]) || 0) * 60e3 } : null;
 }
 /* 소품은 벽에도 걸 수 있어서 어디든 놓인다 */
-export const putBox = where => { const r = roomOf(where); return { left: r.x + 8, right: r.x + r.w - 8, top: r.y + 22, bottom: where === 'club' ? CLUB.bottom : FLOOR.bottom }; };
+export const putBox = where => { const r = roomOf(where); return { left: r.x + 8, right: r.x + r.w - 8, top: r.y + 22, bottom: (FLAT[where] || FLOOR).bottom }; };
 export const place = (x, y, where) => { const b = putBox(where); return { x: clamp(Number(x) || 0, b.left, b.right), y: clamp(Number(y) || 0, b.top, b.bottom) }; };
-export const formatPut = o => [Math.round(o.x), Math.round(o.y), o.dir === 'l' ? 'l' : 'r', ...(o.where === 'club' ? ['c'] : [])].join(',');
-export function parsePut(text) { const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr])(,c)?$/.exec(typeof text === 'string' ? text : ''); const where = m?.[4] ? 'club' : 'stage'; return m ? { ...place(m[1], m[2], where), dir: m[3], where } : null; }
+export const formatPut = o => [Math.round(o.x), Math.round(o.y), o.dir === 'l' ? 'l' : 'r', ...(FLAT[o.where] ? [LETTER[o.where]] : [])].join(',');
+export function parsePut(text) { const m = /^(-?\d{1,4}),(-?\d{1,4}),([lr])(?:,([cbi]))?$/.exec(typeof text === 'string' ? text : ''); const where = WHERE[m?.[4]] || 'stage'; return m ? { ...place(m[1], m[2], where), dir: m[3], where } : null; }
 
 /* 누가 어디에 있나. 동방에 일정이 잡힌 사람은 그 시간에 동방에 있다. 일정 중에 스스로 움직였으면 간 곳에 있다.
-   일정 없이 동방에 놀러 간 사람은 한동안 가만히 있으면 무대로 돌아온다. slot은 지금 일정 {s}, ended는 방금 끝난 일정이 끝난 때다 */
+   일정 없이 동방이나 게시판이나 소개 방에 놀러 간 사람은 한동안 가만히 있으면 무대로 돌아온다. slot은 지금 일정 {s}, ended는 방금 끝난 일정이 끝난 때다 */
 export const VISIT_MS = 20 * 60e3;
 export function whereIs(at, slot, now, ended = 0) {
   const when = at && at.when < now + 600e3 ? at.when : 0;            // 시계가 한참 앞선 기기가 적은 때는 믿지 않는다
   if (slot && !(when >= Math.floor(slot.s / 60e3) * 60e3)) return { where: 'club', seat: true };
-  return { where: at?.where === 'club' && (slot || now - when < VISIT_MS && when >= ended) ? 'club' : 'stage', seat: false };
+  const to = at?.where; return { where: FLAT[to] && (slot || now - when < VISIT_MS && (to !== 'club' || when >= ended)) ? to : 'stage', seat: false };
 }
 /* 동방의 자리. 드럼과 건반은 놓인 자리가 있고, 같은 파트가 여럿이면 다음 자리에 선다. sit은 회의처럼 앉아서 하는 일정이다 */
 export const SEATS = {
@@ -229,7 +231,7 @@ export function freeSpot(seed, others = [], where = 'stage') {
   let best = null, h = hash(seed) || 1; const room = roomOf(where);
   const next = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9 >>> 0; return h / 4294967296; };
   for (let i = 0; i < 24; i++) {
-    const p = spot(room.x + 40 + next() * (room.w - 80), where === 'club' ? 150 + next() * (CLUB.bottom - 158) : i % 3 ? FLOOR.floor + next() * (FLOOR.bottom - FLOOR.floor - 6) : FLOOR.top + next() * (FLOOR.lip - FLOOR.top), where);
+    const p = spot(room.x + 40 + next() * (room.w - 80), FLAT[where] ? 150 + next() * (FLAT[where].bottom - 158) : i % 3 ? FLOOR.floor + next() * (FLOOR.bottom - FLOOR.floor - 6) : FLOOR.top + next() * (FLOOR.lip - FLOOR.top), where);
     const near = Math.min(90, ...others.map(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.6)));
     if (!best || near > best.near + 1) best = { ...p, near };
   }
@@ -249,9 +251,32 @@ export function homes(list) {
   return out;
 }
 
-/* 옆 동네로 걸어 나가기. 무대의 양옆 끝에서 바깥으로, 동방의 문 앞에서 위로 이만큼 더 걸으면 건너간다 */
-export const CROSS_MS = 260, EDGE = [ROOMS.stage.x + FLOOR.side, ROOMS.stage.x + ROOMS.stage.w - FLOOR.side];
-export const crossing = (c, vx, vy) => (c.where === 'club' ? vy < 0 && c.y <= CLUB.top + 1 && Math.abs(c.x - CLUB.door.x) <= 16 : vx < 0 && c.x <= EDGE[0] || vx > 0 && c.x >= EDGE[1]);
+/* 옆방으로 걸어 나가기. 방의 양옆 끝에서 바깥으로, 동방의 문 앞에서 위로 이만큼 더 걸으면 건너간다. 게스트에게는 무대의 양옆이 모두 동방이다. 게시판과 소개는 부원만 본다 */
+export const CROSS_MS = 260, edgesOf = where => { const r = roomOf(where); return [r.x + FLOOR.side, r.x + r.w - FLOOR.side]; }, EDGE = edgesOf('stage');
+const LINE = PLACES.map(([k]) => k);
+export const sidesOf = (where, guest) => (where === 'club' ? ['', ''] : guest ? ['club', 'club'] : [-1, 1].map(n => LINE[LINE.indexOf(where) + n] || ''));
+/* 건너갈 방. 없으면 빈 글 */
+export function crossing(c, vx, vy, guest) {
+  if (c.where === 'club') return vy < 0 && c.y <= CLUB.top + 1 && Math.abs(c.x - CLUB.door.x) <= 16 ? 'stage' : '';
+  const [a, b] = edgesOf(c.where), [l, r] = sidesOf(c.where, guest); return vx < 0 && c.x <= a ? l : vx > 0 && c.x >= b ? r : '';
+}
+/* 그 방에서 온 사람이 들어서는 자리. 동방은 문 앞, 나머지는 온 방에 붙은 쪽 끝이다. 무대에는 객석으로 들어온다 */
+export function entry(to, from, y = 0) {
+  if (to === 'club') return CLUB.door; const [a, b] = edgesOf(to), x = LINE.indexOf(from) < LINE.indexOf(to) ? a : b; return spot(x, to !== 'stage' ? y || 178 : y && from !== 'club' ? Math.max(y, FLOOR.floor + 8) : 226, to);
+}
+
+/* 소개 방의 벽. 기수마다 모아 석 줄로 걸고, 요즘 기수가 들어오는 쪽(오른쪽)에 온다. list=[{id, gen}]의 차례가 기수 안의 차례다.
+   → w: 방의 너비, x: 사람마다 액자의 가운데, row: 몇째 줄, order: 넘겨 보는 차례, labels: 기수를 적을 자리 */
+export const HANG = { cell: 44, gap: 16, rows: 3, side: 30, min: 460, max: 1110 };
+export function hangUp(list) {
+  const by = new Map(); for (const o of list) { const g = Number(o.gen) || 0; by.set(g, [...(by.get(g) || []), o.id]); }
+  let groups = [...by].sort((a, b) => a[0] - b[0]), cell = HANG.cell; const cols = l => Math.ceil(l.length / HANG.rows), wide = () => groups.reduce((n, [, l]) => n + cols(l) * cell, (groups.length - 1) * HANG.gap), room = HANG.max - HANG.side * 2;
+  if (groups.length > 1 && wide() > room) groups = [[0, groups.flatMap(([, l]) => l)]]; if (wide() > room) cell = Math.floor(room / cols(groups[0][1]));   // 너무 많으면 기수를 나누지 않고 이어 걸고, 그래도 넘치면 좁힌다
+  const all = Math.max(0, wide()), w = Math.round(clamp(all + HANG.side * 2, HANG.min, HANG.max) / 2) * 2, at = new Map(), labels = []; let left = MID - all / 2;
+  for (const [gen, l] of groups) { const n = cols(l); l.forEach((id, i) => at.set(id, { x: Math.round(left + (i % n + 0.5) * cell), row: Math.floor(i / n) })); if (gen) labels.push({ gen, x: Math.round(left + n * cell / 2) }); left += n * cell + HANG.gap; }
+  return { w, at, order: groups.flatMap(([, l]) => l), labels, cell };
+}
+export const widen = w => { ROOMS.intro = { ...ROOMS.intro, x: MID - w / 2, w }; };
 
 /* 말풍선 */
 export function cleanSay(text) {
@@ -267,7 +292,7 @@ export function liveSay(say, now) {
 /* 화면에 맞는 배율: 도트 하나가 화면의 몇 칸인가. 넓으면 다 보이게, 폰에서는 도트가 너무 작아지지 않게 하고 옆으로 넘겨 본다 */
 export function zoomFor(w, h, dpr = 1, where = 'club') {
   const r = roomOf(where), all = Math.min(w / r.w, h / r.h); if (where === 'club') return Math.max(1, Math.floor(Math.max(all, Math.min(h / r.h, 2)) * dpr + 0.001));
-  return Math.max(1, Math.floor(Math.max(all, Math.min(h / 240, 5 / 3)) * dpr + 0.4));   // 넓은 무대는 조금 잘리더라도 한 단계 크게 보여 주고 카메라가 따라간다
+  return Math.max(where === 'intro' ? Math.round(dpr) : 1, Math.floor(Math.max(all, Math.min(h / (FLAT[where] ? r.h : 240), 5 / 3)) * dpr + 0.4));   // 넓은 무대는 조금 잘리더라도 한 단계 크게 보여 주고 카메라가 따라간다
 }
 /* 카메라의 왼쪽 위. 보이는 폭이 방보다 넓으면 가운데에 둔다 */
 export const cameraRange = (seen, size, from = 0) => (seen >= size ? [from + (size - seen) / 2, from + (size - seen) / 2] : [from, from + size - seen]);

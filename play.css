@@ -18,6 +18,7 @@
 .pl-say{display:flex;flex:0 1 380px;gap:8px;min-width:0}.pl-say input{flex:1;min-width:0}
 .pl-acts{display:flex;gap:6px}.pl-acts .btn{gap:5px;padding:0 12px}
 .pl-acts .btn[aria-pressed=true]{background:var(--ink);color:#fff}
+.pl-room{display:flex;gap:6px}
 .pl-bar kbd{margin-left:1px;font:560 12px/1 inherit;font-family:inherit;opacity:.58}
 .pl-how{flex:1 1 220px;font-size:14px;color:var(--mut);text-align:right}
 .pl-call{position:absolute;left:0;top:0;z-index:150000000;font-size:36px;line-height:44px;color:#fff;white-space:nowrap;text-shadow:3px 0 #141414,-3px 0 #141414,0 3px #141414,0 -3px #141414,3px 3px #141414,-3px 3px #141414,3px -3px #141414,-3px -3px #141414;animation:pl-pop .2s steps(3)}.pl-call.n{font-size:72px;line-height:80px}
@@ -34,6 +35,7 @@
 .pl-pads:has(.sharp) button{position:relative;align-items:flex-end;height:84px;padding-bottom:9px;gap:7px}.pl-pads .sharp{position:absolute!important;z-index:1;top:0;width:8%;height:58%!important;transform:translateX(-50%);background:#141414;color:#fff;border:2px solid #141414;border-top:0}
 .pl-pads i{position:absolute;left:50%;bottom:40px;width:6px;height:6px;margin-left:-3px;background:currentColor}.pl-pads .sharp i{bottom:36px}@media(max-width:479px){.pl-pads .sharp{font-size:12px}.pl-pads .sharp i{bottom:26px}}.pl-pads button.on{background:#141414;color:#fff}.pl-pads:has(.sharp) button.on{background:#b4b4b4;color:#141414}
 @media(min-width:1000px){.play .pl-stage{flex:1;min-height:0}}
+@media(min-width:1000px) and (max-width:1200px){.play .tb{gap:6px}.play .tb .w{display:none}.play .tb .btn{padding:0 10px}.play .pl-where{margin-left:4px}.play .pl-where button{padding:0 9px}.play #plSong{width:92px}}
 @media(max-width:999px){
   .pl-now{left:8px;top:auto;bottom:8px;max-width:calc(100% - 16px)}.pl-stage.jam .pl-now{display:none}.pl-pads button{height:56px}
   .play .tb{gap:6px;padding-bottom:9px}.play .tb .sp~*{order:2}.play .tb .w{display:none}.play .tb .btn{padding:0 12px}.pl-tag{padding:0 3px}
@@ -43,7 +45,9 @@
   .play .tb .sp+:last-child{order:0}.play .tb::after{content:"";order:1;flex:0 0 100%;height:0;margin-top:-6px}.play .tb .sp~[data-act=playshelf],.play .tb .sp~[data-act=playedit]{order:0}.play #plSong{flex:1 1 90px;min-width:0}
   .play .tb.few .sp~*{order:0}.play .tb.few::after{display:none}   /* 게스트는 단추가 둘뿐이라 한 줄에 들어간다 */
 }
-@media(max-width:350px){.play .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pl-where{margin-left:0}}
+@media(max-width:480px){.play .tb:not(.few) .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.play .tb:not(.few) .pl-where{margin-left:0}.play .tb:not(.few) .pl-where button{padding:0 8px}.pl-where i{margin-left:4px}}   /* 방이 넷이라 제목까지 한 줄에 들어가지 않는다. 바로 위의 탭에 놀이터라고 적혀 있다 */
+@media(max-width:379px){.play .tb:not(.few) .pl-where i{display:none}}
+@media(max-width:350px){.pl-acts{gap:3px}.pl-acts .btn{padding:0 1px;font-size:13.5px}.play .tb:not(.few) .btn{padding:0 8px}.play .tb:not(.few) .pl-where button{padding:0 6px}.play .ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pl-where{margin-left:0}}
 /* ---- 만들기 창 ---- */
 .pl-box{display:flex;flex-direction:column;max-width:940px;height:min(760px,calc(94vh - 24px));overflow:hidden}
 .pl-box>.modal-head{flex:none;justify-content:flex-start;gap:4px;padding:14px 12px 10px 22px}.pl-box>.modal-head h2{flex:1}.pl-box>.modal-head .sq{margin-left:-10px}
@@ -89,6 +93,25 @@
   .mk-new{gap:7px}.mk-new button{padding:12px 11px 13px;border-radius:12px}.mk-new b{font-size:15px}.mk-new span{font-size:12.5px}.mk.shelf .mk-list{padding:4px 16px 22px}.mk-shelf{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
   .mk.song>*{margin:0 16px}.mk-set{gap:7px 12px}.mk-set select{max-width:112px}.mk-set input[type=range]{width:92px}
 }
+
+/* ---- 소개 카드 ---- */
+.pl-card{max-width:440px}.it:focus{outline:none}
+/* 카드에서는 이름이 그림 밑에 있어서 창의 제목은 읽어 주기만 한다. 닫기는 그림 위에 얹고, 긴 카드를 내려도 따라온다 */
+.pl-card:has(.it)>.modal-head{position:sticky;top:0;z-index:3;height:0;padding:0;background:none}.pl-card:has(.it) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pl-card:has(.it) .modal-x{position:absolute;right:10px;top:10px;background:#e4e4e4}
+.pl-card:has(.it-form)>.modal-head{justify-content:flex-start;gap:4px}.pl-card:has(.it-form) h2{flex:1}.pl-card:has(.it-form) .sq{margin-left:-10px}
+.it-pic{position:relative;display:block;width:100%;height:226px;overflow:hidden;border-radius:18px 18px 0 0;background:#e4e4e4;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.it-pic:focus-visible{outline-offset:-4px}
+.it-pic canvas{position:absolute;left:50%;bottom:4px;width:260px;height:250px;margin-left:-130px;image-rendering:pixelated}
+.it-text{padding:18px 24px 24px}.it-name b{font-size:22px;font-weight:760;letter-spacing:-.04em}.it-name span{margin-left:8px;font-size:14.5px;color:var(--mut)}.it-name+.mut{margin-top:10px}
+.it-line{margin-top:10px;font-size:19px;font-weight:680;letter-spacing:-.03em;line-height:1.45}
+.it-text dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:9px 10px;margin:16px 0 0;line-height:1.5}.it-text dt{font-size:14px;line-height:23px;color:var(--mut)}.it-text dd{margin:0}
+.it-foot{display:flex;align-items:center;gap:6px}.it-foot.own{padding:0 24px 22px}.it-go{position:absolute;top:91px;left:10px;width:44px;height:44px;font-size:30px}.it-go+.it-go{left:auto;right:10px}@media(hover:hover){.it-go:hover{background:#d2d2d2}}
+.it-form{padding:4px 22px 22px}.it-form>.mut{margin-bottom:14px;font-size:14.5px}
+/* 폰에서는 카드의 아래쪽이 화면에 붙는다. 넘기는 단추도 아래에 두어야 사람마다 카드 길이가 달라도 같은 자리에 있다 */
+@media(max-width:999px){
+  .pl-card{margin:auto auto 0}.pl-card:has(.it-form)>.modal-head{padding-left:16px}.it-text{padding:16px 18px 14px}.it-form{padding:2px 16px calc(18px + env(safe-area-inset-bottom))}
+  .it-foot,.it-foot.own{position:sticky;bottom:0;z-index:2;padding:8px 16px calc(14px + env(safe-area-inset-bottom));background:#fff}.it-go{position:static;width:52px;height:40px;border-radius:10px;background:var(--fill);font-size:26px}
+}
+@media(max-width:350px){.it-pic{height:184px}.it-pic canvas{width:208px;height:200px;margin-left:-104px}.it-text dl{grid-template-columns:6.4em minmax(0,1fr)}}
 
 /* ---- 리듬 게임 ---- */
 .gm{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 320px;overflow:auto;overscroll-behavior:contain}

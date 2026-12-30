@@ -60,7 +60,7 @@ jobs:
           mkdir -p _site
           cp index.html _site/index.html
           cp whiteboard-core.js whiteboard-ui.js whiteboard.css _site/
-          cp guest-core.js play-art.js play-core.js play-sound.js play-ui.js play-bug.js play-make.js play-game.js play.css _site/
+          cp guest-core.js play-art.js play-core.js play-sound.js play-ui.js play-bug.js play-make.js play-game.js play-intro.js play.css _site/
           touch _site/.nojekyll
 
       # 지금 배포되어 있는 목록을 읽어 달라진 피드가 있는지도 함께 본다

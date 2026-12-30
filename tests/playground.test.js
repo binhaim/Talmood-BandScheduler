@@ -6,6 +6,8 @@ import * as Core from '../play-core.js';
 import * as Sound from '../play-sound.js';
 import { chartOf, formatBest, judge, LEVELS, parseBest, PARTS, percent, scoreOf } from '../play-game.js';
 import { dropNote, fold, noteStart, onto, putNote, region, settle, unfold } from '../play-make.js';
+import { FIELDS, INTRO_MAX, cleanIntro } from '../play-intro.js';
+import { sampleData } from './sample-data.mjs';
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 const seeded = n => { let r = n * 7919 + 1; return () => { r = Math.imul(r ^ (r >>> 15), 2246822519) + 0x9e3779b9 >>> 0; return r / 4294967296; }; };
@@ -13,6 +15,28 @@ const ACTS = ['idle', 'walk', 'play', 'held', 'jump', 'sit', 'cheer', 'catch', '
 /* 규칙의 정규식을 꺼내서, 앱이 적는 글이 실제로 통과하는지 본다 */
 const play = JSON.parse(read('database.rules.json')).rules.b.$key.play;
 const allowed = (rule, text) => { const max = Number(/length <= (\d+)/.exec(rule)?.[1] || Infinity), re = /matches\(\/(.+?)\/\)/.exec(rule)?.[1]; return text.length <= max && (!re || new RegExp(re).test(text)); };
+
+test('게시판과 소개 방의 자리도 저장되고, 모르는 방은 거절한다', () => {
+  const at = play.at.$memberId['.validate'], put = play.put.$artId['.validate'];
+  for (const room of ['s', 'c', 'b', 'i']) assert.ok(allowed(at, `-75,120,r,idle,0,${room}29712345`), room);
+  for (const room of ['c', 'b', 'i']) assert.ok(allowed(put, `-75,120,l,${room}`), room); assert.ok(allowed(put, '200,200,r'));
+  for (const bad of ['x1', 'B1', 'bi1', 'sc1', 'b', '1', 'b1,2', 'b-1']) assert.ok(!allowed(at, `120,200,r,idle,0,${bad}`), bad);
+  for (const bad of ['s', 'x', 'bi', 'B', 'b1', '', 'b,i']) assert.ok(!allowed(put, `200,200,r,${bad}`), bad);
+  const seat = JSON.parse(read('database.rules.json')).rules.guest.$slot.at['.validate']; for (const room of ['b', 'i']) assert.ok(!allowed(seat, `120,200,r,idle,0,${room}29712345`), '게스트는 두 방에 들어가지 못한다');
+});
+
+test('자기소개는 아는 칸만 다듬어 남기고, 규칙과 길이가 같다', () => {
+  const rule = play.intro.$memberId, keys = FIELDS.map(([k]) => k); assert.deepEqual(keys, ['line', 'music', 'song', 'food', 'now', 'tmi']);
+  assert.deepEqual(Object.keys(rule).filter(k => !/^[.$]/.test(k)), keys); assert.equal(rule.$other['.validate'], false); assert.equal(rule['.write'], play.looks.$memberId['.write'], '캐릭터와 같은 사람이 적는다');
+  for (const k of keys) { const text = rule[k]['.validate']; assert.ok(allowed(text, '가'.repeat(INTRO_MAX)) && !allowed(text, '가'.repeat(INTRO_MAX + 1)) && text.includes('newData.isString()') && text.includes('length >= 1'), k); }
+  for (const [, name, eg] of FIELDS) assert.ok(name && eg.length <= 24, `${name}: 좁은 폰에서도 보기가 잘리지 않는다`);
+  assert.deepEqual(cleanIntro({ line: '  안녕\n하세요\t\u0000 ', food: '   ', tmi: '\u0007', now: 5, song: null, music: { x: 1 }, extra: '몰래' }), { line: '안녕 하세요' });
+  for (const none of [null, undefined, '', '글자', 7, [], {}, { line: '' }, { line: ' \n ' }, { extra: 'x' }]) assert.equal(cleanIntro(none), null, JSON.stringify(none));
+  const cut = cleanIntro({ line: '가'.repeat(59) + '🎸🎸', music: '가'.repeat(59) + '\ud83c', song: '\udfb8 곡', food: '🎸'.repeat(30) }); assert.deepEqual(cut, { line: '가'.repeat(59), music: '가'.repeat(59), song: '곡', food: '🎸'.repeat(30) }, '이모지 반쪽은 남기지 않고, 온전한 것은 그대로 둔다');
+  assert.deepEqual(cleanIntro(cut), cut); const html = { tmi: '<img src=x onerror=alert(1)> "따옴표" & \'작은 것\'' }; assert.deepEqual(cleanIntro(html), html, '글자는 바꾸지 않는다. 화면에 넣을 때 바꾼다');
+  const { members, play: { intro } } = sampleData('2026-09-09'), ids = Object.keys(members), wrote = Object.keys(intro); assert.ok(wrote.every(id => ids.includes(id)) && wrote.length * 2 >= ids.length - 1 && wrote.length * 2 <= ids.length + 1, `${wrote.length}/${ids.length}`);
+  for (const id of wrote) assert.deepEqual(cleanIntro(intro[id]), intro[id], id); assert.ok(wrote.some(id => keys.every(k => intro[id][k]?.length === INTRO_MAX)), '모두 60자인 사람이 있다');
+});
 
 test('캐릭터를 글로 적고 읽어도 그대로이고, 저장할 수 있는 길이를 넘지 않는다', () => {
   const looks = [...Art.TEMPLATES.map(t => t.look), ...Array.from({ length: 200 }, (_, i) => Art.randomLook(seeded(i)))];
@@ -57,8 +81,9 @@ test('그림판: 크기를 바꾸면 바닥 가운데에 맞추고, 채우기는
 
 test('어디로 가든 설 수 있는 자리에 서고, 무대와 객석 사이는 뛰어서 건넌다', () => {
   const free = y => y >= Core.FLOOR.top && y <= Core.FLOOR.lip || y >= Core.FLOOR.floor && y <= Core.FLOOR.bottom, inClub = y => y >= Core.CLUB.top && y <= Core.CLUB.bottom;
-  for (const where of ['stage', 'club']) for (const [x, y] of [[-50, -50], [-9999, -9999], [9999, 9999], [NaN, NaN], [200, 148], [200, 150], ['x', null]]) { const p = Core.spot(x, y, where), r = Core.roomOf(where); assert.ok(p.x >= r.x + Core.FLOOR.side && p.x <= r.x + r.w - Core.FLOOR.side && (where === 'club' ? inClub : free)(p.y), JSON.stringify([where, x, y, p])); }
+  for (const where of Object.keys(Core.ROOMS)) for (const [x, y] of [[-50, -50], [-9999, -9999], [9999, 9999], [NaN, NaN], [200, 148], [200, 150], ['x', null]]) { const p = Core.spot(x, y, where), r = Core.roomOf(where); assert.ok(p.x >= r.x + Core.FLOOR.side && p.x <= r.x + r.w - Core.FLOOR.side && (where === 'stage' ? free : inClub)(p.y), JSON.stringify([where, x, y, p])); }
   for (const [x, y] of [[15, 110], [385, 139], [15, 158], [385, 233]]) assert.deepEqual(Core.spot(x, y), { x, y }, '좁던 때에 저장한 자리는 그대로 맞는다');
+  for (const where of ['club', 'board', 'intro']) { let q = { x: 120, y: 118 }; for (let i = 0; i < 240; i++) { const next = Core.walk(q, 0, 62, 1 / 60, where); assert.ok(!next.leap && next.y >= q.y, '턱이 없는 방에서는 뛰지 않는다'); q = next; } assert.equal(q.y, Core.CLUB.bottom); }
   let p = { x: 100, y: Core.FLOOR.lip }, leaps = 0; for (let i = 0; i < 120; i++) { p = Core.walk(p, 0, 62, 1 / 60); if (p.leap) leaps++; assert.ok(free(p.y)); } assert.equal(leaps, 1); assert.ok(p.y > Core.FLOOR.floor);
   p = { x: 30, y: 230 }; const to = Core.spot(360, 112); let steps = 0; while (!p.there && steps++ < 2000) p = Core.toward(p, to, 1 / 60); assert.deepEqual([p.x, p.y], [to.x, to.y]);
   const both = Core.velocity(new Set(['l', 'd'])), one = Core.velocity(new Set(['l'])); assert.ok(Math.abs(both.vx) < Math.abs(one.vx)); assert.deepEqual(Core.velocity(new Set(['l', 'r'])), { vx: 0, vy: 0 });
@@ -66,15 +91,16 @@ test('어디로 가든 설 수 있는 자리에 서고, 무대와 객석 사이�
 
 test('자리를 적은 글은 규칙을 통과하고, 이상한 글은 읽지 않는다', () => {
   const when = Date.UTC(2026, 11, 29, 7, 4, 31), minute = Math.floor(when / 60e3) * 60e3;
-  for (const where of ['stage', 'club']) for (const act of [...Core.POSES, 'walk', 'held', 'dive', 'slam', 'bump']) {
+  assert.deepEqual(Core.PLACES.map(([k]) => k).sort(), Object.keys(Core.ROOMS).sort()); for (const r of Object.values(Core.ROOMS)) assert.equal(r.x + r.w / 2, Core.MID, '모든 방의 가운데가 같다');
+  for (const where of Object.keys(Core.ROOMS)) for (const act of [...Core.POSES, 'walk', 'held', 'dive', 'slam', 'bump']) {
     const text = Core.formatAt({ x: 384.6, y: 232.4, dir: 'l', act, hop: 13, where, when }); assert.ok(allowed(play.at.$memberId['.validate'], text), text); assert.deepEqual(Core.parseAt(text), { x: 385, y: 232, dir: 'l', act, hop: 3, where, when: minute });
-    const left = Core.formatAt({ x: -74.6, y: 300, dir: 'r', act, hop: 0, where, when }); assert.ok(allowed(play.at.$memberId['.validate'], left), left); assert.deepEqual([Core.parseAt(left).x, Core.parseAt(left).y], where === 'club' ? [15, 233] : [-75, 300], '넓힌 데는 음수로 적힌다');
+    const left = Core.formatAt({ x: -74.6, y: 300, dir: 'r', act, hop: 0, where, when }); assert.ok(allowed(play.at.$memberId['.validate'], left), left); assert.deepEqual([Core.parseAt(left).x, Core.parseAt(left).y], { club: [15, 233], stage: [-75, 300], board: [-74, 233], intro: [-74, 233] }[where].map((v, i) => (i || where === 'club' || where === 'stage' ? v : -75)), '넓힌 데는 음수로 적힌다');
   }
   assert.deepEqual(Core.parseAt('120,200,r,idle,0'), { x: 120, y: 200, dir: 'r', act: 'idle', hop: 0, where: 'stage', when: 0 }, '곳을 적지 않은 자리는 무대다'); assert.ok(allowed(play.at.$memberId['.validate'], '120,200,r,idle,0'));
-  assert.equal(Core.parseAt('120,148,r,idle,0,c1').y, 148, '동방에는 턱이 없다'); assert.notEqual(Core.parseAt('120,148,r,idle,0,s1').y, 148);
+  assert.equal(Core.parseAt('120,148,r,idle,0,c1').y, 148, '동방에는 턱이 없다'); assert.notEqual(Core.parseAt('120,148,r,idle,0,s1').y, 148); for (const [k, where] of [['s', 'stage'], ['c', 'club'], ['b', 'board'], ['i', 'intro']]) assert.equal(Core.parseAt(`120,200,r,idle,0,${k}7`).where, where);
   for (const bad of ['', 'a,b,l,idle,0', '1,2,x,idle,0', '1,2,l,idle', '1,2,l,<b>,0', '1,2,l,idle,0,x5', '1,2,l,idle,0,c', '1,2,l,idle,0,c1,2', null, 5]) assert.equal(Core.parseAt(bad), null, String(bad));
   for (const bad of ['1,2,l,idle,0,x5', '1,2,l,idle,0,c', '1,2,l,idle,0,c1,2']) assert.equal(allowed(play.at.$memberId['.validate'], bad), false, bad);
-  for (const where of ['stage', 'club']) { for (const [x, y] of [[3, 999], [-999, -999], [-60, 40]]) { const put = Core.formatPut({ x, y, dir: 'r', where }); assert.ok(allowed(play.put.$artId['.validate'], put)); assert.deepEqual(Core.parsePut(put), { ...Core.place(x, y, where), dir: 'r', where }); } } assert.equal(Core.parsePut('200,200,r').where, 'stage'); assert.equal(Core.parsePut('200,200,r,x'), null);
+  for (const where of Object.keys(Core.ROOMS)) { for (const [x, y] of [[3, 999], [-999, -999], [-60, 40]]) { const put = Core.formatPut({ x, y, dir: 'r', where }); assert.ok(allowed(play.put.$artId['.validate'], put)); assert.deepEqual(Core.parsePut(put), { ...Core.place(x, y, where), dir: 'r', where }); } } assert.equal(Core.parsePut('200,200,r').where, 'stage'); assert.equal(Core.parsePut('200,200,r,x'), null);
   for (const kind of Object.keys(Core.FX)) { const text = Core.formatFx(kind, 1790000000000.7, 99999); assert.ok(allowed(play.show.fx['.validate'], text), text); assert.equal(Core.parseFx(text).kind, kind); } assert.equal(Core.parseFx('boom,1790000000000,1'), null);
 });
 
@@ -84,6 +110,7 @@ test('동방에는 지금 일정이 있는 사람이 있고, 스스로 움직이
   assert.equal(here(at('stage', s + 3 * m), slot, s + 4 * m), 'stage', '합주 중에 무대로 나갔다'); assert.equal(here(at('stage', s + 3 * m), slot, e - 1), 'stage'); assert.equal(here(at('club', s + 3 * m), slot, e - 1), 'club', '동방 안에서 자리를 옮긴 사람은 끝날 때까지 거기 있다');
   assert.equal(here(at('club', s + 3 * m), null, e, e), 'stage', '일정이 끝나면 나간다'); assert.equal(here(at('club', e - m), null, e, e), 'stage', '끝나기 직전에 움직였어도 나간다'); assert.equal(here(at('club', e + m), null, e + 2 * m, e), 'club', '끝난 뒤에 다시 들어왔으면 있는다');
   assert.equal(here(at('club', s), null, s + Core.VISIT_MS - m), 'club', '일정 없이 놀러 갔다'); assert.equal(here(at('club', s), null, s + Core.VISIT_MS), 'stage', '가만히 있으면 무대로 돌아온다'); assert.equal(here(at('club', s - 5 * m), slot, s + m), 'club 자리', '먼저 와서 기다리던 사람도 제 악기 앞에 앉는다');
+  for (const room of ['board', 'intro']) { assert.equal(here(at(room, s), null, s + Core.VISIT_MS - m), room, '구경하러 갔다'); assert.equal(here(at(room, s), null, s + Core.VISIT_MS), 'stage'); assert.equal(here(at(room, s - 5 * m), slot, s + m), 'club 자리', '합주 시간이 되면 동방에 있다'); assert.equal(here(at(room, s + 3 * m), slot, e - 1), room, '합주 중에 스스로 간 사람은 거기 있다'); assert.equal(here(at(room, e - m), null, e, e), room, '일정이 끝났다고 다른 방에서 나가지는 않는다'); }
   assert.equal(here(at('club', s + 3 * m), null, s), 'club', '시계가 조금 다른 것은 괜찮다'); assert.equal(here(at('club', s + 6e9), null, s), 'stage', '먼 앞날에 움직였다고 적혀 있어도 눌러앉지 않는다'); assert.equal(here(at('stage', s + 6e9), slot, s), 'club 자리');
 });
 
@@ -132,7 +159,19 @@ test('모든 부원이 처음 서는 자리: 누가 보아도 같고, 겹치지 
   for (const part of PARTS) { const a = Art.plainLook(Core.hash('m_ga'), part), b = Art.plainLook(Core.hash('m_ga'), part); assert.deepEqual(a, b); assert.equal(Art.soundOf(a, null), part || 'none', '맡은 세션의 악기를 든다'); }
 });
 
+test('소개 방의 벽: 모두가 겹치지 않게 걸리고, 기수끼리 모이고, 방의 가운데는 그대로다', () => {
+  for (const n of [0, 1, 4, 16, 44, 60, 90, 200]) for (const gens of [1, 5, 12]) {
+    const list = Array.from({ length: n }, (_, i) => ({ id: 'm' + i, gen: i % gens ? 38 + i % gens : 0 })), { w, at, order, labels } = Core.hangUp(list); assert.equal(at.size, n); assert.deepEqual([...order].sort(), list.map(o => o.id).sort()); assert.ok(w >= Core.HANG.min && w <= Core.HANG.max && w % 2 === 0, String(w));
+    const l = [...at.values()]; for (const [i, p] of l.entries()) { assert.ok(p.row >= 0 && p.row < Core.HANG.rows, '석 줄이다'); assert.ok(p.x - 11 > Core.MID - w / 2 && p.x + 11 < Core.MID + w / 2, `${n}명 ${p.x}`); if (n <= 60) for (const q of l.slice(0, i)) assert.ok(p.row !== q.row || Math.abs(p.x - q.x) >= 40, `${n}명이 겹친다`); }
+    if (labels.length > 1) { assert.ok(labels.every((g, i) => !i || g.gen > labels[i - 1].gen && g.x > labels[i - 1].x), '오래된 기수가 왼쪽이다'); for (const [i, id] of order.entries()) if (i) assert.ok(list[id.slice(1)].gen >= list[order[i - 1].slice(1)].gen, '넘겨 보는 차례도 기수를 따른다'); }
+  }
+  const was = Core.ROOMS.intro.w; Core.widen(812); assert.deepEqual([Core.ROOMS.intro.x, Core.edgesOf('intro')], [-206, [-191, 591]]); assert.equal(Core.spot(9999, 200, 'intro').x, 591); Core.widen(was);
+});
+
 test('끝에서 바깥으로 걸을 때만 옆 동네로 건너간다', () => {
+  const go = (where, x, vx, guest) => Core.crossing({ where, x, y: 200 }, vx, 0, guest), ends = k => Core.edgesOf(k); for (const [where, l, r] of [['stage', 'board', 'club'], ['board', 'intro', 'stage'], ['intro', '', 'board']]) { const [a, z] = ends(where); assert.deepEqual([go(where, a, -88), go(where, z, 88), go(where, a, 88), go(where, z, -88)], [l, r, '', ''], where); assert.deepEqual(Core.sidesOf(where), [l, r]); }
+  assert.deepEqual([go('stage', Core.EDGE[0], -88, true), go('stage', Core.EDGE[1], 88, true)], ['club', 'club'], '게스트에게는 양옆이 동방이다');
+  for (const [to, from, side] of [['board', 'stage', 1], ['board', 'club', 1], ['board', 'intro', 0], ['intro', 'board', 1], ['stage', 'board', 0], ['stage', 'intro', 0], ['stage', 'club', 1]]) { const p = Core.entry(to, from, 190); assert.equal(p.x, ends(to)[side], `${from}에서 ${to}`); assert.deepEqual({ x: p.x, y: p.y }, Core.spot(p.x, p.y, to)); assert.ok(to !== 'stage' || !Core.onStage(p.y), '객석으로 들어온다'); } assert.deepEqual(Core.entry('club', 'intro', 190), Core.CLUB.door);
   const s = (x, y = 200) => ({ where: 'stage', x, y }), c = (x, y) => ({ where: 'club', x, y }); const [L, R] = Core.EDGE; assert.deepEqual([Core.spot(-999, 200).x, Core.spot(999, 200).x], [L, R]); assert.ok(Core.crossing(s(L), -88, 0)); assert.ok(Core.crossing(s(R), 88, 0)); assert.ok(Core.crossing(s(L, 120), -60, 40)); for (const [p, x, y] of [[s(L + 1), -88, 0], [s(15), -88, 0], [s(L), 88, 0], [s(L), 0, 62], [s(R), -88, 0], [s(200, 110), 0, -62]]) assert.ok(!Core.crossing(p, x, y), JSON.stringify([p, x, y]));
   assert.ok(Core.crossing(c(34, 112), 0, -62)); assert.ok(Core.crossing(c(45, 112), 60, -40)); for (const [p, x, y] of [[c(34, 112), 0, 62], [c(34, 130), 0, -62], [c(80, 112), 0, -62], [c(15, 200), -88, 0]]) assert.ok(!Core.crossing(p, x, y), JSON.stringify([p, x, y]));
 });
@@ -307,7 +346,7 @@ test('무대 턱의 전광판은 글자가 잘리지 않고 위아래로 자리�
   for (let i = 0; i < h; i++) assert.equal(row(y + i), 0x1c1c1c, `전광판 ${i}번째 줄`); assert.equal(row(y - 1), 0xf4f4f4); assert.notEqual(row(y + h), 0x1c1c1c);
 });
 test('놀이터의 파일은 같은 판끼리 불러오고, 배포와 미리보기에 빠짐없이 들어간다', () => {
-  const files = readdirSync(new URL('../', import.meta.url)).filter(f => /^play[-.].*\.?(js|css)$/.test(f)), deploy = read('.github/workflows/deploy-pages.yml'), preview = read('tests/preview-server.mjs'), check = JSON.parse(read('package.json')).scripts.check; assert.equal(files.length, 8);
+  const files = readdirSync(new URL('../', import.meta.url)).filter(f => /^play[-.].*\.?(js|css)$/.test(f)), deploy = read('.github/workflows/deploy-pages.yml'), preview = read('tests/preview-server.mjs'), check = JSON.parse(read('package.json')).scripts.check; assert.equal(files.length, 9);
   const versions = new Set([read('index.html'), ...files.map(read)].flatMap(s => [...s.matchAll(/play(?:-\w+)?\.(?:js|css)\?v=(\d+)/g)].map(m => m[1]))); assert.equal(versions.size, 1, [...versions].join(', '));
   for (const f of files) { assert.ok(deploy.includes(f), `배포: ${f}`); assert.ok(preview.includes(`'/${f}'`), `미리보기: ${f}`); if (f.endsWith('.js')) assert.ok(check.includes(f), `검사: ${f}`); }
 });

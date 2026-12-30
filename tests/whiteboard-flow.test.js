@@ -57,7 +57,7 @@ function appFixture({ posts = {}, images = {} } = {}) {
     },
   };
   const context = vm.createContext({
-    document: { getElementById: () => null },
+    document: { getElementById: () => null, querySelector: () => null },
     console: { error() {} }, setTimeout, clearTimeout,
     confirm: message => { calls.confirmations.push(message); return options.confirm; },
     localStorage: { getItem: key => calls.storage.get(key) ?? null, setItem: (key, value) => calls.storage.set(key, String(value)) },
@@ -67,7 +67,8 @@ function appFixture({ posts = {}, images = {} } = {}) {
   vm.runInContext(`${source}\nFB=mockFirebase;WhiteboardCore=mockCore;WhiteboardUI=mockUI;
     render=mockRender;toast=mockToast;syncWhiteboardDraft=()=>{};
     globalThis.app={state,saveWhiteboardPost,deleteWhiteboardPost,subscribeWhiteboard,whiteboardPosts,
-      loadWhiteboardImage,viewWhiteboard,handleWhiteboardAction};`, context);
+      loadWhiteboardImage,viewWhiteboard,handleWhiteboardAction,wallPosts,wallPhoto,openWallPost,openBoardBox,closeBoardBox,
+      viewBoardBox,modalToken,layerDepth,escape,guest:on=>{GUEST=on;},stage:play=>{Play=play;}};`, context);
   const app = context.app;
   app.state.screen = 'landing';
   app.state.whiteboard.data = clone(posts);
@@ -297,4 +298,74 @@ test('only known connection errors ask to check the connection', () => {
   app.emit({});
   assert.equal(app.state.whiteboard.error, '');
   assert.match(app.viewWhiteboard(), /게시물이 없습니다/);
+});
+
+const act = (app, name, data = {}) => app.handleWhiteboardAction(name, { dataset: data });
+
+test('the wall gets the newest twelve posts with nothing but what is drawn, and hears about every change', async () => {
+  const app = appFixture(); let told = 0; app.stage({ notes: () => { told++; } });
+  app.subscribeWhiteboard();
+  app.emit(Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`note_${i}`, post({ createdAt: i, hasImage: i === 14, ownerToken: 'x' })])));
+  assert.equal(told, 1);
+  assert.deepEqual(clone(app.wallPosts().map(p => p.id)), Array.from({ length: 12 }, (_, i) => `note_${14 - i}`));
+  assert.deepEqual(clone(app.wallPosts()[0]), { id: 'note_14', name: '민준', text: '반가워요!', color: 'butter', hasImage: true, createdAt: 14 });
+  app.draft({ text: '새 글' });
+  await app.saveWhiteboardPost();
+  assert.equal(told, 2); assert.equal(app.wallPosts()[0].text, '새 글');
+  await app.deleteWhiteboardPost(app.wallPosts()[0].id);
+  assert.equal(told, 3); assert.equal(app.wallPosts()[0].id, 'note_14');
+  app.stage({ notes() { throw new Error('벽이 잘못됨'); } });
+  app.emit({ only: post() });
+  assert.equal(app.wallPosts().length, 1, '벽을 그리다 잘못되어도 글은 받는다');
+  app.stage(null); app.emit({});
+});
+
+test('the wall photo is read once and shared with the list', async () => {
+  const app = appFixture({ posts: { photo: post({ hasImage: true }), note: post() }, images: { photo: image() } });
+  assert.deepEqual(await Promise.all([app.wallPhoto('photo'), app.wallPhoto('photo')]), [image().dataUrl, image().dataUrl]);
+  assert.equal(await app.wallPhoto('note'), ''); assert.equal(await app.wallPhoto('photo'), image().dataUrl);
+  assert.equal(app.calls.reads.length, 1);
+});
+
+test('a guest never gets posts, photos or a window, even when data is already there', async () => {
+  const app = appFixture({ posts: { photo: post({ hasImage: true }) }, images: { photo: image() } });
+  app.state.homeTab = 'play'; app.guest(true); app.stage({ notes() { assert.fail('게스트의 무대에 알렸다'); } });
+  assert.deepEqual(clone(app.wallPosts()), []); assert.equal(await app.wallPhoto('photo'), '');
+  app.openBoardBox(true); app.openWallPost('photo');
+  for (const name of ['wbopen', 'wbretry', 'wbphoto', 'wbcomments']) assert.equal(act(app, name, { id: 'photo' }), true);
+  assert.equal(app.modalToken(), null); assert.equal(app.state.whiteboard.composer, null);
+  assert.deepEqual([app.calls.reads.length, app.calls.subscriptions.length], [0, 0]);
+});
+
+test('the window opens only over the playground and closes one layer at a time', () => {
+  const app = appFixture({ posts: { photo: post({ hasImage: true }), note: post() }, images: { photo: image() } }), board = app.state.whiteboard;
+  app.state.homeTab = 'board'; app.openBoardBox(); assert.equal(board.open, null, '화이트보드 탭에서는 같은 칸이 둘이 된다');
+  app.state.homeTab = 'play'; app.openBoardBox(); assert.equal(app.modalToken(), board.open); assert.ok(board.open);
+  assert.match(app.viewBoardBox(), /반가워요!/); assert.equal(app.viewBoardBox().match(/id="wb-title"/g).length, 1);
+  act(app, 'wbcomments', { id: 'photo' }); assert.equal(app.modalToken(), board.thread); assert.equal(app.layerDepth(), 2);
+  act(app, 'wbphoto', { id: 'photo' }); assert.equal(app.modalToken(), board.photo); assert.equal(app.layerDepth(), 3);
+  app.escape(); assert.equal(app.modalToken(), board.thread, '댓글에서 연 사진을 닫으면 댓글이다');
+  app.escape(); assert.equal(app.modalToken(), board.open); assert.ok(board.open);
+  app.escape(); assert.equal(app.modalToken(), null); assert.equal(app.layerDepth(), 0);
+  app.openWallPost('photo'); assert.equal(board.photo.id, 'photo'); act(app, 'wbcomments', { id: 'photo' }); assert.equal(board.photo, null); assert.equal(board.thread.id, 'photo');
+  app.escape(); app.openWallPost('note'); assert.equal(board.thread.id, 'note'); app.escape(); assert.equal(app.modalToken(), null);
+});
+
+test('an unfinished post waits in the window, a cancelled or empty one does not', () => {
+  const app = appFixture(), board = app.state.whiteboard; app.state.homeTab = 'play';
+  app.openBoardBox(true); assert.equal(board.composer.text, ''); app.closeBoardBox(); assert.equal(board.composer, null, '빈 칸은 접는다');
+  app.openBoardBox(true); board.composer.text = '줄 남습니다'; const draft = board.composer;
+  app.closeBoardBox(); assert.equal(board.composer, draft, '탭으로 가도 그대로 펼쳐져 있다');
+  board.composer = null; app.openBoardBox(); assert.equal(board.composer, draft, '탭에서 쓰다 온 글도 나온다');
+  act(app, 'wbclose'); app.closeBoardBox(); app.openBoardBox(); assert.equal(board.composer, null);
+  act(app, 'wbopen'); assert.equal(board.composer, draft, '글 남기기를 누르면 되살아난다');
+});
+
+test('a save that fails after the window was closed is told, and the text comes back with the window', async () => {
+  const app = appFixture(), board = app.state.whiteboard; app.state.homeTab = 'play';
+  app.openBoardBox(true); const draft = board.composer; draft.text = '줄 남습니다'; app.options.writeGate = deferred(); app.options.writeError = true;
+  const saving = app.saveWhiteboardPost(); act(app, 'wbboxclose'); assert.equal(board.open, null);
+  app.options.writeGate.resolve(); await saving;
+  assert.match(app.calls.messages.at(-1), /저장하지 못했습니다/);
+  app.openBoardBox(); assert.equal(board.composer, draft); assert.match(draft.error, /작성 내용은 유지/);
 });

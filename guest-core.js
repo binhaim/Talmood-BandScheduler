@@ -125,5 +125,5 @@ export function createGuest({ read, link, show, ring = () => {}, hidden = () => 
     stop(resting); if (hidden()) { resting = later(async () => { if (!id || !db) return; const slot = id; id = ''; try { await db.set('guest/' + slot, { u, t: db.stamp }); } catch { /* 끊기면 서버가 대신 적는다 */ } if (id || !hidden()) return; asleep = true; db.sleep(); }, REST_MS); return; }
     if (!id && !taking) start(); else feed();
   }
-  return { start, move, rap, cue, squash, seen, feed, get id() { return id; }, get note() { return note; } };
+  return { start, move, rap, cue, squash, seen, feed, time, get id() { return id; }, get note() { return note; } };
 }

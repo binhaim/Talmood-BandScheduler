@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { sampleData } from './sample-data.mjs';
 
 const ROOT = new URL('../', import.meta.url);
-const FILES = new Set(['/index.html', '/guest-core.js', '/whiteboard-core.js', '/whiteboard-ui.js', '/whiteboard.css', '/play-art.js', '/play-core.js', '/play-sound.js', '/play-ui.js', '/play-bug.js', '/play-make.js', '/play-game.js', '/play.css']);
+const FILES = new Set(['/index.html', '/guest-core.js', '/whiteboard-core.js', '/whiteboard-ui.js', '/whiteboard.css', '/play-art.js', '/play-core.js', '/play-sound.js', '/play-ui.js', '/play-bug.js', '/play-make.js', '/play-game.js', '/play-intro.js', '/play.css']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 export const SAMPLE_KEY = 'samplesamplesamplesample22';   // 가상의 데이터를 여는 열쇠. 실제 데이터와는 아무 상관이 없다
 export const keyIn = text => /(?:[?&]k=|^\s*)([a-z2-7]{26})(?![a-z2-7])/.exec(text || '')?.[1] || '';

@@ -55,20 +55,27 @@ function renderPost(post, index, imageCache, deleting) {
   </article>`;
 }
 
-export function renderWhiteboard({posts = [], loading = false, error = '', composer = null, filter = 'all', expanded = false, deleting = null, imageCache = {}, loadMore = false} = {}) {
+/* 쓰는 칸과 목록은 탭과 창이 같이 쓴다. 창에서는 목록만 새로 그려야 쓰던 글이 끊기지 않아서 둘로 나눠 둔다 */
+export const renderWhiteboardComposer = composer => (composer ? renderComposer(composer) : '');
+
+export function renderWhiteboardList({posts = [], loading = false, error = '', filter = 'all', expanded = false, deleting = null, imageCache = {}, loadMore = false} = {}) {
   const filtered = filter === 'photo' ? posts.filter(post => post.hasImage) : posts;
   const visible = expanded ? filtered : filtered.slice(0, 6);
+  return `<div class="wb-toolbar"><div class="wb-filter" role="group" aria-label="화이트보드 보기"><button type="button" data-act="wbfilter" data-filter="all" aria-pressed="${filter !== 'photo'}">모두</button><button type="button" data-act="wbfilter" data-filter="photo" aria-pressed="${filter === 'photo'}">사진만</button></div></div>
+    ${error ? `<div class="wb-error" role="alert">${escape(error)} <button type="button" class="wb-text-button" data-act="wbretry">재시도</button></div>` : ''}
+    ${loading && !posts.length ? '<div class="wb-empty wb-loading" role="status"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><p>불러오는 중…</p></div>' : visible.length ? `<div class="wb-grid">${visible.map((post, index) => renderPost(post, index, imageCache, deleting)).join('')}</div>` : error ? '' : `<div class="wb-empty"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><h3>${filter === 'photo' ? '사진이 없습니다.' : '게시물이 없습니다.'}</h3></div>`}
+    ${loadMore || filtered.length > visible.length ? '<div class="wb-more"><button type="button" class="btn ghost" data-act="wbmore">더 보기</button></div>' : ''}`;
+}
+
+export function renderWhiteboard(options = {}) {
   return `<section class="wb-wall" aria-labelledby="wb-title">
     <div class="wb-header">
       <div><h2 id="wb-title">동방 화이트보드</h2></div>
-      <button type="button" class="btn wb-open" data-act="wbopen" aria-expanded="${!!composer}" aria-controls="wb-composer">글 남기기</button>
+      <button type="button" class="btn wb-open" data-act="wbopen" aria-expanded="${!!options.composer}" aria-controls="wb-composer">글 남기기</button>
     </div>
     <div class="wb-board">
-      ${composer ? renderComposer(composer) : ''}
-      <div class="wb-toolbar"><div class="wb-filter" role="group" aria-label="화이트보드 보기"><button type="button" data-act="wbfilter" data-filter="all" aria-pressed="${filter !== 'photo'}">모두</button><button type="button" data-act="wbfilter" data-filter="photo" aria-pressed="${filter === 'photo'}">사진만</button></div></div>
-      ${error ? `<div class="wb-error" role="alert">${escape(error)} <button type="button" class="wb-text-button" data-act="wbretry">재시도</button></div>` : ''}
-      ${loading && !posts.length ? '<div class="wb-empty wb-loading" role="status"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><p>불러오는 중…</p></div>' : visible.length ? `<div class="wb-grid">${visible.map((post, index) => renderPost(post, index, imageCache, deleting)).join('')}</div>` : error ? '' : `<div class="wb-empty"><span class="wb-blank-note" aria-hidden="true"><i></i><i></i><i></i></span><h3>${filter === 'photo' ? '사진이 없습니다.' : '게시물이 없습니다.'}</h3></div>`}
-      ${loadMore || filtered.length > visible.length ? '<div class="wb-more"><button type="button" class="btn ghost" data-act="wbmore">더 보기</button></div>' : ''}
+      ${renderWhiteboardComposer(options.composer)}
+      ${renderWhiteboardList(options)}
     </div>
   </section>`;
 }
@@ -102,7 +109,7 @@ export function renderWhiteboardComments(thread, comments = [], imageUrl = '') {
   return `<div class="modal-backdrop wb-thread-backdrop" data-act="wbcommentsclose"><div class="modal wb-thread-modal" role="dialog" aria-modal="true" aria-labelledby="wb-thread-title" data-act="modal-noop">
     <div class="modal-head"><h2 id="wb-thread-title">댓글</h2><button type="button" class="modal-x" data-act="wbcommentsclose" aria-label="댓글 닫기">×</button></div>
     <div class="modal-body wb-thread-scroll">
-      ${thread.missing ? '<p class="wb-thread-status" role="status">게시물이 삭제되었습니다.</p>' : post ? `<div class="wb-thread-post">${image ? `<img class="wb-thread-photo" src="${image}" alt="${escape(name)}의 사진">` : ''}<div class="wb-thread-post-content"><div class="wb-comment-meta"><span class="wb-author">${escape(name)}</span>${postDate(post.createdAt)}</div>${post.text ? `<p class="wb-thread-caption">${escape(post.text)}</p>` : ''}</div></div>` : ''}
+      ${thread.missing ? '<p class="wb-thread-status" role="status">게시물이 삭제되었습니다.</p>' : post ? `<div class="wb-thread-post">${image ? `<button type="button" class="wb-thread-photo" data-act="wbphoto" data-id="${escape(post.id)}" aria-label="${escape(name)}의 사진 크게 보기"><img src="${image}" alt="${escape(name)}의 사진"></button>` : ''}<div class="wb-thread-post-content"><div class="wb-comment-meta"><span class="wb-author">${escape(name)}</span>${postDate(post.createdAt)}</div>${post.text ? `<p class="wb-thread-caption">${escape(post.text)}</p>` : ''}</div></div>` : ''}
       ${!thread.missing && thread.error ? `<div class="wb-error" role="alert">${escape(thread.error)} <button type="button" class="wb-text-button" data-act="wbcommentsretry">재시도</button></div>` : ''}
       ${!thread.missing && thread.hasMore ? `<div class="wb-comments-more"><button type="button" class="wb-text-button" data-act="wbcommentsmore"${thread.loading ? ' disabled' : ''}>이전 댓글</button></div>` : ''}
       ${!thread.missing && visible.length ? `<ol class="wb-comments-list" aria-label="댓글 목록">${visible.map(comment => renderComment(comment, thread)).join('')}</ol>` : ''}

@@ -396,8 +396,8 @@ body.no-scroll{position:fixed;left:0;right:0;overflow:hidden}
 @media(max-width:380px){.tb .seg button{padding:0 8px}.hbar{gap:0 4px}.m-who{max-width:104px;padding:0 23px 0 10px;background-position:right 6px center}.ttl{font-size:17.5px}.tb .sq{width:32px}.tb .btn{padding:0 11px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="./whiteboard.css?v=20261223">
-<link rel="stylesheet" href="./play.css?v=2026123103">
+<link rel="stylesheet" href="./whiteboard.css?v=20261230">
+<link rel="stylesheet" href="./play.css?v=2026123104">
 </head>
 <body>
 <header><div class="hbar" id="hbar"></div></header>
@@ -452,8 +452,8 @@ let state={ screen:'loading', pid:null, tab:'', homeTab:'cal',
   away:{},         // 사람마다 한 벌인 안 되는 시간 {mid:{날짜:48칸}}. 필요한 사람 것만 받는다
   who:null,        // 이 기기를 쓰는 사람 {key,name}
   tlOpen:null, pick:null, pop:null, find:null, pending:null, memberEdit:null, memberQ:'', genNew:null, typed:{}, miniMonth:'',
-  whiteboard:{data:{},loading:true,error:'',composer:null,filter:'all',expanded:false,limit:24,hasMore:false,deleting:null,photo:null,imageCache:{},pending:{},thread:null,commentThreads:{}},
-  play:{looks:{},at:{},say:{},art:{},put:{},show:{},best:{},came:{}},playPick:false,playBox:null   // 놀이터. 그 탭을 열어 둔 동안만 받는다
+  whiteboard:{data:{},loading:true,error:'',composer:null,filter:'all',expanded:false,limit:24,hasMore:false,deleting:null,photo:null,imageCache:{},pending:{},thread:null,commentThreads:{},open:null},   // open: 놀이터 위에 연 화이트보드 창
+  play:{looks:{},at:{},say:{},intro:{},art:{},put:{},show:{},best:{},came:{}},playPick:false,playBox:null   // 놀이터. 그 탭을 열어 둔 동안만 받는다
 };
 
 /* ---------------- 유틸 ---------------- */
@@ -978,7 +978,7 @@ const wErr=e=>{
    게스트는 b/<열쇠>/를 읽지 못한다. 부원의 화면이 누가 있고 지금 동방에 누가 있는지, 놀이터에서 무엇이 바뀌었는지를 이름과 제목 없이 open/에 적는다. 말풍선은 말한 사람의 화면이 내보낸다.
    같은 update에서 b/<열쇠>/open에 때를 찍어야 규칙이 받아 준다. 열쇠를 모르면 그 자리를 짚을 수 없다. gate는 지금 쓰는 열쇠이고 아무도 읽지 못한다 */
 let Guest=null,guestLoading=null,openTimer=0,openLast='',openMirror=null,guestSeats=null,guestSkew=0,guestTimer=0;
-const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=2026123103').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
+const came=new Set(),loadGuest=()=>guestLoading??=import('./guest-core.js?v=2026123104').then(m=>Guest=m).catch(e=>{guestLoading=null;throw e;});
 const openPost=up=>FB.post(TOP(),{gate:KEY,[`b/${KEY}/open`]:FB.stamp(),...Object.fromEntries(Object.entries(up).map(([p,v])=>['open/'+p,v]))});
 const guestsNow=()=>Guest&&guestSeats?Guest.visitors(guestSeats,Date.now()+guestSkew):{};
 /* 놀이터에서 저장한 것(at/…, looks/…)을 밖에도 적는다 */
@@ -1007,8 +1007,8 @@ async function guestLink(){
 }
 const guestBest=()=>{try{return JSON.parse(playPref('best')||'{}')||{};}catch{return {};}},GUEST_SEND={show:v=>Visit.cue(v),hit:v=>Visit.rap(v)};
 function guestStage(el){
-  visiting??=Promise.all([import('./play-ui.js?v=2026123103'),loadGuest()]).then(([ui])=>{
-    Play=ui.createStage({guest:true,touch:coarse,send:(path,text)=>(GUEST_SEND[path.split('/')[0]]||Visit.move)(text),say(){},redraw(){},away(){},pref:playPref,nameOf:()=>'',club:now=>Guest.clubAt(Visit.club,now,k=>k)});
+  visiting??=Promise.all([import('./play-ui.js?v=2026123104'),loadGuest()]).then(([ui])=>{
+    Play=ui.createStage({guest:true,touch:coarse,now:()=>Visit?.time()??Date.now(),send:(path,text)=>(GUEST_SEND[path.split('/')[0]]||Visit.move)(text),say(){},redraw(){},away(){},pref:playPref,nameOf:()=>'',club:now=>Guest.clubAt(Visit.club,now,k=>k)});
     const show=o=>{Visit.club=o.club;Visit.play=o;if(!Play.root)return;Play.update({...o,names:Object.fromEntries(Object.keys(o.who).map(mid=>[mid,''])),parts:Object.fromEntries(Object.entries(o.who).map(([mid,k])=>[mid,CLUB_PART[k]||'']))});if(o.note!=='wait'||Object.keys(o.who).length)Play.bug.feed({now:o.bug.now?{w:o.bug.now,m:'member'}:null,n:{[o.me]:Number(playPref('bugs'))||0}},o.crush);};
     Play.bug.save=up=>Visit.squash(up.now.w).then(()=>playPref('bugs',String((Number(playPref('bugs'))||0)+1)));
     Visit=Guest.createGuest({read:openRead,link:guestLink,show,ring:(l,from)=>Play.hits(l,from),hidden:()=>document.hidden});document.addEventListener('visibilitychange',Visit.seen);const box=$('playBox');if(box)Play.mount(box);Visit.feed();Visit.start();
@@ -2060,11 +2060,26 @@ function restoreFocus(saved){
   if(!saved)return null;
   let el=saved.el?.isConnected?saved.el:(saved.id?$(saved.id):null);
   if(!el&&Object.keys(saved.data).length)el=[...document.querySelectorAll(saved.tag)].find(x=>Object.entries(saved.data).every(([k,v])=>x.dataset[k]===v));
+  if(el&&el===document.activeElement&&!el.closest('[inert]'))return el;   // 떠난 적이 없으면 건드리지 않는다. 한글을 완성하던 중일 수 있다
   if(el&&!el.closest('[inert]')){el.focus({preventScroll:true});if(saved.start!=null&&el.setSelectionRange)try{el.setSelectionRange(saved.start,saved.end);}catch(_){}return el;}
   return null;
 }
-let renderedModalToken=null,modalOpener=null,forceModalRefresh=false;
+let renderedModalToken=null,modalOpener=null,forceModalRefresh=false,downs=0,modalDowns=-1,modalAt=0;
 let renderedWhiteboardComposer=null,renderedCommentDraft=null,forceWhiteboardRefresh=false;
+/* 놀이터에서 연 창을 닫으면 무대로 돌아간다. 로고에 두면 그다음에 누른 스페이스나 Enter가 놀이터를 떠나게 한다 */
+function focusStage(){
+  const c=$('plCanvas');if(!c)return false;
+  c.tabIndex=-1;c.style.outline='none';c.focus({preventScroll:true});return true;
+}
+/* 무대에서 창을 열기 전에. 탭이나 말 칸에 남아 있던 초점은 창을 연 자리가 아니다. 칸에 남아 있으면 그리기도 미뤄진다 */
+const leaveField=()=>{const a=document.activeElement;if(state.homeTab==='play'&&!a?.closest?.('#playBox button,#modal-host'))a?.blur?.();};
+/* 댓글이나 사진에 덮였다가 다시 보이는 창은 보던 자리와 누르던 단추로 돌아간다 */
+function backUnder(was,top,focus){
+  const {open,thread}=state.whiteboard,now=renderedModalToken,ours=t=>!!t&&(t===open||t===thread);if(was===now)return focus;
+  if(ours(was))was.left={top,focus};
+  if(!ours(now)||!now.left)return focus;
+  const left=now.left,sc=$('modal-host').querySelector('.modal-body');delete now.left;if(sc)sc.scrollTop=left.top;return left.focus;
+}
 function manageModalFocus(previousModal,savedFocus){
   const modal=$('modal-host')?.querySelector('.modal');
   const content=$('screen-content');if(content)content.inert=!!modal;
@@ -2073,13 +2088,14 @@ function manageModalFocus(previousModal,savedFocus){
   if(modal){
     modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
     if(!modal.hasAttribute('aria-label')&&!modal.hasAttribute('aria-labelledby'))modal.setAttribute('aria-label',modal.querySelector('h2')?.textContent||'일정');
-    if(!previousModal)modalOpener=savedFocus;
+    if(!previousModal){modalOpener=savedFocus;modalDowns=downs;modalAt=performance.now();}
     if(!restoreFocus(savedFocus)||!modal.contains(document.activeElement)){
       const initial=[...modal.querySelectorAll('[autofocus],input,select,button')].find(el=>!el.matches(':disabled'));
       if(!initial)modal.tabIndex=-1;
       (initial||modal).focus({preventScroll:true});
     }
-  }else if(previousModal){restoreFocus(modalOpener)||document.querySelector('.brand')?.focus({preventScroll:true});modalOpener=null;}
+    const box=state.whiteboard.open;if(box?.write&&box===renderedModalToken){box.write=false;$('wbText')?.focus({preventScroll:true});}
+  }else if(previousModal){restoreFocus(modalOpener)||focusStage()||document.querySelector('.brand')?.focus({preventScroll:true});modalOpener=null;}
   else restoreFocus(savedFocus);
 }
 
@@ -2444,9 +2460,9 @@ const whiteboardImageLoads=new Map();
 let whiteboardCommentsUnsubscribe=null,whiteboardCommentPostUnsubscribe=null,whiteboardCommentSubscription=0;
 async function initWhiteboard(){
   try{
-    [WhiteboardCore,WhiteboardUI]=await Promise.all([import('./whiteboard-core.js?v=20261223'),import('./whiteboard-ui.js?v=20261223')]);
+    [WhiteboardCore,WhiteboardUI]=await Promise.all([import('./whiteboard-core.js?v=20261230'),import('./whiteboard-ui.js?v=20261230')]);
     return true;
-  }catch(e){console.error('whiteboard load failed',e);state.whiteboard.loading=false;state.whiteboard.error='화이트보드 로드 실패. 다시 시도해 주세요.';return false;}
+  }catch(e){console.error('whiteboard load failed',e);state.whiteboard.loading=false;state.whiteboard.error='화이트보드 로드 실패. 다시 시도해 주세요.';wallChanged();return false;}
 }
 function whiteboardReadErrorMessage(error){
   const code=String(error?.code||'').split('/').pop().toLowerCase().replace(/-/g,'_');
@@ -2463,9 +2479,9 @@ function subscribeWhiteboard(){
     const incoming=s.val()||{};
     // 서버 확인 전인 내 글과 삭제 작업은 중간 상태로 나타내지 않는다.
     if(board.deleting&&board.data[board.deleting])incoming[board.deleting]=board.data[board.deleting];
-    board.data=incoming;board.hasMore=Object.keys(incoming).length>=board.limit;board.loading=false;board.error='';
+    board.data=incoming;board.hasMore=Object.keys(incoming).length>=board.limit;board.loading=false;board.error='';wallChanged();
     if(state.screen==='landing')render();
-  },e=>{console.error('whiteboard read failed',e);board.loading=false;board.error=whiteboardReadErrorMessage(e);if(state.screen==='landing')render();});
+  },e=>{console.error('whiteboard read failed',e);board.loading=false;board.error=whiteboardReadErrorMessage(e);wallChanged();if(state.screen==='landing')render();});
 }
 function whiteboardPosts(){
   if(!WhiteboardCore)return [];
@@ -2473,10 +2489,59 @@ function whiteboardPosts(){
     .map(([id,raw])=>WhiteboardCore.safeStoredWhiteboardPost(id,raw)).filter(Boolean)
     .sort((a,b)=>b.createdAt-a.createdAt||b.id.localeCompare(a.id));
 }
+const boardView=()=>({...state.whiteboard,posts:whiteboardPosts(),loadMore:state.whiteboard.hasMore});
+const boardWait=()=>`<p role="status">${esc(state.whiteboard.error||'불러오는 중…')}</p>${state.whiteboard.error?'<button class="btn ghost" data-act="wbretry">다시 불러오기</button>':''}`;
 function viewWhiteboard(){
+  if(!WhiteboardUI)return `<section class="wb-wall"><h2>동방 화이트보드</h2>${boardWait()}</section>`;
+  return WhiteboardUI.renderWhiteboard(boardView());
+}
+/* ---- 놀이터의 게시판 ----
+   벽에 붙일 새 글 열두 장과 그 사진. 링크 없이 온 사람의 화면에서는 아무것도 나가지 않는다 */
+const wallPosts=()=>GUEST?[]:whiteboardPosts().slice(0,12).map(({id,name,text,color,hasImage,createdAt})=>({id,name,text,color,hasImage,createdAt}));
+const wallPhoto=id=>GUEST?Promise.resolve(''):loadWhiteboardImage(id,true);
+function wallChanged(mine=false){if(GUEST)return;try{Play?.notes?.(mine);}catch(e){console.error('play failed',e);}}   // 벽을 그리다 잘못되어도 글은 읽을 수 있어야 한다. 방금 내가 붙인 글이면 그 글이 보이는 데로 간다
+/* 벽에 붙은 글을 누르면 사진은 크게, 글만 있거나 사진을 받지 못했으면 댓글과 함께 연다 */
+function openWallPost(id){
+  const post=GUEST?null:whiteboardPosts().find(p=>p.id===id);if(!post)return;
+  if(post.hasImage&&state.whiteboard.imageCache[id]!==false)openWhiteboardPhoto(id);else openWhiteboardComments(id);
+}
+/* 놀이터 위에 여는 화이트보드 창. 목록도 쓰던 글도 화이트보드 탭의 것과 같은 것이다 */
+function openBoardBox(compose=false){
+  const board=state.whiteboard;if(GUEST||state.homeTab!=='play')return;
+  leaveField();board.open=board.open||{all:board.expanded};board.open.write=!!compose;if(!compose)board.expanded=true;   // 모두 보기는 접지 않고 다 보여 준다. 화이트보드 탭에서 접어 둔 것은 닫을 때 되돌린다
+  if(compose)startNote();else board.composer=board.composer||unfinishedNote();
+  again();if(compose)boardTop();
+}
+function dropBoardBox(){const board=state.whiteboard;if(board.open){board.expanded=board.open.all;board.open=null;}}
+function closeBoardBox(){
+  const board=state.whiteboard;if(!board.open)return;
+  syncWhiteboardDraft();dropBoardBox();if(!hasNote(board.composer)||board.composer.saving)board.composer=null;   // 쓰다 만 글이 있으면 다시 열거나 탭으로 가도 그대로 펼쳐져 있다
+  again();
+}
+const viewBoardBox=()=>`<div class="modal-backdrop" data-act="wbboxclose"><div class="modal wb-box" data-act="modal-noop" role="dialog" aria-modal="true" aria-labelledby="wb-title"><div class="modal-head"><h2 id="wb-title">화이트보드</h2>${WhiteboardUI?`<button type="button" class="btn wb-open" data-act="wbopen" aria-expanded="${!!state.whiteboard.composer}" aria-controls="wb-composer">글 남기기</button>`:''}<button type="button" class="modal-x" data-act="wbboxclose" aria-label="화이트보드 닫기">×</button></div><div class="modal-body wb-wall" data-sk="wbbox">${WhiteboardUI?`<div id="wbWrite">${WhiteboardUI.renderWhiteboardComposer(state.whiteboard.composer)}</div><div id="wbList">${state.whiteboard.open.list=WhiteboardUI.renderWhiteboardList(boardView())}</div>`:boardWait()}</div></div></div>`;
+/* 열려 있는 창은 바뀐 곳만 새로 그린다. 쓰는 칸을 화면에서 뺐다 넣으면 완성하던 한글이 끊긴다 */
+function paintBoardBox(sameNote){
+  const write=$('wbWrite'),list=$('wbList'),board=state.whiteboard;if(!WhiteboardUI||!write||!list)return false;
+  if(!sameNote)write.innerHTML=WhiteboardUI.renderWhiteboardComposer(board.composer);
+  const html=WhiteboardUI.renderWhiteboardList(boardView());if(html!==board.open.list)list.innerHTML=board.open.list=html;
+  $('modal-host').querySelector('.wb-open').setAttribute('aria-expanded',String(!!board.composer));return true;
+}
+/* 화이트보드 탭과 댓글 창도 쓰는 동안에는 옆의 목록만 바꾼다 */
+function paintAround(html,composer){
+  const t=document.createElement('template');t.innerHTML=html;const next=t.content.querySelector('#wb-composer');if(!next||!composer.parentElement?.matches('.wb-board'))return false;
+  while(composer.nextSibling)composer.nextSibling.remove();while(next.nextSibling)composer.parentElement.append(next.nextSibling);return true;
+}
+function paintThread(){
+  const {thread,imageCache}=state.whiteboard,now=$('modal-host').querySelector('.wb-thread-scroll');if(!WhiteboardUI||!now||!$('wb-comment-form')||thread.draft!==renderedCommentDraft||forceWhiteboardRefresh)return false;
+  const t=document.createElement('template');t.innerHTML=WhiteboardUI.renderWhiteboardComments(thread,whiteboardComments(thread),imageCache[thread.id]);const next=t.content.querySelector('.wb-thread-scroll');
+  if(now.innerHTML!==next.innerHTML){const top=now.scrollTop;now.replaceChildren(...next.childNodes);now.scrollTop=top;}return true;
+}
+const boardTop=()=>{const sc=$('wbWrite')?.parentElement;if(sc)sc.scrollTop=0;return !!sc;};
+/* 쓰다 만 글. 취소한 것은 글 남기기를 다시 눌러야 나온다 */
+const hasNote=d=>!!d&&!!(d.text?.trim()||d.image),unfinishedNote=()=>hasNote(whiteboardDraft)&&!whiteboardDraft.quit?whiteboardDraft:null;
+function startNote(){
   const board=state.whiteboard;
-  if(!WhiteboardUI)return `<section class="wb-wall"><h2>동방 화이트보드</h2><p role="status">${esc(board.error||'불러오는 중…')}</p>${board.error?'<button class="btn ghost" data-act="wbretry">다시 불러오기</button>':''}</section>`;
-  return WhiteboardUI.renderWhiteboard({...board,posts:whiteboardPosts(),loadMore:board.hasMore});
+  whiteboardDraft=board.composer=board.composer||whiteboardDraft||{name:lsGet('whiteboardName')||lsGet('boardName')||'',text:'',color:'butter',image:null};delete whiteboardDraft.quit;
 }
 function syncWhiteboardDraft(){
   const draft=state.whiteboard.composer;if(!draft||draft.saving||draft.processing)return;
@@ -2510,8 +2575,8 @@ async function saveWhiteboardPost(){
     board.data[id]=post;if(value.image)board.imageCache[id]=value.image.dataUrl;
     lsSet('whiteboardName',draft.name);whiteboardDraft=null;keepNote(null);if(board.composer===draft)board.composer=null;
     board.filter='all';toast('등록 완료');
-  }catch(e){console.error('whiteboard save failed',e);delete board.data[id];draft.error='저장 실패. 작성 내용은 유지됩니다.';}
-  finally{delete board.pending[id];draft.saving=false;render({refreshWhiteboard:true});}
+  }catch(e){console.error('whiteboard save failed',e);delete board.data[id];draft.error='저장 실패. 작성 내용은 유지됩니다.';if(board.composer!==draft)toast(whyNot(e,'글을 저장하지 못했습니다. 글 남기기를 누르면 쓰던 글이 그대로 있습니다'));}   // 저장하는 사이에 창을 닫았으면 칸에 적힌 까닭을 볼 수 없다
+  finally{delete board.pending[id];draft.saving=false;wallChanged(!draft.error&&!!board.open);render({refreshWhiteboard:true});if(!draft.error)boardTop();}
 }
 async function deleteWhiteboardPost(id){
   const board=state.whiteboard,post=whiteboardPosts().find(p=>p.id===id);
@@ -2525,7 +2590,7 @@ async function deleteWhiteboardPost(id){
     delete board.commentThreads[id];
     toast('지웠습니다');
   }catch(e){console.error('whiteboard delete failed',e);board.data[id]=original;toast('삭제 실패. 다시 시도해 주세요.');}
-  finally{board.deleting=null;render();}
+  finally{board.deleting=null;wallChanged();render();}
 }
 async function loadWhiteboardImage(id,retry=false){
   const board=state.whiteboard;
@@ -2539,7 +2604,7 @@ async function loadWhiteboardImage(id,retry=false){
       if(!raw)throw new Error('missing image');
       const image=WhiteboardCore.normalizePostDraft({image:raw}).image;
       if(!board.data[id])return '';
-      board.imageCache[id]=image.dataUrl;return image.dataUrl;
+      board.imageCache[id]=image.dataUrl;wallChanged();return image.dataUrl;
     }catch(e){console.error('whiteboard image failed',e);board.imageCache[id]=false;return '';}
     finally{whiteboardImageLoads.delete(id);if(state.screen==='landing')render();}
   })();
@@ -2595,7 +2660,7 @@ function subscribeWhiteboardComments(thread){
 function openWhiteboardComments(id){
   const board=state.whiteboard,post=whiteboardPosts().find(p=>p.id===id);
   if(!post||board.deleting===id)return;
-  syncWhiteboardCommentDraft();
+  syncWhiteboardCommentDraft();leaveField();
   const thread=board.commentThreads[id]||{
     id,post,data:{},draft:{name:lsGet('whiteboardName')||lsGet('boardName')||'',text:''},
     loading:true,error:'',saving:false,deleting:null,pending:{},limit:30,hasMore:false,missing:false
@@ -2603,6 +2668,12 @@ function openWhiteboardComments(id){
   board.commentThreads[id]=thread;thread.post=post;thread.missing=false;
   board.photo=null;board.thread=thread;subscribeWhiteboardComments(thread);render({refreshWhiteboard:true});
   if(post.hasImage)loadWhiteboardImage(id,true);
+}
+/* 댓글을 보다가 사진을 크게 열었으면, 닫을 때 그 댓글로 돌아간다 */
+function openWhiteboardPhoto(id){
+  const board=state.whiteboard,post=whiteboardPosts().find(p=>p.id===id)||(board.thread?.id===id?board.thread.post:null);if(!post)return;
+  syncWhiteboardCommentDraft();leaveField();board.photo=post;render();
+  loadWhiteboardImage(post.id,true).then(url=>{if(!url&&board.photo?.id===post.id){board.photo=null;render();toast('사진 로드 실패. 다시 눌러 주세요.');}});
 }
 function closeWhiteboardComments(){
   syncWhiteboardCommentDraft();stopWhiteboardComments();state.whiteboard.thread=null;render();
@@ -2664,8 +2735,10 @@ async function deleteWhiteboardComment(id){
 }
 function handleWhiteboardAction(act,t){
   if(!act.startsWith('wb'))return false;
+  if(GUEST)return true;
   const board=state.whiteboard,draft=board.composer;
   if(act==='wbretry'){initWhiteboard().then(ok=>{if(ok)subscribeWhiteboard();render();});return true;}
+  if(act==='wbboxclose'){closeBoardBox();return true;}
   if(!WhiteboardCore||!WhiteboardUI)return true;
   if(act==='wbcomments'){openWhiteboardComments(t.dataset.id);return true;}
   if(act==='wbcommentsclose'){closeWhiteboardComments();return true;}
@@ -2676,12 +2749,9 @@ function handleWhiteboardAction(act,t){
     return true;
   }
   if(act==='wbopen'){
-    board.composer=draft||whiteboardDraft||{name:lsGet('whiteboardName')||lsGet('boardName')||'',text:'',color:'butter',image:null};
-    whiteboardDraft=board.composer;render({refreshWhiteboard:true});$('wbText')?.focus({preventScroll:true});$('wb-composer')?.scrollIntoView({block:'nearest',behavior:'smooth'});
-  }else if(act==='wbphoto'){
-    const post=whiteboardPosts().find(p=>p.id===t.dataset.id);if(!post)return true;
-    board.photo=post;render();loadWhiteboardImage(post.id,true).then(url=>{if(!url&&board.photo?.id===post.id){board.photo=null;render();toast('사진 로드 실패. 다시 눌러 주세요.');}});
-  }else if(act==='wbphotoclose'){board.photo=null;render();}
+    startNote();render({refreshWhiteboard:true});$('wbText')?.focus({preventScroll:true});if(!boardTop())$('wb-composer')?.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }else if(act==='wbphoto')openWhiteboardPhoto(t.dataset.id);
+  else if(act==='wbphotoclose'){board.photo=null;render();}
   else if(act==='wbfilter'){board.filter=t.dataset.filter==='photo'?'photo':'all';render();}
   else if(act==='wbmore'){
     if(board.expanded||whiteboardPosts().filter(p=>board.filter!=='photo'||p.hasImage).length<=6){board.limit+=24;subscribeWhiteboard();}
@@ -2689,7 +2759,7 @@ function handleWhiteboardAction(act,t){
   }else if(act==='wbdelete'){deleteWhiteboardPost(t.dataset.id);}
   else if(!draft?.saving&&!draft?.processing){
     if(act==='wbsave')saveWhiteboardPost();
-    else if(act==='wbclose'){syncWhiteboardDraft();keepNote(null);board.composer=null;render();}
+    else if(act==='wbclose'){syncWhiteboardDraft();keepNote(null);if(draft)draft.quit=true;board.composer=null;render();}
     else if(act==='wbcolor'&&draft){syncWhiteboardDraft();draft.color=t.dataset.color;render({refreshWhiteboard:true});}
     else if(act==='wbremoveimage'&&draft){draft.image=null;render({refreshWhiteboard:true});}
   }
@@ -2814,8 +2884,8 @@ function viewHelp(){
     <h3>일정 추가</h3><ul><li><b>일정 추가</b>를 누르거나 시간표의 빈 곳을 ${w?'끌면':'누르면'} 창이 열립니다. 이름을 적고 참여 인원을 고르면 끝입니다.</li><li>이름 칸에 곡 이름을 치면 그 프로젝트의 합주로 들어갑니다. ‘개인 연습’이라고 치면 동방 사용표에 적힙니다.</li><li>고른 사람 중에 다른 일정이 있거나 안 된다고 적은 사람이 있으면 바로 보여 줍니다.</li></ul>
     <h3>합주 배정</h3><ul><li>프로젝트의 <b>배정</b>에는 모든 곡의 되는 시간이 곡마다 한 줄씩 색으로 보입니다. ${w?'누르면 거기부터 곡 길이만큼, 끌면 끈 만큼 잡힙니다.':'누르면 그 곡의 자리만 크게 보이고, 길게 눌러 끌면 끈 만큼 잡힙니다.'}</li><li><b>한 곡씩</b>으로 바꾸면 곡을 ${drag} 놓습니다. 집으면 <b>초록</b>은 전원 되는 자리, <b>노랑</b>은 한 명이 빠지는 자리입니다. 곡을 누른 다음 자리를 눌러도 됩니다. 마지막에 쓴 보기로 열립니다.</li><li>놓은 합주도 끌어서 옮길 수 있습니다. 시간표 밖에 놓으면 내려갑니다.</li><li>다른 프로젝트의 합주는 회색으로 보이고, 동방이 겹치거나 같은 사람이 겹치면 놓이지 않습니다.</li><li>꼭 와야 하는 사람이 아니면 <b>보기</b>에서 계산에서 뺄 수 있습니다.</li></ul>
     <h3>안 되는 시간 적기</h3><ul><li><b>내 시간</b>에서 ${drag} 칠합니다. 한 번 적으면 모든 프로젝트와 일정에 같이 쓰입니다.</li><li>‘매주’면 보고 있는 주부터 반년 동안 매주 같은 요일에 적히고, ‘이 주만’이면 그 주에만 적힙니다.</li><li><b>가능 현황</b>에는 곡마다 그 시간에 안 되는 사람의 이름이 나옵니다. <b>초록</b>은 모두 되는 시간입니다.</li></ul>
-    <h3>놀이터</h3><ul><li>명부에 있는 사람은 모두 캐릭터가 있고, <b>설정</b>에 적힌 세션의 악기를 들고 있습니다. <b>꾸미기</b>에서 템플릿을 고르고, 머리와 옷과 악기를 바꾸고, 점을 직접 찍을 수도 있습니다.</li><li>${w?'방향키로 걷고, 캐릭터와 소품은 마우스로 끌어 옮깁니다. 무대 양옆의 <b>동방</b> 표지판을 누르거나 그쪽으로 계속 걸으면 동방이고, 동방의 문으로 나오면 무대입니다. 동작과 효과는 단추에 적힌 자판으로도 됩니다.':'바닥을 누르면 걸어가고, 캐릭터와 소품은 끌어서 옮깁니다. 무대 양옆의 <b>동방</b> 표지판을 누르면 동방으로 가고, 동방의 문을 누르면 무대로 나옵니다.'}</li><li><b>동방</b>에는 지금 동방에 일정이 있는 사람이 들어와 있습니다. 합주면 같이 연주하고, 개인 연습이면 혼자 연습하고, 끝나면 나갑니다. 일정이 없어도 놀러 가서 움직이면 내 캐릭터가 들어가고, 한동안 가만히 있으면 무대로 돌아옵니다. 가끔 바퀴벌레가 나오는데, 누르거나 밟으면 잡습니다.</li><li>동방의 악기를 누르면 내 캐릭터가 걸어가서 연주합니다. 연주하는 동안 나오는 건반${w?'이나 숫자 자판으로':'을 누르면'} 직접 칠 수 있고, 같이 보고 있는 사람에게도 바로 들립니다. 검은 건반은 샵이고${w?'(숫자와 Shift)':''}, 점이 있는 건반은 지금 곡에 어울리는 음입니다.</li><li>무대에서 <b>연주</b>하면 악기마다 소리가 더해지고 관객이 모여듭니다. 색이 있는 캐릭터는 부원이고, 흑백은 관객입니다.</li><li><b>월 오브 데스</b>와 <b>모쉬핏</b>은 무대 밑에 있는 모두가 같이 하고, 그동안 어울리는 음악이 나옵니다. <b>다 같이 춤</b>을 누르면 무대 위까지 모두가 줄을 맞춰 같은 춤을 춥니다. 혼자 <b>춤</b>을 눌러도 같이 추는 사람끼리 박자와 동작이 맞습니다. <b>슬램</b>에 부딪힌 사람은 튕겨 나갑니다.</li><li><b>만들기</b>에서 소품, 악기, 곡을 만들면 모두가 쓸 수 있습니다. <b>리듬 게임</b>은 쉬움에서 록의 신까지 열 단계이고, 기록은 곡마다 순위로 남습니다.</li></ul>
-    <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>링크가 없는 사람에게는 이름 없는 놀이터만 보입니다. 말풍선에 쓴 글은 그대로 보이니 연락처 같은 것은 적지 마세요. 게스트 캐릭터로 무대와 동방을 돌아다니고, 악기와 모쉬핏과 리듬 게임도 할 수 있지만, 부원의 것은 바꾸지 못합니다. <a class="linkish" href="?guest">게스트 화면 보기</a></li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
+    <h3>놀이터</h3><ul><li>명부에 있는 사람은 모두 캐릭터가 있고, <b>설정</b>에 적힌 세션의 악기를 들고 있습니다. <b>꾸미기</b>에서 템플릿을 고르고, 머리와 옷과 악기를 바꾸고, 점을 직접 찍을 수도 있습니다.</li><li>${w?'방향키로 걷고, 캐릭터와 소품은 마우스로 끌어 옮깁니다. 무대에서 왼쪽으로 계속 걸으면 <b>게시판</b>과 <b>소개</b>, 오른쪽으로 계속 걸으면 <b>동방</b>입니다. 표지판을 눌러도 되고, 동방의 문으로 나오면 무대입니다. 동작과 효과는 단추에 적힌 자판으로도 됩니다.':'바닥을 누르면 걸어가고, 캐릭터와 소품은 끌어서 옮깁니다. 표지판을 누르면 옆방으로 갑니다. 무대의 왼쪽은 <b>게시판</b>과 <b>소개</b>, 오른쪽은 <b>동방</b>입니다.'}</li><li><b>게시판</b>에는 화이트보드의 새 글 열두 개가 붙어 있습니다. 누르면 읽고 댓글을 답니다. <b>글 남기기</b>로 쓴 글은 화이트보드에도 그대로 올라갑니다. <b>소개</b>에는 모두의 액자가 기수별로 걸려 있고, 좋아하는 음악과 음식 같은 것을 적어 둘 수 있습니다.</li><li><b>동방</b>에는 지금 동방에 일정이 있는 사람이 들어와 있습니다. 합주면 같이 연주하고, 개인 연습이면 혼자 연습하고, 끝나면 나갑니다. 일정이 없어도 놀러 가서 움직이면 내 캐릭터가 들어가고, 한동안 가만히 있으면 무대로 돌아옵니다. 가끔 바퀴벌레가 나오는데, 누르거나 밟으면 잡습니다.</li><li>동방의 악기를 누르면 내 캐릭터가 걸어가서 연주합니다. 연주하는 동안 나오는 건반${w?'이나 숫자 자판으로':'을 누르면'} 직접 칠 수 있고, 같이 보고 있는 사람에게도 바로 들립니다. 검은 건반은 샵이고${w?'(숫자와 Shift)':''}, 점이 있는 건반은 지금 곡에 어울리는 음입니다.</li><li>무대에서 <b>연주</b>하면 악기마다 소리가 더해지고 관객이 모여듭니다. 색이 있는 캐릭터는 부원이고, 흑백은 관객입니다.</li><li><b>월 오브 데스</b>와 <b>모쉬핏</b>은 무대 밑에 있는 모두가 같이 하고, 그동안 어울리는 음악이 나옵니다. <b>다 같이 춤</b>을 누르면 무대 위까지 모두가 줄을 맞춰 같은 춤을 춥니다. 혼자 <b>춤</b>을 눌러도 같이 추는 사람끼리 박자와 동작이 맞습니다. <b>슬램</b>에 부딪힌 사람은 튕겨 나갑니다.</li><li><b>만들기</b>에서 소품, 악기, 곡을 만들면 모두가 쓸 수 있습니다. <b>리듬 게임</b>은 쉬움에서 록의 신까지 열 단계이고, 기록은 곡마다 순위로 남습니다.</li></ul>
+    <h3>나누기</h3><ul><li><button type="button" class="linkish" data-act="copylink">초대 링크</button>를 받은 사람만 이 시간표를 열 수 있습니다. 링크를 아는 사람은 누구나 고칠 수 있으니 단톡방 밖에는 올리지 마세요.</li><li>링크가 없는 사람에게는 이름 없는 놀이터만 보입니다. 말풍선에 쓴 글은 그대로 보이니 연락처 같은 것은 적지 마세요. 게시판과 소개는 보이지 않습니다. 게스트 캐릭터로 무대와 동방을 돌아다니고, 악기와 모쉬핏과 리듬 게임도 할 수 있지만, 부원의 것은 바꾸지 못합니다. <a class="linkish" href="?guest">게스트 화면 보기</a></li><li>⋯에서 단체방에 붙여 넣을 <b>글로 복사</b>, <b>PNG 저장</b>, <b>내 캘린더와 연동</b>을 할 수 있습니다.</li></ul>
     <h3>자판</h3><ul><li><kbd>/</kbd> 곡, 이름, 날짜 찾기. <kbd>${typeof navigator!=='undefined'&&/Mac/.test(navigator.platform||'')?'⌘':'Ctrl'} Z</kbd> 되돌리기. <kbd>Esc</kbd> 닫기</li></ul>
   </div></div></div>`;
 }
@@ -2824,7 +2894,7 @@ function viewHelp(){
    그림과 움직임은 play-*.js가 맡고, 여기서는 데이터를 주고받는다. 탭을 처음 열 때 불러온다 */
 let openChecked=false,PlayUI=null,Play=null,playLoading=null,playOff=[],playFailed=0;
 // id가 주소의 #play와 같으면 브라우저가 거기로 스크롤해서 폰에서 윗단추가 가려진다
-const PLAY_HTML='<section class="main col play" id="playBox"><div class="empty" role="status">놀이터를 여는 중…</div></section>',PLAY_PARTS=['looks','at','say','art','put','show','best'];
+const PLAY_HTML='<section class="main col play" id="playBox"><div class="empty" role="status">놀이터를 여는 중…</div></section>',PLAY_PARTS=['looks','at','say','intro','art','put','show','best'];
 PLAY_PARTS.push('bug');   // 동방의 바퀴벌레를 누가 잡았나
 const playMe=()=>{const mid=midOf(state.who?.key);return state.members[mid]?mid:'';},playPref=(k,v)=>v===undefined?lsGet('play_'+k):lsSet('play_'+k,v);
 function viewPlay(){
@@ -2841,22 +2911,23 @@ function syncPlay(){
   const el=$('playBox');if(!el){closePlay();return;}
   if(GUEST){guestStage(el);return;}
   if(!fbReady)return;
-  if(!PlayUI){playLoading??=import('./play-ui.js?v=2026123103').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
-  Play??=PlayUI.createStage({touch:coarse,send:(path,text)=>{FB.send(R('play/'+path),text).catch(playErr);openPlay({[path]:text});},say:saySay,
-    pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub});
+  if(!PlayUI){playLoading??=import('./play-ui.js?v=2026123104').then(m=>{PlayUI=m;syncPlay();}).catch(e=>{console.error('play load failed',e);playLoading=null;const box=$('playBox');if(box)box.innerHTML='<div class="empty">놀이터를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.</div>';});return;}
+  Play??=PlayUI.createStage({touch:coarse,now:()=>Date.now()+guestSkew,send:(path,text)=>{FB.send(R('play/'+path),text).catch(playErr);openPlay({[path]:text});},say:saySay,
+    pref:playPref,nameOf:mid=>state.members[mid]?memberName(mid):'',redraw:id=>openPlayBox({view:'draw',id}),away:id=>playPut(id,null),club:playClub,
+    wall:{posts:wallPosts,photo:wallPhoto,open:openWallPost,box:openBoardBox,why:()=>state.whiteboard.error||(state.whiteboard.loading?'불러오는 중…':'')},card:(mid,edit=false)=>openPlayBox({view:'intro',mid,edit}),order:()=>membersSorted()});
   const first=!playOff.length;
   Play.bug.save??=up=>FB.update(R('play/bug'),up).then(()=>openPlay({'bug/now':up.now}));   // 먼저 잡은 사람이 있으면 규칙이 거절한다. 그때는 알리지 않고 그 사람의 이름을 보여 준다
   if(first)Play.bug.feed(state.play.bug=null);   // 다시 받기 시작하면, 자리를 비운 사이에 잡힌 것을 방금 잡힌 것처럼 알리지 않는다
   if(!playOff.length)playOff=PLAY_PARTS.map(k=>FB.onValue(R('play/'+k),s=>{state.play[k]=s.val()||{};state.play.came[k]=true;feedPlay(k);},e=>{console.error('play read failed',e);state.play.came[k]=true;feedPlay(k);}));
-  try{if(Play.root!==el)Play.mount(el);feedPlay();}catch(e){console.error('play failed',e);}   // 무대가 잘못되어도 시간표와 창은 그대로 그려져야 한다
+  try{if(Play.root!==el){Play.mount(el);wallChanged();}feedPlay();}catch(e){console.error('play failed',e);}   // 무대가 잘못되어도 시간표와 창은 그대로 그려져야 한다
   if(first)playOff.push(FB.onValue(R('play/hit'),s=>Play?.hits(s.val()||{}),e=>console.error('play hit read failed',e)),FB.onValue(TOP('guest'),s=>{guestSeats=s.val()||{};if(Guest)Play?.hits(Guest.raps(guestSeats),'guest');guestTimer||=setTimeout(()=>{guestTimer=0;loadGuest().then(()=>feedPlay('at'),()=>{});},120);},()=>{}),FB.onValue(R('.info/serverTimeOffset'),s=>{guestSkew=Number(s.val())||0;}),(t=>()=>clearInterval(t))(setInterval(()=>{if(guestSeats)feedPlay('at');},60e3)));   // 손으로 친 음은 칠 때마다 온다. 무대 전체를 다시 살피지 않고 바로 넘긴다
 }
 /* 자리와 모습이 다 들어온 다음에 세운다. 모습부터 세우면 모두가 제자리까지 걸어가는 것처럼 보인다 */
 function feedPlay(k=''){
   if(!Play?.root||!state.clubIn||!PLAY_PARTS.every(k=>state.play.came[k]))return;
-  const all=read=>Object.fromEntries(Object.keys(state.members).map(mid=>[mid,read(mid)]));Play.update({...state.play,me:playMe(),names:all(memberName),parts:all(playDesk.part),visitors:guestsNow(),cue:Guest?.cueOf(guestSeats,Date.now()+guestSkew)||'',next:playNext()});Play.bug.feed(state.play.bug,Guest?.crushOf(guestSeats));if(!openChecked){openChecked=true;openCheck();}
+  const all=read=>Object.fromEntries(Object.keys(state.members).map(mid=>[mid,read(mid)]));Play.update({...state.play,me:playMe(),names:all(memberName),parts:all(playDesk.part),gens:all(mid=>state.members[mid].gen),visitors:guestsNow(),cue:Guest?.cueOf(guestSeats,Date.now()+guestSkew)||'',next:playNext()});Play.bug.feed(state.play.bug,Guest?.crushOf(guestSeats));if(!openChecked){openChecked=true;openCheck();}
   if(k==='bug')return;
-  if(state.playBox&&k&&k!=='at'&&k!=='say')playTool()?.refresh();   // 누가 걷기만 해도 열어 둔 창을 새로 그리지는 않는다
+  if(state.playBox&&(k?k!=='at'&&k!=='say':playKind()==='intro'))playTool()?.refresh();   // 누가 걷기만 해도 열어 둔 창을 새로 그리지는 않는다
 }
 /* 전광판에 흘리는 글: 앞으로 잡힌 합주 세 개 */
 function playNext(){
@@ -2885,15 +2956,17 @@ function playClub(now){
   return {list:[...list.values()],ended,board,song:reh?reh.name:'',label:x?`${x.name}${x===reh&&x.name!=='합주'?' 합주':''} ${aggHM(x.s)}~${aggHM(x.e)}${on.length>1?` 외 ${on.length-1}개`:''}`:'',next:next?`${dayWord(fmtDate(new Date(next.s)))} ${aggHM(next.s)} ${next.name}`:''};
 }
 function closePlay(){if(Play?.root)Play.unmount();playOff.forEach(f=>f());playOff=[];}
-/* 꾸미기, 만들기, 게임 창. 안쪽은 play-make.js와 play-game.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
-const PLAY_LOAD={make:()=>import('./play-make.js?v=2026123103').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=2026123103').then(m=>m.createGame(GUEST?guestDesk:playDesk))},playTools={},playWait={};
-const playKind=()=>state.playBox?.view==='game'?'game':'make',playTool=()=>playTools[playKind()];
-const playDesk={me:playMe,part:mid=>CLUB_PART[state.members[mid]?.part]||'',nameOf:mid=>state.members[mid]?memberName(mid):'',get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
+/* 꾸미기, 만들기, 게임, 소개 창. 안쪽은 play-make.js와 play-game.js, play-intro.js가 그린다. 창을 닫아도 하던 것은 남아서, 다시 열면 이어서 한다 */
+const PLAY_LOAD={make:()=>import('./play-make.js?v=2026123104').then(m=>m.createMaker(playDesk)),game:()=>import('./play-game.js?v=2026123104').then(m=>m.createGame(GUEST?guestDesk:playDesk)),intro:()=>import('./play-intro.js?v=2026123104').then(m=>m.createIntro(playDesk))},playTools={},playWait={};
+const playKind=()=>{const v=state.playBox?.view;return v==='game'||v==='intro'?v:'make';},playTool=()=>playTools[playKind()];
+const playDesk={me:playMe,part:mid=>CLUB_PART[state.members[mid]?.part]||'',nameOf:mid=>state.members[mid]?memberName(mid):'',subOf:memberSub,roster:()=>membersSorted(),wall:()=>Play?.wallOrder(),get stage(){return Play;},data:()=>state.play,save:playSave,tell:toast,josa,id:()=>genId('a'),touch:()=>coarse(),pref:playPref,
   title(t,back){$('plBoxT').textContent=t;$('plBack').hidden=!back;},close:closePlayBox,needMe(){const mid=playMe();playTool()?.unmount();state.playBox=null;if(!mid)state.playPick=true;again();if(mid)openPlayEdit();}};
 /* 게스트의 게임. 부원의 것과 같고, 최고 기록은 이 기기에만 남는다 */
 const guestDesk=Object.assign(Object.create(playDesk),{me:()=>'me',part:()=>'',nameOf:mid=>mid==='me'?'나':'',look:()=>Play?.look,data:()=>({looks:{},show:{},...Visit?.play,best:Object.fromEntries(Object.entries(guestBest()).map(([id,v])=>[id,{me:v}]))}),
   async save(up){const best=guestBest();for(const [p,v] of Object.entries(up)){const id=/^best\/([a-z0-9_]+)\/me$/.exec(p)?.[1];if(id)best[id]=v;}playPref('best',JSON.stringify(best));return true;}});
 function openPlayBox(box){
+  if(GUEST&&box.view==='intro')return;
+  if(box.view==='intro'&&box.edit&&!playMe()){playTool()?.unmount();state.playBox=null;state.playPick=box;again();window.scrollTo(0,0);return;}   // 이름부터 고르고, 고르면 이 창으로 온다
   state.playBox=box;state.playPick=false;again();const k=playKind();
   playWait[k]??=PLAY_LOAD[k]().then(t=>{playTools[k]=t;}).catch(e=>{console.error('play window failed',e);playWait[k]=null;const el=$('plBox');if(el)el.innerHTML='<p class="empty">창을 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.</p>';});
   playWait[k].then(fillPlayBox);
@@ -2901,7 +2974,7 @@ function openPlayBox(box){
 const openPlayEdit=()=>openPlayBox({view:'look'});
 function closePlayBox(){playTool()?.unmount();state.playBox=null;again();}
 const playBack=()=>{if(!playTool()?.back())closePlayBox();};
-const viewPlayBox=()=>`<div class="modal-backdrop" data-act="playclose"><div class="modal pl-box" data-act="modal-noop" role="dialog" aria-modal="true" aria-labelledby="plBoxT"><div class="modal-head"><button type="button" class="sq" id="plBack" data-act="playback" aria-label="뒤로" hidden>‹</button><h2 id="plBoxT">놀이터</h2><button type="button" class="modal-x" data-act="playclose" aria-label="닫기">×</button></div><div id="plBox"><p class="empty" role="status">여는 중…</p></div></div></div>`;
+const viewPlayBox=()=>`<div class="modal-backdrop" data-act="playclose"><div class="modal ${state.playBox.view==='intro'?'pl-card':'pl-box'}" data-act="modal-noop" role="dialog" aria-modal="true" aria-labelledby="plBoxT"><div class="modal-head"><button type="button" class="sq" id="plBack" data-act="playback" aria-label="뒤로" hidden>‹</button><h2 id="plBoxT">${state.playBox.view==='intro'?'소개':'놀이터'}</h2><button type="button" class="modal-x" data-act="playclose" aria-label="닫기">×</button></div><div id="plBox"><p class="empty" role="status">여는 중…</p></div></div></div>`;
 function fillPlayBox(){const el=$('plBox'),tool=playTool();if(tool&&el&&state.playBox&&!el.dataset.on){el.dataset.on='1';tool.mount(el,state.playBox);}}
 /* 단체 사진. 찍은 것을 바로 보여 주고, 거기서 저장하거나 보낸다 */
 async function playPhoto(gather){
@@ -2910,10 +2983,10 @@ async function playPhoto(gather){
   if(state.picture)URL.revokeObjectURL(state.picture.url);const name=`talmood-${fmtDate(new Date())}.png`;
   state.picture={url:inApp()?canvas.toDataURL('image/png'):URL.createObjectURL(blob),name,title:'단체 사진',gather,file:new File([blob],name,{type:'image/png'})};render({refreshModal:true});
 }
-/* 놀이터에 저장한다. 되돌릴 때는 그 사이 남이 고친 그림이나 모습을 덮지 않는다. 자리는 그 사이 움직였어도 된다 */
+/* 놀이터에 저장한다. 되돌릴 때는 그 사이 남이 고친 그림이나 모습, 소개를 덮지 않는다. 자리는 그 사이 움직였어도 된다 */
 const playAt=p=>{let v=state.play;for(const k of p.split('/'))v=v?.[k];return v??null;};
 async function playSave(up,message){
-  const was=Object.fromEntries(Object.keys(up).map(p=>[p,playAt(p)])),mine=Object.fromEntries(Object.entries(up).filter(([p])=>/^(looks|art)\//.test(p)));
+  const was=Object.fromEntries(Object.keys(up).map(p=>[p,playAt(p)])),mine=Object.fromEntries(Object.entries(up).filter(([p])=>/^(looks|art|intro)\//.test(p)));
   try{await FB.update(R('play'),up);}catch(e){wErr(e);return false;}
   openPlay(up);
   if(message)done(message,async()=>{if(!untouched(mine,playAt))return leftAlone();try{await FB.update(R('play'),was);openPlay(was);toast('되돌렸습니다');}catch(e){wErr(e);}});
@@ -2982,10 +3055,10 @@ function renameMember(mid,name){
   }
   return updateMembers({[mid]:{name}},'고쳤습니다',{},{},links);
 }
-/* 그 사람이 놀이터에 남긴 것: 캐릭터, 자리, 말, 게임 기록 */
+/* 그 사람이 놀이터에 남긴 것: 캐릭터, 자리, 말, 소개, 게임 기록 */
 async function playOf(mid){
-  const read=async p=>(await FB.get(R('play/'+p)))?.val?.()??null,[look,at,say,best]=await Promise.all(['looks/'+mid,'at/'+mid,'say/'+mid,'best'].map(read)),out={};
-  for(const [k,v] of [['looks',look],['at',at],['say',say]])if(v)out[`play/${k}/${mid}`]=v;
+  const read=async p=>(await FB.get(R('play/'+p)))?.val?.()??null,[look,at,say,intro,best]=await Promise.all(['looks/'+mid,'at/'+mid,'say/'+mid,'intro/'+mid,'best'].map(read)),out={};
+  for(const [k,v] of [['looks',look],['at',at],['say',say],['intro',intro]])if(v)out[`play/${k}/${mid}`]=v;
   for(const id in best||{})if(best[id]?.[mid])out[`play/best/${id}/${mid}`]=best[id][mid];
   const hit=await read('hit/'+mid);if(hit)out['play/hit/'+mid]=hit;
   const bugs=await read('bug/n/'+mid);if(bugs)out['play/bug/n/'+mid]=bugs;
@@ -3594,23 +3667,25 @@ function syncHash(){
   const h=state.screen==='landing'?homeHash():state.screen==='project'&&state.config&&state.tab?'#'+state.tab:'';if(h!==location.hash&&h.length>1&&!h.endsWith('/undefined')&&!h.endsWith('/'))history.replaceState(history.state,'',location.pathname+location.search+h);
 }
 /* 창이 열리면 방문 기록을 한 칸 쌓는다. 폰의 뒤로 가기가 앱을 나가지 않고 그 창부터 닫고, 창을 직접 닫으면 그 칸을 도로 걷는다 */
-let gateFrom=false,leaving=false,layered=false,layerBack=0,skipPop=false,autoBack=0,popWait=0,nextEntry='';
+let gateFrom=false,leaving=false,layered=0,layerBack=0,skipPop=false,autoBack=0,popWait=0,nextEntry='';
 /* 칸을 걷으라고 한 뒤 다 걷힐 때까지(skipPop)는 새 칸을 쌓지 않는다. 그 몇 밀리초 사이에 쌓으면 사파리는 미리 정해 둔 칸으로 가 버려,
    다음에 창을 닫을 때 앱을 아예 나가게 된다. 그동안 바뀐 것은 다 걷힌 뒤에 쌓는다 */
 function pushEntry(hash){const url=location.pathname+location.search+hash;if(skipPop)nextEntry=url;else history.pushState(null,'',url);}
-function walkBack(){skipPop=true;clearTimeout(popWait);popWait=setTimeout(walked,1500);history.back();}
+function walkBack(n=1){skipPop=true;clearTimeout(popWait);popWait=setTimeout(walked,1500);if(n>1)history.go(-n);else history.back();}
 function walked(){
-  clearTimeout(popWait);skipPop=false;if(history.state?.layer)history.replaceState(null,'');
+  clearTimeout(popWait);skipPop=false;if(history.state?.layer&&!layered)history.replaceState(null,'');
   if(nextEntry){history.pushState(null,'',nextEntry);nextEntry='';}
   syncHash();syncLayer();
 }
 const openMenu=()=>document.querySelector('details.menu[open]');
 const layerOpen=()=>!!(modalToken()||!wide()&&(state.pop||state.memberEdit||state.pick||state.genNew||openMenu()));
+/* 겹쳐 열린 창의 수. 화이트보드 위에 댓글이나 사진을 연 것은 하나씩 세어, 뒤로 가면 맨 위의 것만 닫히고 보던 목록이 남는다 */
+const layerDepth=()=>{const {open,thread,photo}=state.whiteboard;return Math.max(!!open+!!thread+!!photo,+layerOpen());};
 function syncLayer(){
   if(typeof history==='undefined'||!history.pushState||!location.pathname)return;
   clearTimeout(layerBack);if(skipPop||leaving)return;   // 다른 화면으로 넘어가는 중에 걷으면 넘어가던 것이 취소된다
-  if(layerOpen()){if(!layered){layered=true;history.scrollRestoration='manual';history.pushState({layer:1},'');}return;}   // 닫을 때 그 사이 내려 본 화면이 옛 자리로 튀지 않게
-  if(layered)layerBack=setTimeout(()=>{if(!layered||layerOpen())return;layered=false;walkBack();},60);   // 바로 다른 화면으로 옮겨 가는 중이면 걷지 않는다
+  const depth=layerDepth();if(depth>=layered){for(;layered<depth;layered++){history.scrollRestoration='manual';history.pushState({layer:layered+1},'');}return;}   // 닫을 때 그 사이 내려 본 화면이 옛 자리로 튀지 않게
+  layerBack=setTimeout(()=>{if(layerDepth()>=layered)return;layered--;walkBack();},60);   // 바로 다른 화면으로 옮겨 가는 중이면 걷지 않는다
 }
 function onPopState(){
   if(gateFrom){gateFrom=false;state.screen='guest';doRender();return;}   // 링크를 넣는 화면에서 뒤로 가면 놀이터다
@@ -3619,7 +3694,7 @@ function onPopState(){
   if(skipPop||layered)autoBack=setTimeout(()=>{if(!layered)history.scrollRestoration='auto';},600);   // 창만 닫힌 것이면 보던 자리에 그대로 둔다. 사파리는 이 함수가 끝난 뒤에 옛 스크롤 자리를 되살린다
   else history.scrollRestoration='auto';
   if(skipPop){walked();return;}
-  if(layered){clearTimeout(layerBack);layered=false;if(layerOpen()){for(let n=0;n<9&&layerOpen()&&escape();n++);syncLayer();return;}}   // 크롬은 누르지 않고 쌓은 칸을 건너뛴다. 하나씩 닫으면 다음 뒤로 가기에 앱을 나간다
+  if(layered){clearTimeout(layerBack);const left=layered=Math.min(layered-1,history.state?.layer||0);if(layerDepth()>left){for(let n=0;n<9&&layerDepth()>left&&escape();n++);syncLayer();return;}}   // 크롬은 누르지 않고 쌓은 칸을 건너뛴다. 하나씩 닫으면 다음 뒤로 가기에 앱을 나간다
   if(state.screen==='landing'){state.homeTab='cal';readHash();if(state.homeTab==='cal'&&AGG_VIEWS.includes(state.aggView))lsSet('aggView',state.aggView);}   // 다음에 열 때는 마지막에 보던 보기로
   else if(state.screen==='project')state.tab=hashTab()||firstTab();else return;
   state.pop=state.pick=state.memberEdit=null;doRender();
@@ -5148,6 +5223,7 @@ function render(options={}){
 function trackPress(){
   const release=()=>{clearTimeout(pressing);pressing=0;if(deferRender)setTimeout(()=>{if(deferRender)render();},0);};
   const hold=ms=>{clearTimeout(pressing);pressing=setTimeout(release,ms);};
+  document.addEventListener('pointerdown',()=>{downs++;},true);
   document.addEventListener('pointerdown',e=>{if((state.memberEdit||e.target.closest?.('button,a,summary'))&&!e.target.closest?.('.wk-ev,.wk-cell,.tile'))hold(1200);},true);
   document.addEventListener('pointerup',()=>{if(pressing)hold(250);},true);
   document.addEventListener('click',()=>{if(pressing)release();},true);   // 누른 일이 먼저 처리되고, 밀린 그리기는 그 뒤에 한다
@@ -5166,7 +5242,7 @@ let shownWeekKey='';
 function doRender(){
   if(pressing&&!dragOp?.on||holding()){deferRender=true;return;}
   deferRender=false;
-  const savedFocus=captureFocus(),previousModal=$('modal-host')?.querySelector('.modal'),head=document.querySelector('header'),headTop=head.scrollTop,ws=window.scrollY||0,sk={};
+  const savedFocus=captureFocus(),previousModal=$('modal-host')?.querySelector('.modal'),under=renderedModalToken,underTop=previousModal?.querySelector('.modal-body')?.scrollTop||0,head=document.querySelector('header'),headTop=head.scrollTop,ws=window.scrollY||0,sk={};
   const folds=new Map([...document.querySelectorAll('#app details[data-keep-open],#hbar details[data-keep-open]')].map(x=>[x.dataset.keepOpen,x.open]));
   document.querySelectorAll('[data-sk]').forEach(x=>{sk[x.dataset.sk]=[x.scrollLeft,x.scrollTop];});const seen=laneSpot();
   const typed=[...document.querySelectorAll('#genNum')].map(x=>[x.id,x.value]).filter(x=>x[1]);
@@ -5178,7 +5254,7 @@ function doRender(){
   head.scrollTop=headTop;window.scrollTo(0,ws);
   showTodayColumn();pinDayRow();if(window.scrollY!==ws)window.scrollTo(0,ws);keepNames();showBoardTime();syncScrollLock();placePop();syncHash();syncLayer();
   lastSpot=scrolledTo();                            // 다시 그리며 되돌려 놓은 자리는 화면이 움직인 것이 아니다
-  manageModalFocus(previousModal,savedFocus);
+  manageModalFocus(previousModal,backUnder(under,underTop,savedFocus));
   forceModalRefresh=false;forceWhiteboardRefresh=false;
   hydrateWhiteboardImages();
 }
@@ -5234,11 +5310,12 @@ function syncScrollLock(){
   if(need&&!has){_lockY=window.scrollY||0;document.body.classList.add('no-scroll');document.body.style.top=(-_lockY)+'px';}
   else if(!need&&has){document.body.classList.remove('no-scroll');document.body.style.top='';window.scrollTo(0,_lockY);}
 }
-const modalToken=()=>state.picture||state.handoff||state.dayBoard||state.aggEdit||state.find||state.playBox||state.aggSubscribe||state.sheetExport||state.showHelp||state.whiteboard.photo||state.whiteboard.thread||null;
+const modalToken=()=>state.picture||state.handoff||state.dayBoard||state.aggEdit||state.find||state.playBox||state.aggSubscribe||state.sheetExport||state.showHelp||state.whiteboard.photo||state.whiteboard.thread||state.whiteboard.open||null;
 const emptyMain=h=>`<section class="main"><div class="empty" role="status">${h}</div></section>`;
 function renderBody(){
   const app=$('app');
   if(!$('screen-content'))app.innerHTML='<div id="screen-content"></div><div id="pop-host"></div><div id="modal-host"></div>';
+  if(state.homeTab!=='play')dropBoardBox();   // 탭을 옮기면 창도 닫힌다. 화이트보드 탭에서는 같은 칸이 둘이 된다
   let html='';
   if(state.screen==='loading')html=emptyMain('불러오는 중…');
   else if(state.screen==='no-config')html=`<section class="main">${viewNoConfig()}</section>`;
@@ -5255,10 +5332,11 @@ function renderBody(){
     else if(state.tab==='detail')html=viewResultsDetail();
     else html=viewResults();
   }
-  const composer=$('wb-composer');
-  if(!(html===PLAY_HTML&&$('playBox')))$('screen-content').innerHTML=html;   // 놀이터는 스스로 그린다. 다른 것이 바뀌었다고 무대를 새로 만들지 않는다
+  const composer=$('wb-composer'),sameNote=state.whiteboard.composer===renderedWhiteboardComposer&&!forceWhiteboardRefresh;
+  const writing=!!composer&&sameNote&&composer.contains(document.activeElement)&&paintAround(html,composer);
+  if(!writing&&!(html===PLAY_HTML&&$('playBox')))$('screen-content').innerHTML=html;   // 놀이터는 스스로 그린다. 다른 것이 바뀌었다고 무대를 새로 만들지 않는다
   syncPlay();
-  if(composer&&state.whiteboard.composer===renderedWhiteboardComposer&&!forceWhiteboardRefresh)$('wb-composer')?.replaceWith(composer);
+  const drawn=$('wb-composer');if(composer&&sameNote&&drawn!==composer)drawn?.replaceWith(composer);
   renderedWhiteboardComposer=state.whiteboard.composer;
   // 상세의 목록을 펼쳐 고르는 중이면 그 창은 새로 만들지 않는다. 펼친 목록이 닫혀 버린다
   const host=$('pop-host'),now=document.activeElement,picking=now?.tagName==='SELECT'&&host.contains(now)&&!!state.members[state.memberEdit]&&host.dataset.mid===state.memberEdit;
@@ -5266,6 +5344,8 @@ function renderBody(){
   const token=modalToken();
   // 실시간 갱신은 배경만 갱신한다. 작성 중인 폼과 커서는 그대로 유지한다.
   if(token&&token===renderedModalToken&&(state.aggEdit||state.find||state.playBox)&&!state.dayBoard&&!forceModalRefresh){paintQuick();return;}
+  if(token&&token===renderedModalToken&&token===state.whiteboard.open&&paintBoardBox(sameNote))return;
+  if(token&&token===renderedModalToken&&token===state.whiteboard.thread&&paintThread())return;
   let modal='';
   if(state.showHelp)modal+=viewHelp();
   if(state.picture)modal+=viewPicture();
@@ -5277,7 +5357,8 @@ function renderBody(){
   if(state.find)modal+=viewFind();
   if(state.playBox)modal+=viewPlayBox();
   if(state.whiteboard.photo&&WhiteboardUI)modal+=WhiteboardUI.renderWhiteboardPhoto(state.whiteboard.photo,state.whiteboard.imageCache[state.whiteboard.photo.id]);
-  const thread=state.whiteboard.thread,commentForm=$('wb-comment-form');
+  if(token&&token===state.whiteboard.open)modal+=viewBoardBox();
+  const thread=state.whiteboard.photo?null:state.whiteboard.thread,commentForm=$('wb-comment-form');
   const commentScroll=$('modal-host').querySelector('.wb-thread-scroll')?.scrollTop;
   if(thread&&WhiteboardUI)modal+=WhiteboardUI.renderWhiteboardComments(thread,whiteboardComments(thread),state.whiteboard.imageCache[thread.id]);
   const sameThread=thread&&token===renderedModalToken;
@@ -5381,8 +5462,8 @@ const CLICK={
   pickmebtn(d){pickMe(d.uid);},pickmember(d){state.previewMember=d.uid===state.me?null:d.uid;doRender();},
   paintall(d){state.paintAll=d.v==='1';doRender();},toggledone(){toggleDone();},alldone(){tellDone();},
   // 놀이터
-  playmake(){if(playMe())openPlayEdit();else{state.playPick=true;doRender();window.scrollTo(0,0);}},playedit(){openPlayEdit();},playshelf(){openPlayBox({view:'shelf'});},playgame(){openPlayBox({view:'game'});},playphoto(){playPhoto(true);},picgather(d){playPhoto(d.v==='1');},piccopy(){copyPicture();},playclose(){closePlayBox();},playback(){playBack();},
-  playwho(d){state.meQ='';state.playPick=false;setWho(d.uid,memberName(midOf(d.uid)));doRender();},
+  playmake(){if(playMe())openPlayEdit();else{state.playPick=true;doRender();window.scrollTo(0,0);}},playedit(){openPlayEdit();},playshelf(){openPlayBox({view:'shelf'});},playgame(){openPlayBox({view:'game'});},playintro(d){openPlayBox({view:'intro',mid:d.mid||playMe(),edit:d.edit==='1'});},playphoto(){playPhoto(true);},picgather(d){playPhoto(d.v==='1');},piccopy(){copyPicture();},playclose(){closePlayBox();},playback(){playBack();},
+  playwho(d){const to=state.playPick;state.meQ='';state.playPick=false;setWho(d.uid,memberName(midOf(d.uid)));doRender();if(to.view)openPlayBox({...to,mid:playMe()});},
   myweek(d){state.myWeek=Number(d.d)?bdShiftDate(myMonday(),7*Number(d.d)):'';doRender();},pickwho(d){state.meQ='';setWho(d.uid,memberName(midOf(d.uid)));render({refreshModal:true});},
   availrange(d){saveAvailabilityRange(d.mode);},
   resultsmode(d){if(d.v!=='final')lsSet('assignView',d.v);state.resultsMode=d.v;state.pick=state.pop=null;doRender();},
@@ -5537,8 +5618,9 @@ function escape(){
   const menu=openMenu();
   if(state.find){state.find=null;again();return true;}
   if(state.playBox){playBack();return true;}
-  if(state.whiteboard.thread){closeWhiteboardComments();return true;}
   if(state.whiteboard.photo){state.whiteboard.photo=null;again();return true;}
+  if(state.whiteboard.thread){closeWhiteboardComments();return true;}
+  if(state.whiteboard.open){closeBoardBox();return true;}
   if(state.dayBoard){state.dayBoard=null;state.bdErase=false;again();return true;}
   if(state.aggEdit){closeEdit();return true;}
   for(const k of ['handoff','aggSubscribe','sheetExport'])if(state[k]){state[k]=null;again();return true;}
@@ -5605,6 +5687,8 @@ function bdPointerEnd(cancel){
   if(name)lsSet('boardName',name);
   bdCommitActions(state.dayBoard,drag.col,[...drag.times],name,drag.mode);
 }
+/* 무대에서 손을 떼는 순간 창이 열리면, 폰에서는 그 손가락의 누르기가 뒤늦게 창에 떨어져 창을 닫거나 쓰는 칸의 초점을 빼앗는다. 창이 열린 뒤에 새로 댄 손가락이 아니면 버린다 */
+const lateTap=e=>downs===modalDowns&&performance.now()-modalAt<700&&!!e.target.closest?.('#modal-host');
 function bindEvents(){
   const hand=()=>document.documentElement.classList.toggle('touch',coarse());hand();window.matchMedia('(pointer: coarse)').addEventListener('change',hand);
   trackTouches();trackPress();trackSwipe();settleAfterKeyboard();
@@ -5613,6 +5697,7 @@ function bindEvents(){
   // 끌고 난 뒤에 따라오는 클릭은 버린다. 바깥을 누르면 메뉴와 상세가 닫힌다
   document.addEventListener('click',e=>{
     if(skipClick){skipClick=false;e.stopPropagation();e.preventDefault();return;}
+    if(e.detail&&lateTap(e)){e.stopPropagation();e.preventDefault();return;}
     if(taps.length)tapClick(e);
     const menu=e.target.closest('details.menu'),shown=openMenu();
     if(shown&&!menu&&onPhone()){shown.open=false;e.preventDefault();e.stopPropagation();return;}   // 폰에서 바깥을 누르면 메뉴만 닫힌다
@@ -5627,13 +5712,13 @@ function bindEvents(){
   $('app').addEventListener('focusin',e=>{if(e.target.dataset?.ppin&&e.target.value)pickerList(e.target.dataset.ppin);});
   $('app').addEventListener('focusout',e=>{if(typingIn(e.target)&&deferRender)setTimeout(()=>{if(deferRender)render();},30);});
   document.addEventListener('pointerdown',e=>{const td=e.target.closest?.('td.bd-cell');if(td)bdPointerDown(e,td);else dragStart(e);});
-  document.addEventListener('mousedown',e=>{if(e.target.closest?.('.put'))e.preventDefault();});   // 넣기를 눌러도 칸에 남아 이어서 적는다. 폰의 자판도 그대로다
+  document.addEventListener('mousedown',e=>{if(lateTap(e)||e.target.closest?.('.put'))e.preventDefault();});   // 넣기를 눌러도 칸에 남아 이어서 적는다. 폰의 자판도 그대로다
   document.addEventListener('pointermove',e=>{bdPointerMove(e);dragMove(e);stripHover(e);});
   document.addEventListener('pointerup',()=>{bdPointerEnd(false);dragEnd(false);if(skipClick)setTimeout(()=>{skipClick=false;},80);});
   document.addEventListener('pointercancel',()=>{bdPointerEnd(true);dragEnd(true);});
   document.addEventListener('pinchstart',()=>{bdPointerEnd(true);dragEnd(true);});
   document.addEventListener('contextmenu',e=>{if(dragOp?.touch)e.preventDefault();});
-  window.addEventListener('pageshow',revived);document.addEventListener('visibilitychange',leaveGate);window.addEventListener('popstate',onPopState);if(history.state?.layer)walkBack();   // 창을 연 채 다시 불러왔으면 그 칸을 걷는다
+  window.addEventListener('pageshow',revived);document.addEventListener('visibilitychange',leaveGate);window.addEventListener('popstate',onPopState);if(history.state?.layer)walkBack(history.state.layer);   // 창을 연 채 다시 불러왔으면 그 칸을 걷는다
   window.addEventListener('pagehide',()=>clearTimeout(layerBack));window.addEventListener('beforeunload',e=>{clearTimeout(layerBack);if(unsent.length||_puts||state.aggEdit?.saving)e.preventDefault();});
   for(const q of ['(min-width: 1000px)','(max-width: 640px)'])window.matchMedia(q).addEventListener('change',()=>{shownWeekKey='';render();});
   flat().addEventListener('change',()=>{boardShown=false;showBoardTime();});
