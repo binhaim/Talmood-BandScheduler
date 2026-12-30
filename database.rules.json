@@ -96,10 +96,10 @@
     "guest": {
       ".read": true,
       "fx": {
-        ".write": "newData.child('t').val() === now && (!data.exists() || data.child('t').val() < now - (data.child('v').val().matches(/^(wall|pit),/) ? 11000 : 2500))",
+        ".write": "newData.child('t').val() === now && (!data.exists() || data.child('t').val() < now - (data.child('v').val().matches(/^disco,/) ? 15600 : data.child('v').val().matches(/^(wall|pit),/) ? 11000 : 2500))",
         ".validate": "newData.hasChildren(['v', 't']) && newData.getPriority() === null",
         "v": {
-          ".validate": "newData.isString() && newData.val().length <= 30 && newData.val().matches(/^(fire|smoke|paper|wall|pit),[0-9]+,[0-9]+$/) && newData.getPriority() === null"
+          ".validate": "newData.isString() && newData.val().length <= 30 && newData.val().matches(/^(fire|smoke|paper|wall|pit|disco),[0-9]+,[0-9]+$/) && newData.getPriority() === null"
         },
         "t": {
           ".validate": "newData.val() === now && newData.getPriority() === null"
@@ -128,7 +128,7 @@
           ".validate": "newData.isString() && newData.val().length === 8 && newData.val().matches(/^[a-z0-9]+$/) && newData.getPriority() === null"
         },
         "at": {
-          ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr],(idle|walk|held|play|cheer|sit|mosh|dive|slam),[0-9],[sc][0-9]+$/) && newData.getPriority() === null"
+          ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,[lr],(idle|walk|held|play|cheer|sit|mosh|dance|dive|slam),[0-9],[sc][0-9]+$/) && newData.getPriority() === null"
         },
         "hit": {
           ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^(drum,[0-3]|(bass|guitar|keys|mic),([0-9]|1[0-2])),[0-9][0-9]?$/) && newData.getPriority() === null"

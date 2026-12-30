@@ -121,7 +121,7 @@ export async function startPreview({ sample = false, port = 5190, badge = true, 
   // 열쇠 밖에 열려 있는 자리: 공개 사본(open)과 게스트의 자리(guest). 실제 규칙처럼 open은 같은 저장에 열쇠의 도장이 찍혀 있을 때만 적힌다
   const outer = {}, isOuter = path => ['open', 'guest', 'gate'].includes(split(path)[0]), stamp = v => (v?.['.sv'] === 'timestamp' ? Date.now() : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, stamp(x)])) : v);
   const allowed = (path, value, all) => {
-    const [top, id, more] = split(path); if (top === 'guest' && (id === 'fx' || id === 'bug')) { const was = outer.guest?.[id]; return !more && (id === 'fx' ? /^(fire|smoke|paper|wall|pit),\d+,\d+$/.test(value?.v) && !(was?.t >= Date.now() - (/^(wall|pit)/.test(was?.v) ? 11000 : 2500)) : Number.isInteger(value?.w) && !(was?.w >= value.w) && data.play?.bug?.now?.w !== value.w); }
+    const [top, id, more] = split(path); if (top === 'guest' && (id === 'fx' || id === 'bug')) { const was = outer.guest?.[id]; return !more && (id === 'fx' ? /^(fire|smoke|paper|wall|pit|disco),\d+,\d+$/.test(value?.v) && !(was?.t >= Date.now() - (/^disco/.test(was?.v) ? 15600 : /^(wall|pit)/.test(was?.v) ? 11000 : 2500)) : Number.isInteger(value?.w) && !(was?.w >= value.w) && data.play?.bug?.now?.w !== value.w); }
     return top === 'open' ? all[`b/${key}/open`]?.['.sv'] === 'timestamp' : top === 'gate' ? value === key : top === 'guest' ? /^g1?\d$/.test(id) && !more && /^[a-z0-9]{8}$/.test(value?.u) && (!outer.guest?.[id] || !outer.guest[id].at || outer.guest[id].u === value.u || outer.guest[id].t < Date.now() - 90000) : own(path) !== null;
   };
   const streams = new Map(); let version = 1;

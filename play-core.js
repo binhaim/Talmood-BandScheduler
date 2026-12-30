@@ -45,7 +45,7 @@ export const hopHeight = ms => (ms < 0 || ms > HOP.ms ? 0 : HOP.high * 4 * (ms /
 
 /* 저장하는 자리: '가로,세로,보는 쪽,하는 일,뛴 횟수,곳과 움직인 때'. 곳은 무대가 s, 동방이 c이고 때는 분으로 적는다: 200,178,r,play,0,c29712345
    읽을 때는 무엇이 적혀 있어도 설 수 있는 자리로 바꾼다 */
-export const POSES = ['idle', 'play', 'cheer', 'sit', 'mosh'];   // 멈춰 있어도 이어지는 동작
+export const POSES = ['idle', 'play', 'cheer', 'sit', 'mosh', 'dance'];   // 멈춰 있어도 이어지는 동작
 const DOING = [...POSES, 'walk', 'held', 'dive', 'slam', 'bump'];
 export const formatAt = c => [Math.round(c.x), Math.round(c.y), c.dir === 'l' ? 'l' : 'r', DOING.includes(c.act) ? c.act : 'idle', (Number(c.hop) || 0) % 10, (c.where === 'club' ? 'c' : 's') + Math.floor((Number(c.when) || 0) / 60e3)].join(',');
 export function parseAt(text) {
@@ -164,10 +164,35 @@ export const crowdFor = parts => [0, 6, 11, 16, 21, 27][Math.max(0, Math.min(5, 
 
 /* 관객이 다 같이 하는 것. 저마다 선 자리(from)에서 시작해 제자리(back)로 돌아간다.
    seed는 사람마다 다른 수, k는 몇 번째인지(0~1), side는 월 오브 데스에서 어느 편인지(-1, 1) */
-export const PIT = { wall: 9800, pit: 10800 }, WALL = { split: 1400, wait: 3500, clash: 4200, land: 4760, leave: 8400 }, RING = { in: 1200, leave: 9600, turn: 3600 };   // play-sound.js의 SCENES와 박이 맞는다: 한 박에 350, 300
+export const PIT = { wall: 9800, pit: 10800, disco: 15360 }, WALL = { split: 1400, wait: 3500, clash: 4200, land: 4760, leave: 8400 }, RING = { in: 1200, leave: 9600, turn: 3600 }, DISCO = { bar: 1920, walk: 1500, end: 13440, leave: 14160 };   // play-sound.js의 SCENES와 박이 맞는다: 한 박에 350, 300, 480
 export const MID_PIT = { x: MID, y: 232 };
 const ease = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }), face = dx => (dx < 0 ? 'l' : 'r');
-export function pitAt(kind, ms, { from, back, seed: n, k, side }) {
+/* 춤. 한 마디(16칸)에 동작 하나이고, 누구나 같은 때에 같은 동작을 한다. 파도만 왼쪽에 선 사람부터 차례로 지나간다. q는 그 마디의 몇 번째 칸인지(0~16, 소수도 된다).
+   → pose: play-art.js의 STEPS 가운데 몇 번째 그림인지, dx: 옆으로 간 만큼, up: 뜬 높이, dir: 보는 쪽 */
+const STEP = { side: 0, clap: 1, up: 2, down: 3, low: 4, wide: 5, high: 6, jump: 7, front: 8, turn: 9, back: 10, end: 11 }, MOVES = ['right', 'left', 'point', 'spin', 'wave', 'jump'];
+export function danceAt(move, q, x = MID) {
+  const beat = Math.floor(q / 4), t = q / 4 - beat, hop = 2.4 * 4 * t * (1 - t), stand = { dx: 0, up: 0, dir: 'r' };
+  if (move === 'right' || move === 'left') { const out = move === 'right' ? 1 : -1, go = beat % 2 ? 1 : ease(t * 1.6), gone = beat < 2 ? go : 1 - go; return { ...stand, dx: out * 11 * gone, up: beat % 2 ? 0 : hop, pose: beat % 2 ? STEP.clap : STEP.side, dir: (beat < 2) === (out > 0) ? 'r' : 'l' }; }   // 옆으로 디디고, 짝
+  if (move === 'point') return { ...stand, up: beat % 2 ? 0 : hop / 2, pose: beat % 2 ? STEP.down : STEP.up, dir: beat < 2 ? 'r' : 'l' };
+  if (move === 'spin') { const i = Math.floor(q); return i >= 8 ? { ...stand, up: hop, pose: t < 0.55 ? STEP.clap : STEP.wide } : { ...stand, up: 1, pose: [STEP.front, STEP.turn, STEP.back, STEP.back, STEP.turn, STEP.front, STEP.front, STEP.wide][i], dir: i > 2 && i < 6 ? 'l' : 'r' }; }   // 두 박에 한 바퀴, 짝, 짝
+  if (move === 'wave') { const far = clamp((x - ROOMS.stage.x) / ROOMS.stage.w, 0, 1), at = q < 8 ? q - far * 3 : q - 8 - (1 - far) * 3, up = at < 0 || at >= 5 ? 0 : Math.sin(at / 5 * Math.PI); return { ...stand, up: up * 4, pose: up > 0.8 ? STEP.high : up > 0.25 ? STEP.wide : STEP.low }; }   // 왼쪽 끝에서 오른쪽 끝으로 갔다가 되돌아온다
+  if (move === 'jump') { const up = 15 * 4 * t * (1 - t); return { ...stand, up, pose: up > 4 ? STEP.jump : STEP.low }; }
+  return { ...stand, pose: STEP.end };
+}
+/* 혼자 추는 춤은 지금 곡의 칸(step)을 세어 같은 순서를 되풀이한다. 그래서 따로 눌러도 다 같이 맞는다 */
+export const danceNow = (step, x) => danceAt(MOVES[Math.floor(step / 16) % MOVES.length], step % 16, x);
+/* 다 같이 춤을 시작한 지 ms 뒤의 동작. 줄을 맞춘 다음 마디부터 시작한다 */
+export const discoStep = (ms, x) => { const bar = Math.floor(ms / DISCO.bar); return bar < 1 ? { dx: 0, up: 0, dir: 'r', pose: ms % 960 < 480 ? STEP.low : STEP.wide } : danceAt(MOVES[bar - 1], ms % DISCO.bar / DISCO.bar * 16, x); };
+/* 춤출 때 서는 줄. 무대 위에 있던 사람은 무대에서, 나머지는 객석에서 추고, 앞에 있던 사람은 앞줄에, 왼쪽에 있던 사람은 왼쪽에 선다. 얼굴이 가리지 않게 한 줄 걸러 비켜 선다. list=[{x, y}]의 차례대로 {x, y} */
+export function danceRows(list) {
+  const out = []; for (const up of [true, false]) {
+    const l = list.map((p, i) => ({ ...p, i })).filter(p => onStage(p.y) === up).sort((a, b) => a.y - b.y || a.x - b.x), many = Math.max(1, Math.min(up ? 3 : 5, Math.ceil(l.length / (up ? 9 : 11)))), rows = up ? [[128], [98, 130], [84, 107, 130]][many - 1] : [[232], [214, 254], [200, 236, 272], [194, 228, 262, 296], [190, 217, 244, 271, 298]][many - 1]; let at = 0;
+    const gap = Math.min(48, 510 / Math.max(1, Math.ceil(l.length / many)));   // 줄마다 간격이 같아야 어긋난 것이 그대로 간다
+    rows.forEach((y, r) => { const row = l.slice(at, at += Math.ceil((l.length - at) / (many - r))).sort((a, b) => a.x - b.x), shift = many < 2 ? 0 : row.length % 2 === r % 2 ? -0.25 : 0.25; row.forEach((p, k) => { out[p.i] = { x: Math.round(MID + (k - (row.length - 1) / 2 + shift) * gap), y }; }); });
+  }
+  return out;
+}
+export function pitAt(kind, ms, { from, back, seed: n, k, side, line: mark }) {
   const len = PIT[kind], home = (at, since) => ({ ...between(at, back, ease((ms - since) / (len - since))), up: 0, act: 'walk', dir: face(back.x - at.x) });
   if (kind === 'wall') {
     const line = { x: MID_PIT.x + side * (130 + n % 85), y: 166 + (n >>> 4) % 134 }, clash = { x: MID_PIT.x + side * (5 + n % 17), y: line.y + (MID_PIT.y - line.y) * 0.25 }, fly = n % 5 === 0, land = { x: clash.x + side * (fly ? 34 + n % 20 : 8 + n % 26), y: clash.y }, spot = { x: MID_PIT.x + side * (n % 92), y: MID_PIT.y + (n >>> 3) % 84 - 42 };
@@ -178,6 +203,10 @@ export function pitAt(kind, ms, { from, back, seed: n, k, side }) {
     if (ms < WALL.land) { const t = (ms - WALL.clash) / (WALL.land - WALL.clash); return { ...between(clash, land, 1 - (1 - t) ** 2), up: (fly ? 38 : 11 + n % 8) * 4 * t * (1 - t), act: 'held', dir: face(-side), flat: fly && t > 0.12 && t < 0.9 }; }
     return ms < WALL.leave ? storm(ms) : home(storm(WALL.leave), WALL.leave);
   }
+  if (kind === 'disco') {                                            // 줄을 맞춰 걸어가서 같이 춘다
+    if (ms < DISCO.walk) return { ...between(from, mark, ease(ms / DISCO.walk)), up: 0, act: 'walk', dir: face(mark.x - from.x) };
+    if (ms >= DISCO.leave) return home(mark, DISCO.leave); const d = discoStep(ms, mark.x); return { x: mark.x + d.dx, y: mark.y, up: d.up, act: 'dance', pose: d.pose, dir: d.dir };
+  }
   const inner = n % 6 === 0, ring = ms => {                          // 바깥은 원을 그리며 뛰고, 안에서는 모싱을 한다
     if (inner) { const a = ms / (210 + n % 60) + n % 7; return { x: MID_PIT.x + Math.sin(a) * 48, y: MID_PIT.y + Math.cos(ms / (260 + n % 70) + n % 5) * 20, up: 0, act: 'mosh', dir: face(Math.cos(a)) }; }
     const t = Math.max(0, ms - RING.in), a = (k + (t < 900 ? t * t / 1800 : t - 450) / RING.turn) * Math.PI * 2; return { x: MID_PIT.x + Math.cos(a) * (128 + n % 4 * 20), y: MID_PIT.y + Math.sin(a) * (42 + n % 4 * 8), up: Math.abs(Math.sin(ms / 95 + n)) * 3, act: n % 4 === 1 ? 'slam' : 'walk', dir: face(-Math.sin(a)) };
@@ -186,7 +215,7 @@ export function pitAt(kind, ms, { from, back, seed: n, k, side }) {
   return ms < RING.leave ? ring(ms) : home(ring(RING.leave), RING.leave);
 }
 /* 다 같이 할 때 가운데에 크게 띄우는 말 */
-export function pitCall(kind, ms) { if (kind === 'pit') return ms < 1700 ? '모쉬핏' : ''; return ms < WALL.split ? '월 오브 데스' : ms < WALL.wait ? String(3 - Math.floor((ms - WALL.split) / ((WALL.wait - WALL.split) / 3))) : ms < WALL.clash + 260 ? '돌격' : ''; }
+export function pitCall(kind, ms) { if (kind !== 'wall') return ms < 1700 ? (kind === 'pit' ? '모쉬핏' : '다 같이 춤') : ''; return ms < WALL.split ? '월 오브 데스' : ms < WALL.wait ? String(3 - Math.floor((ms - WALL.split) / ((WALL.wait - WALL.split) / 3))) : ms < WALL.clash + 260 ? '돌격' : ''; }
 
 /* 모두에게 한 번 보이는 무대 효과: '종류,시각,번호' */
 export const FX = { fire: 1700, smoke: 5200, paper: 4600, ...PIT };

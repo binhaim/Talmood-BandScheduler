@@ -264,8 +264,8 @@ function layersOf(look, face = {}) {
   const top = TOP[look.top]; S.body.draw(g.hip, ink).draw(top.p, ink);
   const arm = ARM[top.arm]; for (let i = 0; i < 7; i++) { const main = ink[arm[i]], dark = ink[{ t: 'T', s: 'S', u: 'U' }[arm[i]] || arm[i]]; S.armL.set(19 + i, 6, main); S.armL.set(19 + i, 7, dark); S.armR.set(19 + i, 16, dark); S.armR.set(19 + i, 17, main); }
   if (NECK[look.neck]) S.body.draw(NECK[look.neck], ink);
-  const dx = face.dx || 0, slide = rows => (dx ? rows.map(([r, c, t]) => [r, c + dx, t]) : rows);
-  S.head.draw(HEAD, ink).draw(slide([[15, 5, 'pp..........pp']]), ink).draw(slide(MOUTH[face.mouth] || MOUTH[look.mouth]), ink);
+  const dx = face.dx || 0, slide = rows => (face.back ? [] : dx ? rows.map(([r, c, t]) => [r, c + dx, t.slice(0, Math.max(0, 20 - c - dx))]) : rows);   // 돌아선 머리에는 얼굴이 없고, 옆으로 돌린 얼굴은 머리 밖으로 나가지 않는다
+  S.head.draw(HEAD, face.back && look.hair !== 'none' ? { ...ink, s: ink.h, S: ink.H } : ink).draw(slide([[15, 5, 'pp..........pp']]), ink).draw(slide(MOUTH[face.mouth] || MOUTH[look.mouth]), ink);
   if (look.face === 'smoky' || look.face === 'beard') S.head.draw(slide(FACE[look.face]), ink);
   if (look.face === 'beard') S.head.draw(slide(MOUTH[face.mouth] || MOUTH[look.mouth]), ink);
   S.head.draw(slide(EYES[face.eyes] || EYES[look.eyes]), ink);
@@ -278,7 +278,7 @@ function layersOf(look, face = {}) {
   const dots = Object.entries(look.dots || {});
   if (dots.length) {
     const own = {}; for (const [k] of dots) { const r = Math.floor(k / COLS), c = k % COLS; own[k] = [...LAYERS].reverse().find(n => S[n].get(r, c) >= 0) || placeOf(r, c); }
-    for (const [k, v] of dots) { const r = Math.floor(k / COLS), c = k % COLS; if (v === '-') LAYERS.forEach(n => S[n].set(r, c, -1)); else S[own[k]].set(r, c, num(v)); }
+    for (const [k, v] of dots) { const r = Math.floor(k / COLS), c = k % COLS; if (face.back && r > 9 && r < 18 && c > 4 && c < 19) continue; if (v === '-') LAYERS.forEach(n => S[n].set(r, c, -1)); else S[own[k]].set(r, c, num(v)); }
   }
   return S;
 }
@@ -294,10 +294,26 @@ const AS = { strum: ['guitar', 's'], hand: ['mic', 'hand'], stand: ['keys', 'syn
 /* 파트마다 기본으로 드는 악기. 다른 파트를 맡으면 이것을 든다 */
 export const GEAR = { drum: ['drum', 'kit'], bass: ['bass', 'j'], guitar: ['guitar', 's'], keys: ['keys', 'synth'], mic: ['mic', 'stand'] };
 export const soundOf = (look, art) => (look.inst === 'my' ? (art ? AS[art.hold]?.[0] || 'guitar' : 'none') : look.inst);
+/* 춤 그림. 언제 어느 것이 나오는지는 play-core.js의 danceAt이 정한다. 차례는 거기의 STEP과 같다 */
+const HIP = [[2, 22], [6, 25]], STEPS = [
+  { head: [1, 0], body: [1, 0], legs: [[-1, 0], [3, 0]], L: [[2, 21], [-1, 18]], R: [[20, 21], [23, 18]], flare: 1 },                                         // 옆으로 디디며 팔을 벌린다
+  { head: [0, 1], legs: [[1, 0], [-1, 0]], L: [[4, 23], [9, 21]], R: [[18, 23], [13, 21]], face: { mouth: 'shout' } },                                       // 짝
+  { head: [-1, 0], body: [-1, 0], legs: [[-2, 0], [2, 0]], L: HIP, R: [[20, 14], [23, 8]], face: { mouth: 'shout', dx: 1 } },                                 // 하늘을 찌른다
+  { head: [1, 2], body: [1, 1], legs: [[-2, 0], [1, 0]], L: HIP, R: [[15, 23], [6, 27]], face: { dx: -1 }, flare: 1 },                                        // 반대쪽 땅을 찌른다
+  { head: [0, 2], body: [0, 1], legs: [[-1, 0], [1, 0]], L: [[3, 23], [4, 27]], R: [[19, 23], [18, 27]] },                                                    // 팔을 내리고 무릎을 굽힌다
+  { head: [0, 0], legs: [[-1, 0], [1, 0]], L: [[1, 19], [-3, 18]], R: [[21, 19], [25, 18]] },                                                                // 팔을 옆으로
+  { head: [0, -1], body: [0, -1], legs: [[-1, 0], [1, 0]], L: [[2, 13], [1, 6]], R: [[20, 13], [21, 6]], face: { mouth: 'shout' } },                          // 팔을 위로
+  { head: [0, 0], legs: [[-2, -2], [2, -2]], L: [[2, 14], [0, 8]], R: [[20, 14], [22, 8]], face: { mouth: 'shout' }, flare: 2, horns: [[0, 8], [22, 8]] },    // 뛴다
+  { head: [0, 0], legs: [[1, 0], [-1, 0]], L: [[2, 21], [-1, 19]], R: [[20, 21], [23, 19]], face: { dx: 2 }, flare: 1 },                                      // 도는 중: 앞
+  { head: [0, 0], legs: [[2, 0], [-2, 0]], L: [[7, 22], [11, 20]], R: [[16, 22], [17, 24]], face: { dx: 4 }, flare: 2 },                                      // 옆
+  { head: [0, 0], legs: [[1, 0], [-1, 0]], L: [[2, 21], [-1, 19]], R: [[20, 21], [23, 19]], face: { back: true }, flare: 1 },                                 // 뒤
+  { head: [1, 0], body: [0, 1], legs: [[-3, 0], [3, 0]], L: HIP, R: [[21, 13], [23, 7]], face: { mouth: 'shout', dx: 1 }, flare: 2, horns: [[23, 7]] },       // 끝 자세
+];
+export const DANCE_FRAMES = STEPS.length;
 function poseOf(look, act, n, own) {
   const p = { head: [0, 0], body: [0, 0], legL: [0, 0], legR: [0, 0], arms: { ...REST }, front: [], behind: [], late: [], face: {}, flare: 0 }, q = ((n % 16) + 16) % 16, b = q % 4; let { inst, shape } = look;
   if (inst === 'my') [inst, shape] = own ? AS[own.hold] || AS.strum : ['none', 'x'];
-  if (act === 'cheer') { inst = 'none'; act = 'play'; own = null; } else if (act === 'mosh' || act === 'slam') { inst = 'none'; own = null; }
+  if (act === 'cheer') { inst = 'none'; act = 'play'; own = null; } else if (act === 'mosh' || act === 'slam' || act === 'dance') { inst = 'none'; own = null; }
   const ink = instInk(look), put = (list, rows, dx = 0, dy = 0) => { if (own) { if (list === p.front && !p.own) p.own = { art: own, dx, dy }; } else list.push({ rows, ink, dx, dy }); };
   const carry = () => {   // 연주하지 않을 때 악기를 드는 모습
     if (inst === 'guitar' || inst === 'bass') { put(p.front, (inst === 'guitar' ? GUITAR : BASS)[shape]); p.arms.L = [L0, [4, 22], [8, 23]]; p.arms.R = [R0, [18, 22], [19, 20]]; }
@@ -320,7 +336,8 @@ function poseOf(look, act, n, own) {
     if (q < 8) { const a = q / 8 * Math.PI * 2; p.arms.L = spin(L0, a + Math.PI); p.arms.R = spin(R0, a); p.head = [1, bang]; p.body = [0, 1]; p.legL = [-2, 0]; p.legR = [2, 0]; p.flare = bang; }
     else if (q < 12) { const k = b % 2; p.legL = k ? [-2, -3] : [0, 0]; p.legR = k ? [1, 0] : [3, -3]; p.arms.L = k ? [L0, [3, 21], [4, 16]] : [L0, [3, 22], [0, 24]]; p.arms.R = k ? [R0, [19, 22], [22, 24]] : [R0, [19, 21], [18, 16]]; p.head = [k ? 1 : -1, k ? 2 : 0]; p.body = [0, k ? 0 : -1]; p.flare = k * 2; }
     else { p.legL = [-1, 0]; p.legR = [[1, 0], [3, -2], [4, -3], [2, 0]][b]; p.body = [[0, 1], [-1, 0], [-1, 0], [0, 0]][b]; p.head = [[0, 2], [-2, 0], [-3, 0], [0, 1]][b]; p.arms.L = b ? [L0, [2, 18], [-1, 16]] : [L0, [3, 22], [6, 24]]; p.arms.R = b ? [R0, [18, 16], [21, 13]] : [R0, [19, 22], [16, 24]]; p.flare = b ? 3 : 1; }
-  } else if (act === 'slam') {   // 어깨부터 들이받는다
+  } else if (act === 'dance') { const { head, body = [0, 0], legs = [[0, 0], [0, 0]], L, R, face = {}, flare = 0, horns = [] } = STEPS[q % STEPS.length]; p.head = head; p.body = body; [p.legL, p.legR] = legs; p.arms.L = [L0, ...L]; p.arms.R = [R0, ...R]; p.face = { ...face }; p.flare = flare; for (const [x, y] of horns) p.late.push(['horns', x, y]); }
+  else if (act === 'slam') {   // 어깨부터 들이받는다
     const s = q % 4; p.head = [3, 2]; p.body = [2, s % 2 ? 0 : 1]; p.legL = [[-3, 0], [0, -2], [3, -1], [0, 0]][s]; p.legR = [[3, -1], [0, 0], [-3, 0], [0, -2]][s]; p.arms.L = [L0, [3, 21], [1, 17]]; p.arms.R = [R0, [19, 21], [20, 16]]; p.face = { mouth: 'shout', dx: 1 }; p.flare = 2;
   } else if (act === 'lift') { const s = q % 2; p.arms.L = [L0, [1, 13], [2, 1 + s]]; p.arms.R = [R0, [21, 13], [20, 2 - s]]; p.face = { mouth: 'shout' }; p.legL = [-1, s ? -1 : 0]; p.legR = [1, s ? 0 : -1]; }   // 머리 위로 든다
   else if (act === 'catch') { p.arms.L = [L0, [3, 15], [3, 10]]; p.arms.R = [R0, [18, 15], [18, 10]]; p.face.mouth = 'shout'; p.legL = [-1, 0]; p.legR = [1, 0]; }
@@ -639,4 +656,10 @@ const STOCK = [
   ['교통콘', ['......kk......', '.....kook.....', '.....kook.....', '....kwwwwk....', '....kwwwwk....', '...kooooook...', '...kooooook...', '..kwwwwwwwwk..', '..kwwwwwwwwk..', '.kooooooooook.', 'kkkkkkkkkkkkkk', 'kooooooooooook', 'kkkkkkkkkkkkkk']],
 ];
 export const STARTERS = STOCK.map(([name, rows]) => { const w = Math.max(...rows.map(r => r.length)), p = paper(w, rows.length); rows.forEach((t, r) => [...t].forEach((ch, i) => { if (PAL[ch]) p.rect(i, r, 1, 1, PAL[ch]); })); return { name, art: { w: p.w, h: p.h, data: p.data } }; });
+/* 미러볼. i를 바꾸면 반짝이는 조각이 옆으로 돈다 */
+export function drawBall(i) {
+  const p = paper(19, 21); p.rect(8, 0, 3, 2, '#2b2b2b');
+  for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const dx = x - 8, dy = y - 8, far = Math.hypot(dx, dy); if (far > 8.4) continue; const wide = Math.sqrt(Math.max(1, 70 - dy * dy)), col = Math.floor((Math.asin(Math.max(-1, Math.min(1, dx / wide))) / Math.PI + 0.5) * 9 + i / 2), row = Math.floor(y / 3), h = (col * 7 + row * 13 + (col * row) % 5) % 11, lit = dx + dy < 1; p.rect(1 + x, 2 + y, 1, 1, far > 7.4 ? '#3a3d45' : h < 2 ? '#ffffff' : h < 5 ? (lit ? '#dfe5ee' : '#aab2c0') : h < 8 ? (lit ? '#b9c2d0' : '#838b9b') : lit ? '#959eae' : '#666d7c'); }
+  return p;
+}
 export function drawPuff(d) { const p = paper(d, d), r = d / 2; for (let y = 0; y < d; y++) for (let x = 0; x < d; x++) { const far = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r; if (far < 0.72 || far < 1 && (x + y) % 2) p.rect(x, y, 1, 1, '#ffffff'); } return p; }

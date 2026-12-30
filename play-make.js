@@ -1,9 +1,9 @@
 // 놀이터의 만들기 창: 캐릭터 꾸미기, 직접 찍기, 소품과 악기 그리기, 곡 만들기, 우리가 만든 것.
 // 여기서는 고르고 그리는 일만 한다. 저장은 cb.save로 넘기고, 되돌리기도 그쪽이 맡는다.
-import * as Art from './play-art.js?v=2026123102';
-import * as Sound from './play-sound.js?v=2026123102';
-import { formatPut, hash } from './play-core.js?v=2026123102';
-import { esc, still, toCanvas, songById } from './play-ui.js?v=2026123102';
+import * as Art from './play-art.js?v=2026123103';
+import * as Sound from './play-sound.js?v=2026123103';
+import { formatPut, hash } from './play-core.js?v=2026123103';
+import { esc, still, toCanvas, songById } from './play-ui.js?v=2026123103';
 
 const TABS = [['base', '기본'], ['hair', '머리'], ['face', '얼굴'], ['hat', '모자'], ['top', '옷'], ['legs', '하의'], ['inst', '악기'], ['dots', '직접 찍기']];
 /* 탭마다 고르는 것: [부위, 이름, [[색 자리, 이름, 색 묶음]]] */

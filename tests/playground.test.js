@@ -9,7 +9,7 @@ import { dropNote, fold, noteStart, onto, putNote, region, settle, unfold } from
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 const seeded = n => { let r = n * 7919 + 1; return () => { r = Math.imul(r ^ (r >>> 15), 2246822519) + 0x9e3779b9 >>> 0; return r / 4294967296; }; };
-const ACTS = ['idle', 'walk', 'play', 'held', 'jump', 'sit', 'cheer', 'catch', 'mosh', 'slam'];
+const ACTS = ['idle', 'walk', 'play', 'held', 'jump', 'sit', 'cheer', 'catch', 'mosh', 'slam', 'dance'];
 /* 규칙의 정규식을 꺼내서, 앱이 적는 글이 실제로 통과하는지 본다 */
 const play = JSON.parse(read('database.rules.json')).rules.b.$key.play;
 const allowed = (rule, text) => { const max = Number(/length <= (\d+)/.exec(rule)?.[1] || Infinity), re = /matches\(\/(.+?)\/\)/.exec(rule)?.[1]; return text.length <= max && (!re || new RegExp(re).test(text)); };
@@ -193,7 +193,7 @@ test('들고 있는 악기를 누르면 누른 데의 음이 나고, 고른 물�
 
 test('월 오브 데스와 모쉬핏: 끊기지 않게 움직이고, 객석을 벗어나지 않고, 제자리로 돌아온다', () => {
   for (const kind of Object.keys(Core.PIT)) for (let i = 0; i < 160; i++) {
-    const n = Core.hash('사람' + i), from = Core.spot(Core.EDGE[0] + n % 550, 158 + (n >>> 7) % 149), p = { from, back: i % 2 ? from : Core.spot(200, 170), seed: n, k: i / 160, side: i % 2 ? 1 : -1 }; let was = null, clash = 1e9;
+    const n = Core.hash('사람' + i), from = Core.spot(Core.EDGE[0] + n % 550, 158 + (n >>> 7) % 149), p = { from, back: i % 2 ? from : Core.spot(200, 170), seed: n, k: i / 160, side: i % 2 ? 1 : -1, line: Core.spot(from.x + n % 200 - 100, 190 + n % 100) }; let was = null, clash = 1e9;
     for (let ms = 0; ms <= Core.PIT[kind]; ms += 16) {
       const at = Core.pitAt(kind, ms, p); assert.ok(at.x >= Core.EDGE[0] - 11 && at.x <= Core.EDGE[1] + 11 && at.y >= 150 && at.y <= Core.FLOOR.bottom + 5 && at.up >= 0, `${kind} ${ms}ms ${JSON.stringify(at)}`); assert.ok(ACTS.includes(at.act));
       if (was) assert.ok(Math.hypot(at.x - was.x, at.y - was.y) < 10, `${kind} ${ms}ms에 순간 이동`); was = at; if (kind === 'wall' && Math.abs(ms - Core.WALL.clash) < 9) clash = Math.abs(at.x - 200);
@@ -267,6 +267,25 @@ test('월 오브 데스와 모쉬핏의 음악은 움직임과 길이가 같고,
   for (const kind of Object.keys(Core.PIT)) { const s = Sound.SCENES[kind]; assert.ok(Math.abs(s.steps * Sound.stepMs(s) - Core.PIT[kind]) < 1, kind); for (const t of ['kick', 'snare', 'bass', 'guitar', 'crash', 'roar', 'shout']) assert.equal(s[t].length, s.steps, `${kind} ${t}`); for (const t of ['kick', 'guitar', 'crash']) assert.ok(Sound.noteAt(s[t], 0), '첫 박에 연다'); }
   const s = Sound.SCENES.wall, step = ms => ms / Sound.stepMs(s), whole = ms => Math.abs(step(ms) - Math.round(step(ms))) < 0.01 && Math.round(step(ms)) % 4 === 0; for (const k of ['split', 'wait', 'clash', 'leave']) assert.ok(whole(Core.WALL[k]), `${k}은 박에 맞는다`); for (const k of ['in', 'leave']) assert.ok(Math.abs(Core.RING[k] / Sound.stepMs(Sound.SCENES.pit) % 16) < 0.01, k);
   const hit = Math.round(step(Core.WALL.clash)); for (const t of ['kick', 'guitar', 'bass', 'crash', 'roar', 'thud']) assert.ok(Sound.noteAt(s[t], hit), t); for (const t of ['kick', 'snare', 'hat', 'crash', 'guitar', 'bass']) for (const i of [hit - 1, hit - 2]) assert.equal(Sound.noteAt(s[t], i), null, '부딪히기 직전에는 잠깐 멎는다');
+});
+
+test('춤추는 줄은 사람 수가 어떻든 반 칸씩 어긋나서 뒷사람의 이름이 앞사람의 얼굴을 가리지 않는다', () => {
+  for (let n = 2; n <= 120; n++) for (const up of [true, false]) {
+    const by = new Map(); for (const p of Core.danceRows(Array.from({ length: n }, (_, i) => ({ x: -60 + i * 37 % 500, y: up ? 80 + i * 7 % 58 : 160 + i * 29 % 140 })))) by.set(p.y, [...(by.get(p.y) || []), p.x]);
+    const rows = [...by].sort((a, b) => a[0] - b[0]).map(x => x[1]), gap = Math.min(48, 510 / Math.ceil(n / rows.length)); for (const [i, row] of rows.entries()) if (i) for (const a of row) for (const b of rows[i - 1]) assert.ok(Math.abs(a - b) >= gap / 2 - 2, `${n}명 ${i}째 줄 ${a} ${b}`);
+  }
+});
+
+test('다 같이 추는 춤은 줄을 맞추고, 모두 같은 때에 같은 동작을 하고, 제자리로 돌아간다', () => {
+  const people = Array.from({ length: 44 }, (_, i) => ({ x: -60 + i * 37 % 500, y: i % 4 ? 160 + i * 29 % 140 : 80 + i * 7 % 58 })), lines = Core.danceRows(people), onStage = p => Core.onStage(p.y);
+  for (const [i, p] of lines.entries()) { assert.equal(onStage(p), onStage(people[i]), '무대 위 사람은 무대에서 춘다'); assert.deepEqual({ x: p.x, y: p.y }, Core.spot(p.x, p.y), '설 수 있는 자리다'); for (const q of lines.slice(0, i)) assert.ok(Math.abs(p.x - q.x) >= 24 || Math.abs(p.y - q.y) >= 20, '겹쳐 서지 않는다'); }
+  assert.ok(new Set(lines.map(p => p.y)).size <= 8, '줄이 맞는다'); for (const n of [0, 1, 2, 9, 80]) assert.equal(Core.danceRows(people.concat(people).slice(0, n)).filter(Boolean).length, n);
+  const cast = lines.map((line, i) => ({ from: people[i], back: people[i], seed: i * 7919, k: 0, side: 1, line })), at = ms => cast.map(c => Core.pitAt('disco', ms, c));
+  for (const ms of [2000, 2700, 4100, 6000, 7900, 8200, 12000, 13900]) { const l = at(ms); for (const k of ['act', 'pose', 'dir']) assert.equal(new Set(l.map(p => p[k])).size, 1, `${ms} ${k}`); assert.equal(l[0].act, 'dance'); }
+  assert.ok(new Set(at(Core.DISCO.bar * 5 + 480).map(p => p.pose)).size > 1, '파도는 차례로 지나간다'); for (const [i, p] of at(Core.PIT.disco).entries()) assert.ok(Math.hypot(p.x - people[i].x, p.y - people[i].y) < 0.01);
+  for (let ms = 0; ms < Core.PIT.disco; ms += 16) { const a = Core.pitAt('disco', ms, cast[5]), b = Core.pitAt('disco', ms + 16, cast[5]); assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 9, `${ms}에 순간이동하지 않는다`); if (a.act === 'dance') assert.ok(a.pose >= 0 && a.pose < Art.DANCE_FRAMES); }
+  for (let q = 0; q < 96; q += 0.25) { const a = Core.danceNow(q, 40), b = Core.danceNow(q + 96 * 5000, 40); assert.deepEqual(a, b, '언제 눌러도 같은 자리를 추고 있다'); assert.ok(Number.isInteger(a.pose) && a.pose < Art.DANCE_FRAMES && a.up >= 0 && a.up < 20 && Math.abs(a.dx) < 14); }
+  const s = Sound.SCENES.disco, claps = Array.from({ length: s.steps }, (_, i) => i).filter(i => Sound.noteAt(s.clap, i)); for (const i of claps) assert.equal(Core.discoStep(i * 120 + 1).pose, 1, `${i}번째 칸의 손뼉은 손뼉 치는 그림과 맞는다`); assert.ok(claps.length >= 6); assert.ok(Math.abs(Core.DISCO.bar - Sound.stepMs(s) * 16) < 0.01);
 });
 
 test('음악을 갈아 끼우면 하던 곡은 멎고, 여는 음을 놓치지 않고, 끝나면 하던 곡으로 돌아온다', async () => {
